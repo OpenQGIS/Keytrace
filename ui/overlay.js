@@ -1,13 +1,25 @@
 "use strict";
 (() => {
 const stage = document.getElementById("stage");
-let cfg = { position: "bottom-center", style: "dark", size: "md", duration_ms: 1500, queue_mode: "single" };
+let cfg = { position: "bottom-center", style: "dark", size: "md", duration_ms: 1500, max_lines: 4 };
 let items = [];
 
 function applyConfig(next) {
   if (!next) return;
   cfg = { ...cfg, ...next };
   stage.className = "stage pos-" + (cfg.position || "bottom-center");
+  const limit = Math.max(1, Math.min(6, Number(cfg.max_lines) || 4));
+  while (items.length > limit) removeItem(items[0]);
+  updateStackOpacity();
+}
+
+function updateStackOpacity() {
+  const n = items.length;
+  for (let i = 0; i < n; i++) {
+    const age = n - 1 - i; // 0 = newest (bottom)
+    const op = Math.max(0.42, 1 - age * 0.14);
+    items[i].el.style.opacity = String(op.toFixed(2));
+  }
 }
 
 function formatCaps(ev) {
@@ -26,6 +38,7 @@ function removeItem(item) {
   clearTimeout(item.clearT);
   if (item.el && item.el.parentNode) item.el.parentNode.removeChild(item.el);
   items = items.filter(x => x !== item);
+  updateStackOpacity();
 }
 
 function scheduleFade(item) {
@@ -55,9 +68,8 @@ function showEvent(ev) {
     return;
   }
 
-  if (cfg.queue_mode !== "stack") {
-    while (items.length) removeItem(items[0]);
-  } else if (items.length >= 3) {
+  const limit = Math.max(1, Math.min(6, Number(cfg.max_lines) || 4));
+  while (items.length >= limit) {
     removeItem(items[0]);
   }
 
@@ -71,6 +83,7 @@ function showEvent(ev) {
 
   const item = { sig, count: 1, el, fadeT: null, clearT: null };
   items.push(item);
+  updateStackOpacity();
   scheduleFade(item);
 }
 

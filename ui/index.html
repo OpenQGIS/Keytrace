@@ -84,11 +84,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 
 .h-right{display:flex;align-items:center;gap:6px;flex:none}
 .seg{display:inline-flex;align-items:center;padding:2px;border-radius:6px;background:var(--plate);border:1px solid var(--border)}
-.seg button{height:24px;padding:0 9px;border-radius:4px;font-size:12px;font-weight:500;color:var(--ink-2);transition:all .12s}
+.seg button{height:24px;padding:0 9px;border-radius:4px;font-size:12px;font-weight:500;color:var(--ink-2);transition:all .12s;white-space:nowrap;flex-shrink:0}
 .seg button:hover{color:var(--ink)}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 
-.btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:6px;
+.btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:6px;white-space:nowrap;flex-shrink:0;
   font-size:12.5px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);transition:all .12s}
 .btn:hover{color:var(--ink);border-color:var(--border-strong)}
 .btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
@@ -106,6 +106,32 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .menu button{display:flex;width:100%;align-items:center;justify-content:space-between;padding:6px 9px;border-radius:5px;font-size:12.5px;font-weight:500;color:var(--ink-2);white-space:nowrap}
 .menu button:hover{background:var(--bg);color:var(--ink)}
 .menu button.on{color:var(--accent-deep);font-weight:600;background:var(--accent-soft)}
+.qpal-dot{width:11px;height:11px;border-radius:50%;background:var(--accent);display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.qpal-menu{position:absolute;right:0;top:34px;width:214px;padding:10px;border-radius:9px;background:var(--card);z-index:35;
+  display:flex;flex-direction:column;gap:9px;border:1px solid var(--border-strong);box-shadow:0 10px 28px rgba(0,0,0,.15);
+  opacity:0;transform:translateY(-3px);pointer-events:none;transition:opacity .12s,transform .12s}
+.picker.open .qpal-menu{opacity:1;transform:none;pointer-events:auto}
+.qpal-swatches{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.qpal-sw{width:26px;height:26px;border-radius:6px;border:2px solid transparent;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .1s,border-color .1s}
+.qpal-sw:hover{transform:scale(1.06)}
+.qpal-sw.on{border-color:var(--ink)}
+.qpal-sw i{width:16px;height:16px;border-radius:4px;display:block}
+.qpal-theme{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+.qpal-theme button{justify-content:center}
+
+/* import layout modal */
+.modal-mask{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.42);display:none;align-items:center;justify-content:center;padding:20px}
+.modal-mask.show{display:flex}
+.modal{width:100%;max-width:520px;background:var(--card);border:1px solid var(--border-strong);border-radius:12px;
+  padding:16px 18px;box-shadow:0 18px 48px rgba(0,0,0,.26);display:flex;flex-direction:column;gap:12px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.modal-title{font-size:14.5px;font-weight:600;color:var(--ink)}
+.modal-input{width:100%;height:32px;padding:0 10px;border-radius:6px;background:var(--plate);border:1px solid var(--border);font-size:13px;color:var(--ink)}
+.modal-input:focus,.modal-ta:focus{outline:none;border-color:var(--accent)}
+.modal-ta{width:100%;height:170px;padding:9px 10px;border-radius:7px;background:var(--plate);border:1px solid var(--border);
+  font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.45;color:var(--ink);resize:vertical}
+.modal-err{font-size:12px;color:#C94A38;min-height:16px}
+.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
 
 .perm-bar{display:none;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:8px;
   border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-deep);font-size:12.5px;font-weight:500;flex:none}
@@ -205,7 +231,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .day.future{visibility:hidden;cursor:default}
 .day.sel-day{outline:2px solid var(--ink);outline-offset:1px}
 .ov-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
-.ov-body{height:clamp(104px,17.5vh,148px);display:flex;align-items:center;justify-content:center;width:100%;overflow:hidden}
+.ov-body{height:clamp(112px,18vh,156px);padding:4px 0;display:flex;align-items:center;justify-content:center;width:100%;overflow:hidden}
 .ov-svg{width:100%;height:100%;position:relative}
 .ov-svg svg{width:100%;height:100%;display:block}
 .ov-strip{display:grid;gap:5px;align-items:center;width:100%}
@@ -238,16 +264,24 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 /* osd tab */
 .osd-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
 .osd-preview-card{display:flex;flex-direction:column;gap:12px}
-.desktop-mock{flex:1 1 auto;min-height:220px;border-radius:8px;background:var(--plate);border:1px solid var(--border);
-  position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:24px}
+.desktop-mock{flex:1 1 auto;min-height:220px;border-radius:8px;border:1px solid var(--border);
+  position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:24px 24px 40px;transition:background .18s}
+.desktop-mock.bg-light{background:linear-gradient(155deg,#EFECE6 0%,#E6E9EF 100%)}
+.desktop-mock.bg-dark{background:linear-gradient(155deg,#1B1D22 0%,#141518 100%)}
+.desktop-mock::before{content:"";position:absolute;top:16px;left:20px;right:20px;bottom:48px;border-radius:7px;
+  border:1px solid rgba(128,128,128,.16);background:rgba(255,255,255,.32);pointer-events:none}
+.desktop-mock.bg-dark::before{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09)}
+.desktop-mock::after{content:"";position:absolute;left:0;right:0;bottom:0;height:24px;
+  background:rgba(255,255,255,.55);border-top:1px solid rgba(0,0,0,.07);pointer-events:none}
+.desktop-mock.bg-dark::after{background:rgba(12,12,14,.72);border-top-color:rgba(255,255,255,.08)}
 .desktop-mock.pos-bottom-left{justify-content:flex-start}
 .desktop-mock.pos-bottom-center{justify-content:center}
 .desktop-mock.pos-bottom-right{justify-content:flex-end}
-.mock-stack{display:flex;flex-direction:column;gap:6px;align-items:inherit}
-.mock-pill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;font-weight:600;border:1px solid rgba(255,255,255,.12)}
-.mock-pill.st-dark{background:rgba(20,20,22,.9);color:#F4F4F5}
-.mock-pill.st-light{background:rgba(255,255,255,.94);color:#18181B;border-color:rgba(0,0,0,.12);box-shadow:0 6px 18px rgba(0,0,0,.1)}
-.mock-pill.st-contrast{background:#000;color:#FFF;border-color:rgba(255,255,255,.35)}
+.mock-stack{position:relative;z-index:2;display:flex;flex-direction:column;gap:6px;align-items:inherit}
+.mock-pill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;font-weight:600;border:1px solid rgba(255,255,255,.12);transition:opacity .15s}
+.mock-pill.st-dark{background:rgba(20,20,22,.9);color:#F4F4F5;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+.mock-pill.st-light{background:rgba(255,255,255,.94);color:#18181B;border-color:rgba(0,0,0,.12);box-shadow:0 4px 12px rgba(0,0,0,.10)}
+.mock-pill.st-contrast{background:#000;color:#FFF;border-color:rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,0,.28)}
 .mock-pill.sz-sm{font-size:12px;padding:5px 9px}
 .mock-pill.sz-md{font-size:15px;padding:7px 12px}
 .mock-pill.sz-lg{font-size:18px;padding:9px 15px}
@@ -300,7 +334,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
   <header>
     <div class="h-left">
       <div class="brand">
-        <div class="logo"><img src="icon.png" alt=""></div>
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+            <rect x="2" y="2" width="28" height="28" rx="7" fill="var(--accent)"/>
+            <rect x="6.5" y="6.5" width="19" height="15.5" rx="3.5" fill="rgba(255,255,255,.22)"/>
+            <rect x="9" y="9" width="14" height="10.5" rx="2.2" fill="#FFF"/>
+            <rect x="12" y="24.2" width="8" height="2" rx="1" fill="rgba(255,255,255,.55)"/>
+          </svg>
+        </div>
         <h1>Keytrace</h1>
       </div>
       <div class="tabs" id="navTabs">
@@ -344,6 +385,30 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 
       <!-- OSD tab controls -->
       <button class="btn hide" id="osdHeaderBtn">开启录屏浮层</button>
+
+      <!-- Quick palette & theme popover -->
+      <div class="picker" id="quickPal">
+        <button class="btn" id="quickPalBtn" title="快速切换配色与明暗模式" style="padding:0 8px">
+          <i class="qpal-dot"></i>
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+        </button>
+        <div class="qpal-menu" id="quickPalMenu">
+          <div class="qpal-swatches" id="quickPalGroup">
+            <button class="qpal-sw" data-pal="terracotta" title="陶土"><i style="background:#C85A32"></i></button>
+            <button class="qpal-sw" data-pal="forest" title="松墨"><i style="background:#2E7D5B"></i></button>
+            <button class="qpal-sw" data-pal="slate" title="石板"><i style="background:#3B669C"></i></button>
+            <button class="qpal-sw" data-pal="mono" title="纯墨"><i style="background:#3F3F46"></i></button>
+            <label class="qpal-sw" id="quickCustomLbl" title="自定义">
+              <input type="color" id="quickCustomColor" value="#C85A32" style="width:16px;height:16px;padding:0;border:0;cursor:pointer;background:none">
+            </label>
+          </div>
+          <div class="seg qpal-theme" id="quickThemeSeg">
+            <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
+            <button data-val="light" data-i18n="th_light">浅色</button>
+            <button data-val="dark" data-i18n="th_dark">深色</button>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -436,7 +501,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
       <div class="ov-body">
         <div class="cal" id="calWrap">
           <div class="months" id="months"></div>
-          <div class="wdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div class="wdays" id="wdays"><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span></div>
           <div class="grid" id="grid"></div>
         </div>
         <div class="ov-strip hide" id="ovStrip"></div>
@@ -504,12 +569,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <div class="title">实时预览</div>
             <div class="sub">模拟屏幕停靠位置与键帽样式（关闭浮层即销毁窗口，0 后台功耗）</div>
           </div>
-          <div style="display:flex;gap:6px">
-            <button class="btn" id="mockKeyBtn">模拟快捷键</button>
-            <button class="btn hide" id="mockMouseBtn">模拟鼠标</button>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <div class="seg" id="mockBgSeg">
+              <button data-bg="light" class="on" data-i18n="mock_light">浅色桌面</button>
+              <button data-bg="dark" data-i18n="mock_dark">深色桌面</button>
+            </div>
+            <button class="btn" id="mockKeyBtn" data-i18n="osd_mock_key">模拟快捷键</button>
+            <button class="btn hide" id="mockMouseBtn" data-i18n="osd_mock_mouse">模拟鼠标</button>
           </div>
         </div>
-        <div class="desktop-mock pos-bottom-center" id="desktopMock">
+        <div class="desktop-mock bg-light pos-bottom-center" id="desktopMock">
           <div class="mock-stack" id="mockStack"></div>
         </div>
       </section>
@@ -560,11 +629,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <input type="range" id="osdDurRange" min="600" max="4000" step="100" value="1500" style="width:130px;accent-color:var(--accent)">
           </div>
           <div class="frow">
-            <div><div class="flabel">队列模式</div><div class="fdesc">单条干净不挡画面，多条可保留最近 3 次操作</div></div>
-            <div class="seg" id="osdQueueSeg">
-              <button data-val="single" class="on">单条覆盖</button>
-              <button data-val="stack">多条队列</button>
-            </div>
+            <div><div class="flabel" data-i18n="osd_lines">最大显示行数</div><div class="fdesc" id="osdLinesText">最多同时显示 4 条，连打自动向上平滑堆叠</div></div>
+            <input type="range" id="osdLinesRange" min="1" max="6" step="1" value="4" style="width:130px;accent-color:var(--accent)">
           </div>
         </div>
       </section>
@@ -667,7 +733,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           <div class="frow" style="flex-direction:column;align-items:stretch;gap:8px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
               <div style="min-width:0"><div class="flabel" data-i18n="set_custom_layout">自定义键盘配列（style/layouts/）</div><div class="fdesc" data-i18n="set_custom_layout_d">放入自定义 .json 配列文件后点击刷新即可生效</div></div>
-              <div style="display:flex;gap:6px;flex-shrink:0">
+              <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+                <button class="btn primary" id="importLayoutBtn" data-i18n="btn_import_layout">导入配列</button>
                 <button class="btn" id="openLayoutsBtn" data-i18n="btn_open_layouts">打开配列目录</button>
                 <button class="btn" id="exportTplBtn" data-i18n="btn_export_tpl">生成模板</button>
                 <button class="btn" id="reloadLayoutsBtn" data-i18n="btn_reload">刷新</button>
@@ -684,7 +751,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             </div>
             <div class="update-box">
               <div class="update-left">
-                <img class="update-icon" src="icon.png" alt="Keytrace">
+                <svg class="update-icon" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                  <rect width="36" height="36" rx="8" fill="var(--accent)"/>
+                  <rect x="7" y="7" width="22" height="17.5" rx="4" fill="rgba(255,255,255,.22)"/>
+                  <rect x="10" y="10" width="16" height="11.5" rx="2.5" fill="#FFF"/>
+                  <rect x="13.5" y="27.5" width="9" height="2.2" rx="1.1" fill="rgba(255,255,255,.55)"/>
+                </svg>
                 <div class="update-info">
                   <div class="update-ver">Keytrace <span id="appVersionText">0.1.0</span></div>
                   <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
@@ -721,6 +793,28 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
       </section>
     </div>
   </main>
+</div>
+<div class="modal-mask" id="importModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="modal-title" data-i18n="imp_title">导入自定义配列（支持 Keytrace / KLE JSON）</div>
+      <button class="btn" id="impCloseBtn" style="height:24px;padding:0 8px">×</button>
+    </div>
+    <div class="fdesc" data-i18n="imp_hint">直接粘贴 JSON（支持 keyboard-layout-editor.com 原生导出与旋转键位），或选择本地 .json 文件</div>
+    <input type="text" class="modal-input" id="impName" placeholder="配列名称，例如：Alice 87 / Split Ergo">
+    <textarea class="modal-ta" id="impJson" placeholder='粘贴 Keytrace JSON 或 KLE Raw Data JSON...'></textarea>
+    <div class="modal-err" id="impErr"></div>
+    <div class="modal-foot">
+      <div>
+        <input type="file" id="impFileInput" accept=".json,application/json" style="display:none">
+        <button class="btn" id="impPickFileBtn" data-i18n="imp_file">选择 JSON 文件</button>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn" id="impCancelBtn" data-i18n="imp_cancel">取消</button>
+        <button class="btn primary" id="impSaveBtn" data-i18n="imp_save">保存并应用</button>
+      </div>
+    </div>
+  </div>
 </div>
 <div class="tip" id="tip"></div>
 <script src="i18n.js"></script>

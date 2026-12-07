@@ -9,9 +9,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const FLUSH_DELAY_SECS: u64 = 30;
-const VALID_LAYOUTS: &[&str] = &[
-    "61", "64", "68", "78-mac", "82", "84", "87", "98", "100", "104", "108",
-];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DayBucket {
@@ -41,8 +38,8 @@ pub struct OsdConfig {
     pub size: String, // "sm" | "md" | "lg"
     #[serde(default = "default_osd_duration")]
     pub duration_ms: u64,
-    #[serde(default = "default_osd_queue")]
-    pub queue_mode: String, // "single" | "stack"
+    #[serde(default = "default_osd_lines")]
+    pub max_lines: u8, // 1..=6 (1 = single line)
 }
 
 fn default_osd_mode() -> String { "shortcuts".into() }
@@ -50,7 +47,7 @@ fn default_osd_pos() -> String { "bottom-center".into() }
 fn default_osd_style() -> String { "dark".into() }
 fn default_osd_size() -> String { "md".into() }
 fn default_osd_duration() -> u64 { 1500 }
-fn default_osd_queue() -> String { "single".into() }
+fn default_osd_lines() -> u8 { 4 }
 
 impl Default for OsdConfig {
     fn default() -> Self {
@@ -61,7 +58,7 @@ impl Default for OsdConfig {
             style: default_osd_style(),
             size: default_osd_size(),
             duration_ms: default_osd_duration(),
-            queue_mode: default_osd_queue(),
+            max_lines: default_osd_lines(),
         }
     }
 }
@@ -399,9 +396,7 @@ impl Store {
                 c.size = next.size;
             }
             c.duration_ms = next.duration_ms.clamp(600, 4000);
-            if matches!(next.queue_mode.as_str(), "single" | "stack") {
-                c.queue_mode = next.queue_mode;
-            }
+            c.max_lines = next.max_lines.clamp(1, 6);
             guard.style.osd = c.clone();
             (c, guard.style.clone())
         };
@@ -411,6 +406,17 @@ impl Store {
 
     pub fn osd_config(&self) -> OsdConfig {
         self.inner.lock().unwrap().style.osd.clone()
+    }
+
+    pub fn accent_rgb(&self) -> (u8, u8, u8) {
+        let guard = self.inner.lock().unwrap();
+        match guard.style.palette.as_str() {
+            "forest" => (46, 125, 91),
+            "slate" => (59, 102, 156),
+            "mono" => (63, 63, 70),
+            "custom" => parse_hex_rgb(&guard.style.custom_color).unwrap_or((200, 90, 50)),
+            _ => (200, 90, 50), // terracotta
+        }
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -464,6 +470,17 @@ impl Store {
             self.inner.lock().unwrap().stats_dirty = true;
         }
     }
+}
+
+fn parse_hex_rgb(hex: &str) -> Option<(u8, u8, u8)> {
+    let h = hex.strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&h[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&h[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&h[4..6], 16).ok()?;
+    Some((r, g, b))
 }
 
 fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {

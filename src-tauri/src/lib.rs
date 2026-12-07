@@ -9,6 +9,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use store::{OsdConfig, Snapshot, Store};
+use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
@@ -86,8 +87,10 @@ fn set_preferences(
     show_counts: Option<bool>,
     track_mouse: Option<bool>,
     auto_check_update: Option<bool>,
+    app: AppHandle,
     state: State<'_, Arc<AppState>>,
 ) {
+    let color_changed = palette.is_some() || custom_color.is_some();
     state.store.set_preferences(
         lang,
         font,
@@ -101,6 +104,9 @@ fn set_preferences(
         track_mouse,
         auto_check_update,
     );
+    if color_changed {
+        apply_themed_icon(&app, &state.store);
+    }
 }
 
 #[tauri::command]
@@ -263,8 +269,95 @@ fn export_layout_template(state: State<'_, Arc<AppState>>) -> Result<String, Str
 }
 
 #[tauri::command]
+fn save_custom_layout(
+    id: String,
+    content: String,
+    state: State<'_, Arc<AppState>>,
+) -> Result<String, String> {
+    let clean: String = id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .take(48)
+        .collect();
+    let clean = clean.trim_matches('-').to_string();
+    if clean.is_empty() {
+        return Err("Invalid layout ID".into());
+    }
+    // Validate JSON syntax before writing
+    let _: serde_json::Value = serde_json::from_str(&content).map_err(|e| format!("Invalid JSON: {e}"))?;
+    let dir = state.store.layouts_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let target = dir.join(format!("{clean}.json"));
+    std::fs::write(&target, content).map_err(|e| e.to_string())?;
+    Ok(clean)
+}
+
+#[tauri::command]
 fn open_mac_permission_settings() {
     platform::open_permission_settings();
+}
+
+/// Generate a crisp 32x32 RGBA rounded-keycap icon tinted with the active accent color.
+fn render_themed_icon(r: u8, g: u8, b: u8) -> Image<'static> {
+    let size: u32 = 32;
+    let mut rgba = vec![0u8; (size * size * 4) as usize];
+    let cx = 15.5f32;
+    let cy = 15.5f32;
+    for y in 0..size {
+        for x in 0..size {
+            let fx = x as f32;
+            let fy = y as f32;
+            // Signed distance to rounded square (half-size 13.5, radius 6.5)
+            let qx = (fx - cx).abs() - 7.0;
+            let qy = (fy - cy).abs() - 7.0;
+            let sdf = (qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0)) - 6.5;
+            let alpha = (0.5 - sdf).clamp(0.0, 1.0);
+            if alpha <= 0.0 {
+                continue;
+            }
+            let dist = (fx - cx).hypot(fy - cy);
+            // Warm cream keycap base blended with concentric accent heat core
+            let mut pr = 247.0f32;
+            let mut pg = 243.0f32;
+            let mut pb = 236.0f32;
+            // Outer border subtle shade
+            if sdf > -1.4 {
+                pr = 216.0;
+                pg = 210.0;
+                pb = 200.0;
+            }
+            // Soft outer halo (r <= 10.5)
+            let halo = ((10.5 - dist) / 4.0).clamp(0.0, 1.0) * 0.42;
+            // Core heat dot (r <= 6.2)
+            let core = (6.2 - dist).clamp(0.0, 1.0);
+            let mix = (halo + core * (1.0 - halo)).clamp(0.0, 1.0);
+            let dr = (r as f32 * 0.86).min(255.0);
+            let dg = (g as f32 * 0.86).min(255.0);
+            let db = (b as f32 * 0.86).min(255.0);
+            let rr = pr + (r as f32 - pr) * mix;
+            let gg = pg + (g as f32 - pg) * mix;
+            let bb = pb + (b as f32 - pb) * mix;
+            // Deeper center point (r <= 3.2)
+            let center = (3.2 - dist).clamp(0.0, 1.0) * 0.45;
+            let idx = ((y * size + x) * 4) as usize;
+            rgba[idx] = (rr + (dr - rr) * center).round().clamp(0.0, 255.0) as u8;
+            rgba[idx + 1] = (gg + (dg - gg) * center).round().clamp(0.0, 255.0) as u8;
+            rgba[idx + 2] = (bb + (db - bb) * center).round().clamp(0.0, 255.0) as u8;
+            rgba[idx + 3] = (alpha * 255.0).round() as u8;
+        }
+    }
+    Image::new_owned(rgba, size, size)
+}
+
+fn apply_themed_icon(app: &AppHandle, store: &Store) {
+    let (r, g, b) = store.accent_rgb();
+    let img = render_themed_icon(r, g, b);
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let _ = tray.set_icon(Some(img.clone()));
+    }
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_icon(img);
+    }
 }
 
 fn open_main_window(app: &AppHandle) {
@@ -277,13 +370,18 @@ fn open_main_window(app: &AppHandle) {
 
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Keytrace")
-        .inner_size(1160.0, 750.0)
+        .inner_size(1160.0, 760.0)
         .min_inner_size(880.0, 580.0)
         .center()
         .decorations(true)
         .resizable(true);
 
-    let _ = builder.build();
+    if let Ok(win) = builder.build() {
+        if let Some(state) = app.try_state::<Arc<AppState>>() {
+            let (r, g, b) = state.store.accent_rgb();
+            let _ = win.set_icon(render_themed_icon(r, g, b));
+        }
+    }
 }
 
 fn calc_overlay_pos(app: &AppHandle, position: &str, w: i32, h: i32) -> (i32, i32) {
@@ -312,8 +410,8 @@ fn calc_overlay_pos(app: &AppHandle, position: &str, w: i32, h: i32) -> (i32, i3
 fn reposition_overlay(app: &AppHandle, position: &str) {
     if let Some(win) = app.get_webview_window("overlay") {
         let scale = win.scale_factor().unwrap_or(1.0);
-        let w = (540.0 * scale) as i32;
-        let h = (180.0 * scale) as i32;
+        let w = (560.0 * scale) as i32;
+        let h = (320.0 * scale) as i32;
         let (x, y) = calc_overlay_pos(app, position, w, h);
         let _ = win.set_position(PhysicalPosition::new(x, y));
     }
@@ -327,7 +425,7 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
             let cfg = state.store.osd_config();
             match WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
                 .title("Keytrace OSD")
-                .inner_size(540.0, 180.0)
+                .inner_size(560.0, 320.0)
                 .transparent(true)
                 .decorations(false)
                 .always_on_top(true)
@@ -436,6 +534,7 @@ pub fn run() {
             load_custom_font,
             list_custom_layouts,
             export_layout_template,
+            save_custom_layout,
             open_mac_permission_settings,
             updater::check_update,
             updater::download_and_install_update,
@@ -476,7 +575,9 @@ pub fn run() {
             let autostart_clone = autostart_item.clone();
             let state_menu = Arc::clone(&state_for_setup);
 
-            let mut tray_builder = TrayIconBuilder::new()
+            let (r, g, b) = state_for_setup.store.accent_rgb();
+            let tray_builder = TrayIconBuilder::with_id("main-tray")
+                .icon(render_themed_icon(r, g, b))
                 .menu(&menu)
                 .tooltip("Keytrace — 离线键鼠热力统计与录屏浮层")
                 .show_menu_on_left_click(false)
@@ -517,9 +618,6 @@ pub fn run() {
                     _ => {}
                 });
 
-            if let Some(icon) = app.default_window_icon() {
-                tray_builder = tray_builder.icon(icon.clone());
-            }
             tray_builder.build(app)?;
 
             let handle_listener = handle.clone();
