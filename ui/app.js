@@ -352,7 +352,7 @@ const state = {
   showCounts: safeGet("kt.showCounts", "false") === "true",
   trackMouse: safeGet("kt.trackMouse", "true") === "true",
   autoCheckUpdate: safeGet("kt.autoCheckUpdate", "false") === "true",
-  appVersion: "0.1.3",
+  appVersion: "0.1.4",
   update: {
     phase: "idle", // "idle" | "checking" | "uptodate" | "available" | "error"
     latestVersion: null,
