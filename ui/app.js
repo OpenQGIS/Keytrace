@@ -192,11 +192,10 @@ const state = {
   days: {},
   today: iso(new Date()),
   selectedDay: null,
-  heatRange: "day", // "day" | "7d" | "30d" | "all"
+  heatRange: safeGet("kt.heatRange", "day"), // "day" | "7d" | "30d" | "1y" | "all"
   heatView: safeGet("kt.heatView", "kb"), // "kb" | "mouse" | "both"
   trendView: safeGet("kt.trendView", "both"), // "kb" | "mouse" | "both"
   ovStyle: safeGet("kt.ovStyle", "grid"), // "grid" | "bar" | "line"
-  ovPeriod: safeGet("kt.ovPeriod", "1y"), // "24h" | "7d" | "30d" | "1y"
   trendUnit: "day", // "day" | "week" | "month" | "year"
   hourScope: "today", // "today" | "all"
   rankScope: "key", // "key" | "mouse"
@@ -501,7 +500,7 @@ $("menu").onclick = e => {
 };
 $("heatRangeSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  state.heatRange = b.dataset.range;
+  state.heatRange = b.dataset.range; safeSet("kt.heatRange", state.heatRange);
   if (state.heatRange !== "day") state.selectedDay = null;
   document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === state.heatRange));
   paintHeat();
@@ -522,7 +521,7 @@ function activeHeatBuckets() {
   }
   const entries = Object.entries(state.days);
   if (state.heatRange === "all") return entries;
-  const daysBack = state.heatRange === "7d" ? 7 : 30;
+  const daysBack = state.heatRange === "7d" ? 7 : state.heatRange === "30d" ? 30 : 365;
   const cut = parseIso(state.today);
   cut.setDate(cut.getDate() - (daysBack - 1));
   const cutIso = iso(cut);
@@ -676,7 +675,7 @@ function paintBoard() {
   const extraHtml = hiddenKinds ? `<span class="extra-keys" title="当前配列未绘制的扩展键/小键盘统计">· 另有 ${hiddenKinds} 个其他键 (${fmt(hiddenSum)} 次)</span>` : "";
   const rangeLabel = state.heatRange === "day"
     ? (state.selectedDay && state.selectedDay !== state.today ? dayText(parseIso(state.selectedDay)) : dayText(parseIso(state.today)) + " · 今天")
-    : state.heatRange === "7d" ? "近 7 天累计" : state.heatRange === "30d" ? "近 30 天累计" : "历史全部累计";
+    : state.heatRange === "7d" ? "近 7 天累计" : state.heatRange === "30d" ? "近 30 天累计" : state.heatRange === "1y" ? "近 1 年累计" : "历史全部累计";
   $("kbSub").innerHTML = `${rangeLabel}${extraHtml}`;
   $("dayResetChip").innerHTML = (state.heatRange === "day" && state.selectedDay && state.selectedDay !== state.today)
     ? `<button class="chip" id="resetDayBtn">${state.selectedDay} × 回到今天</button>` : "";
@@ -717,19 +716,18 @@ $("ovStyleSeg").onclick = e => {
   state.ovStyle = b.dataset.val; safeSet("kt.ovStyle", state.ovStyle);
   syncOvControls(); paintCalendar();
 };
-$("ovPeriodSeg").onclick = e => {
-  const b = e.target.closest("button"); if (!b) return;
-  state.ovPeriod = b.dataset.val; safeSet("kt.ovPeriod", state.ovPeriod);
-  syncOvControls(); paintCalendar();
-};
 function syncOvControls() {
   document.querySelectorAll("#ovStyleSeg button").forEach(x => x.classList.toggle("on", x.dataset.val === state.ovStyle));
-  document.querySelectorAll("#ovPeriodSeg button").forEach(x => x.classList.toggle("on", x.dataset.val === state.ovPeriod));
+  document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === state.heatRange));
+}
+function effectiveOvPeriod() {
+  return state.heatRange === "day" ? "24h" : (state.heatRange === "7d" || state.heatRange === "30d") ? state.heatRange : "1y";
 }
 
 function overviewSeries() {
   const today = parseIso(state.today);
-  if (state.ovPeriod === "24h") {
+  const period = effectiveOvPeriod();
+  if (period === "24h") {
     const dayKey = state.selectedDay || state.today;
     const b = state.days[dayKey] || {};
     const hrs = Array.isArray(b.hours) && b.hours.length === 24 ? b.hours : new Array(24).fill(0);
@@ -740,8 +738,8 @@ function overviewSeries() {
       dayKey: null
     }));
   }
-  if (state.ovPeriod === "7d" || state.ovPeriod === "30d") {
-    const n = state.ovPeriod === "7d" ? 7 : 30;
+  if (period === "7d" || period === "30d") {
+    const n = period === "7d" ? 7 : 30;
     const out = [];
     for (let i = n - 1; i >= 0; i--) {
       const d = new Date(today); d.setDate(today.getDate() - i);
@@ -764,16 +762,17 @@ function overviewSeries() {
 
 function paintCalendar() {
   syncOvControls();
-  const isYearGrid = state.ovStyle === "grid" && state.ovPeriod === "1y";
-  const isStripGrid = state.ovStyle === "grid" && state.ovPeriod !== "1y";
+  const period = effectiveOvPeriod();
+  const isYearGrid = state.ovStyle === "grid" && period === "1y";
+  const isStripGrid = state.ovStyle === "grid" && period !== "1y";
   const isChart = state.ovStyle !== "grid";
   $("calWrap").classList.toggle("hide", !isYearGrid);
   $("ovStrip").classList.toggle("hide", !isStripGrid);
   $("ovSvgBox").classList.toggle("hide", !isChart);
 
-  const periodNames = { "24h": "24 小时活跃统计", "7d": "近 7 天活跃统计", "30d": "近 30 天活跃统计", "1y": "过去一年活跃度" };
-  $("ovTitle").textContent = periodNames[state.ovPeriod];
-  $("sAvgLbl").textContent = state.ovPeriod === "24h" ? "时均" : (state.ovPeriod === "1y" && isChart) ? "月均" : "日均";
+  const periodNames = { "24h": "当日 24 小时活跃", "7d": "近 7 天活跃统计", "30d": "近 30 天活跃统计", "1y": "过去一年活跃度" };
+  $("ovTitle").textContent = periodNames[period];
+  $("sAvgLbl").textContent = period === "24h" ? "时均" : (period === "1y" && isChart) ? "月均" : "日均";
 
   let max = 0, sum = 0, active = 0;
   const activeDay = state.heatRange === "day" ? (state.selectedDay || state.today) : null;
@@ -793,7 +792,7 @@ function paintCalendar() {
     for (const s of series) { if (s.val) { max = Math.max(max, s.val); sum += s.val; active++; } }
     if (isStripGrid) {
       const strip = $("ovStrip");
-      const cols = state.ovPeriod === "7d" ? 7 : state.ovPeriod === "24h" ? 12 : 15;
+      const cols = period === "7d" ? 7 : period === "24h" ? 12 : 15;
       strip.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
       const scale = Math.max(max, 20);
       strip.innerHTML = series.map((s, idx) => {
@@ -807,7 +806,6 @@ function paintCalendar() {
         const c = e.target.closest(".ov-cell");
         if (!c || !c.dataset.day) return;
         state.heatRange = "day"; state.selectedDay = c.dataset.day;
-        document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === "day"));
         paintHeat();
       };
       strip.onmousemove = e => {
@@ -833,10 +831,10 @@ function paintCalendar() {
   if (state.key) {
     $("keyChip").innerHTML = `<button class="chip" id="clearKey">${nameOf(state.key)} ×</button>`;
     $("clearKey").onclick = e => { e.stopPropagation(); state.key = null; paintHeat(); };
-    $("ovSub").textContent = state.ovPeriod === "24h" ? "单键暂按每日汇总，24小时为全键盘时段分布" : "单键统计趋势";
+    $("ovSub").textContent = period === "24h" ? "单键按每日汇总，24小时为全时段分布" : "单键统计趋势";
   } else {
     $("keyChip").innerHTML = "";
-    $("ovSub").textContent = "可自由切换贡献格 / 柱状 / 折线与 24时 / 7天 / 30天 / 1年";
+    $("ovSub").textContent = "与顶部时间范围联动 · 可切换贡献格 / 柱状 / 折线";
   }
 }
 $("grid").addEventListener("click", e => {
