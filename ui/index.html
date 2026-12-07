@@ -146,22 +146,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .key.sel{z-index:2;transform:translateY(calc(var(--u)*-.06)) scale(1.04);box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .key.sel .n{display:block}
 
-/* minimalist 2D mouse widget */
-.mouse-wrap{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px}
-.mouse-body{width:clamp(74px,7.5vw,96px);padding:6px;border-radius:26px 26px 32px 32px;background:var(--plate);border:1px solid var(--border);
-  display:grid;grid-template-columns:1fr 20px 1fr;grid-template-rows:46px 22px 22px;gap:4px}
-.mbtn{border-radius:6px;background:var(--c,var(--empty));color:var(--tc,var(--muted));border:1px solid rgba(0,0,0,.05);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:600;line-height:1.1;transition:transform .12s}
-.mbtn:hover{transform:translateY(-1px)}
-.mbtn.ml{grid-column:1;grid-row:1/3;border-radius:20px 5px 5px 5px}
-.mbtn.mr{grid-column:3;grid-row:1/3;border-radius:5px 20px 5px 5px}
-.mbtn.mw-u{grid-column:2;grid-row:1;border-radius:8px 8px 3px 3px;font-size:9px}
-.mbtn.mm{grid-column:2;grid-row:2;border-radius:4px;font-size:9px}
-.mbtn.mw-d{grid-column:2;grid-row:3;border-radius:3px 3px 8px 8px;font-size:9px}
-.mbtn.mx1{grid-column:1;grid-row:3;border-radius:5px 5px 5px 14px;font-size:9px}
-.mbtn.mx2{grid-column:3;grid-row:3;border-radius:5px 5px 14px 5px;font-size:9px}
-.mbtn .mn{font-size:9px;opacity:.85;display:none}
-.mouse-wrap.show-counts .mbtn.has-c .mn{display:block}
+/* ergonomic SVG mouse widget */
+.mouse-wrap{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 4px}
+.mouse-svg{width:clamp(76px,7.6vw,104px);height:auto;display:block;overflow:visible}
+.mouse-svg .mshell{fill:var(--plate);stroke:var(--border-strong);stroke-width:1.4}
+.mouse-svg .mpart{fill:var(--c,var(--empty));stroke:var(--card);stroke-width:1.6;cursor:pointer;transition:fill .15s,opacity .15s}
+.mouse-svg .mpart:hover{opacity:.85}
+.mouse-svg .mwheel-ind{fill:var(--c,var(--empty));stroke:var(--border);stroke-width:1;cursor:pointer;transition:fill .15s}
+.mouse-svg .mlbl{fill:var(--tc,var(--muted));font-size:9px;font-weight:600;text-anchor:middle;pointer-events:none;font-family:var(--sans)}
+.mouse-svg .mval{fill:var(--tc,var(--muted));font-size:8px;font-weight:600;text-anchor:middle;pointer-events:none;opacity:0;transition:opacity .12s;font-family:var(--sans)}
+.mouse-wrap.show-counts .mval.has-c{opacity:.9}
 .mouse-lbl{font-size:11px;color:var(--muted)}
 
 /* calendar */
@@ -324,15 +318,32 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           <div class="plate"><div class="board" id="board"></div></div>
         </div>
         <div class="mouse-wrap" id="mouseWrap">
-          <div class="mouse-body" id="mouseBody">
-            <button class="mbtn ml" data-mvk="1001"><span>左</span><span class="mn"></span></button>
-            <button class="mbtn mw-u" data-mvk="1006"><span>↑</span><span class="mn"></span></button>
-            <button class="mbtn mr" data-mvk="1002"><span>右</span><span class="mn"></span></button>
-            <button class="mbtn mm" data-mvk="1003"><span>中</span><span class="mn"></span></button>
-            <button class="mbtn mx1" data-mvk="1004"><span>侧1</span><span class="mn"></span></button>
-            <button class="mbtn mw-d" data-mvk="1007"><span>↓</span><span class="mn"></span></button>
-            <button class="mbtn mx2" data-mvk="1005"><span>侧2</span><span class="mn"></span></button>
-          </div>
+          <svg class="mouse-svg" id="mouseBody" viewBox="0 0 112 168" aria-label="鼠标热力图">
+            <!-- outer ergonomic body -->
+            <path class="mshell" d="M22,48 C22,20 38,10 58,10 C78,10 94,20 94,48 L96,112 C96,144 79,158 58,158 C37,158 20,144 20,112 Z"/>
+            <!-- left click button -->
+            <path class="mpart" data-mvk="1001" d="M24,48 C24,23 38,13 56,12 L56,66 L23,66 Z"/>
+            <!-- right click button -->
+            <path class="mpart" data-mvk="1002" d="M60,12 C78,13 92,23 92,48 L93,66 L60,66 Z"/>
+            <!-- scroll wheel track -->
+            <rect x="50" y="22" width="16" height="40" rx="8" fill="var(--card)"/>
+            <!-- scroll up cap -->
+            <path class="mwheel-ind" data-mvk="1006" d="M52,32 L52,29 A6,6 0 0,1 64,29 L64,32 Z"/>
+            <!-- middle click wheel -->
+            <rect class="mwheel-ind" data-mvk="1003" x="52" y="34" width="12" height="16" rx="4"/>
+            <!-- scroll down cap -->
+            <path class="mwheel-ind" data-mvk="1007" d="M52,52 L64,52 L64,55 A6,6 0 0,1 52,55 Z"/>
+            <!-- thumb side buttons (left waist) -->
+            <rect class="mpart" data-mvk="1005" x="14" y="68" width="7" height="19" rx="3.5"/>
+            <rect class="mpart" data-mvk="1004" x="14" y="90" width="7" height="19" rx="3.5"/>
+            <!-- subtle labels & counts -->
+            <text class="mlbl" data-mlbl="1001" x="39" y="42">L</text>
+            <text class="mval" data-mval="1001" x="39" y="54"></text>
+            <text class="mlbl" data-mlbl="1002" x="77" y="42">R</text>
+            <text class="mval" data-mval="1002" x="77" y="54"></text>
+            <path d="M58,25 L55.5,29 L60.5,29 Z" fill="var(--muted)" style="pointer-events:none"/>
+            <path d="M58,59 L55.5,55 L60.5,55 Z" fill="var(--muted)" style="pointer-events:none"/>
+          </svg>
           <span class="mouse-lbl">鼠标</span>
         </div>
       </div>

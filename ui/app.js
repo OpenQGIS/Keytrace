@@ -428,7 +428,7 @@ $("board").addEventListener("mouseover", e => {
 });
 $("board").addEventListener("mouseleave", hideTip);
 $("mouseBody").addEventListener("mouseover", e => {
-  const el = e.target.closest(".mbtn"); if (!el) return;
+  const el = e.target.closest("[data-mvk]"); if (!el) return;
   const mvk = el.dataset.mvk;
   const { mouse } = aggregatedHeat();
   showTip(el, `<span class="cap">${MOUSE_NAMES[mvk]}</span><span class="num">${fmt(mouse[mvk] || 0)} 次</span>`);
@@ -455,17 +455,24 @@ function paintBoard() {
   }
   $("board").classList.toggle("has-sel", !!state.key);
 
-  // Paint mouse widget
+  // Paint ergonomic SVG mouse widget
   let mMax = 0;
   for (const v of Object.values(mouse)) mMax = Math.max(mMax, v);
-  const mScale = Math.max(mMax, 60);
-  document.querySelectorAll("#mouseBody .mbtn").forEach(btn => {
-    const c = mouse[btn.dataset.mvk] || 0;
-    const t = c ? Math.pow(c / mScale, 0.75) : 0;
-    btn.style.setProperty("--c", c ? heat(t) : "var(--empty)");
-    btn.style.setProperty("--tc", !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : "var(--ink)");
-    btn.querySelector(".mn").textContent = c ? shortFmt(c) : "";
-    btn.classList.toggle("has-c", c > 0);
+  const mScale = Math.max(mMax, floorBase * 0.6);
+  document.querySelectorAll("#mouseBody [data-mvk]").forEach(part => {
+    const mvk = part.dataset.mvk;
+    const c = mouse[mvk] || 0;
+    const t = c ? Math.pow(c / mScale, gamma) : 0;
+    part.style.setProperty("--c", c ? heat(t) : "var(--empty)");
+    const tc = !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : "var(--ink)";
+    const lbl = document.querySelector(`#mouseBody [data-mlbl="${mvk}"]`);
+    const val = document.querySelector(`#mouseBody [data-mval="${mvk}"]`);
+    if (lbl) lbl.style.setProperty("--tc", tc);
+    if (val) {
+      val.style.setProperty("--tc", tc);
+      val.textContent = c ? shortFmt(c) : "";
+      val.classList.toggle("has-c", c > 0);
+    }
   });
 
   // Subtitle & hidden extra keys
