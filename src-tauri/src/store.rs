@@ -71,6 +71,10 @@ impl Default for OsdConfig {
 pub struct StyleConfig {
     #[serde(default = "default_layout")]
     pub layout: String,
+    #[serde(default = "default_lang")]
+    pub lang: String, // "auto" | "zh-CN" | "zh-TW" | "en" | "ja" | "ko" | "de" | "fr" | "es"
+    #[serde(default = "default_font")]
+    pub font: String, // "misans" | "serif" | "system" | "custom:<filename>"
     #[serde(default = "default_theme")]
     pub theme: String, // "auto" | "light" | "dark"
     #[serde(default = "default_palette")]
@@ -97,6 +101,8 @@ fn default_version() -> u32 { 2 }
 fn default_layout() -> String {
     if cfg!(target_os = "macos") { "78-mac".into() } else { "68".into() }
 }
+fn default_lang() -> String { "auto".into() }
+fn default_font() -> String { "misans".into() }
 fn default_theme() -> String { "auto".into() }
 fn default_palette() -> String { "terracotta".into() }
 fn default_custom_color() -> String { "#C85A32".into() }
@@ -107,6 +113,8 @@ impl Default for StyleConfig {
     fn default() -> Self {
         Self {
             layout: default_layout(),
+            lang: default_lang(),
+            font: default_font(),
             theme: default_theme(),
             palette: default_palette(),
             custom_color: default_custom_color(),
@@ -140,6 +148,8 @@ impl Default for StatsData {
 pub struct Snapshot {
     pub today: String,
     pub layout: String,
+    pub lang: String,
+    pub font: String,
     pub theme: String,
     pub palette: String,
     pub custom_color: String,
@@ -199,7 +209,7 @@ impl Store {
             })
             .unwrap_or_default();
 
-        if !VALID_LAYOUTS.contains(&style.layout.as_str()) {
+        if style.layout.trim().is_empty() {
             style.layout = default_layout();
         }
 
@@ -226,6 +236,14 @@ impl Store {
 
     pub fn style_dir(&self) -> PathBuf {
         self.style_path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."))
+    }
+
+    pub fn fonts_dir(&self) -> PathBuf {
+        self.style_dir().join("fonts")
+    }
+
+    pub fn layouts_dir(&self) -> PathBuf {
+        self.style_dir().join("layouts")
     }
 
     pub fn add(self: &Arc<Self>, vk: u16) -> AddResult {
@@ -266,7 +284,12 @@ impl Store {
     }
 
     pub fn set_layout(&self, layout: &str) -> bool {
-        if !VALID_LAYOUTS.contains(&layout) {
+        let ok = !layout.is_empty()
+            && layout.len() <= 48
+            && layout
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !ok {
             return false;
         }
         let cfg = {
@@ -281,6 +304,8 @@ impl Store {
     #[allow(clippy::too_many_arguments)]
     pub fn set_preferences(
         &self,
+        lang: Option<String>,
+        font: Option<String>,
         theme: Option<String>,
         palette: Option<String>,
         custom_color: Option<String>,
@@ -293,6 +318,21 @@ impl Store {
     ) {
         let cfg = {
             let mut guard = self.inner.lock().unwrap();
+            if let Some(l) = lang {
+                if matches!(
+                    l.as_str(),
+                    "auto" | "zh-CN" | "zh-TW" | "en" | "ja" | "ko" | "de" | "fr" | "es"
+                ) {
+                    guard.style.lang = l;
+                }
+            }
+            if let Some(f) = font {
+                if matches!(f.as_str(), "misans" | "serif" | "system")
+                    || (f.starts_with("custom:") && !f.contains("..") && !f.contains('/') && !f.contains('\\'))
+                {
+                    guard.style.font = f;
+                }
+            }
             if let Some(t) = theme {
                 if matches!(t.as_str(), "auto" | "light" | "dark") {
                     guard.style.theme = t;
@@ -378,6 +418,8 @@ impl Store {
         Snapshot {
             today: Local::now().format("%Y-%m-%d").to_string(),
             layout: guard.style.layout.clone(),
+            lang: guard.style.lang.clone(),
+            font: guard.style.font.clone(),
             theme: guard.style.theme.clone(),
             palette: guard.style.palette.clone(),
             custom_color: guard.style.custom_color.clone(),

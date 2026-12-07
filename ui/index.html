@@ -6,6 +6,9 @@
 <title>Keytrace</title>
 <link rel="icon" type="image/png" href="icon.png">
 <style>
+@font-face{font-family:"MiSans Sub";font-weight:400 700;font-display:swap;src:url(fonts/misans-demibold.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-weight:200 900;font-display:swap;src:url(fonts/source-serif-4-latin.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{
   --bg:#F6F6F5;
   --card:#FFFFFF;
@@ -22,8 +25,10 @@
   --card-r:10px;
   --tip-bg:#18181B;
   --tip-fg:#FAFAFA;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;
+  --sans:"MiSans Demibold","MiSans","MiSans Sub",-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;
 }
+:root[data-font="serif"]{--sans:"Source Serif 4","Noto Serif SC","Source Han Serif SC","Songti SC","Microsoft YaHei UI",serif}
+:root[data-font="system"]{--sans:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif}
 :root[data-palette="forest"]{--accent:#2E7D5B;--accent-deep:#1F5C41;--accent-soft:rgba(46,125,91,.11)}
 :root[data-palette="slate"]{--accent:#3B669C;--accent-deep:#294B75;--accent-soft:rgba(59,102,156,.11)}
 :root[data-palette="mono"]{--accent:#3F3F46;--accent-deep:#18181B;--accent-soft:rgba(63,63,70,.10)}
@@ -51,8 +56,10 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13.5px/1.4 var(--sans);
   letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
-button,input{font:inherit;color:inherit;background:none;border:0}
+button,input,select{font:inherit;color:inherit;background:none;border:0}
 button{cursor:pointer}
+.sel-box{height:28px;padding:0 8px;border-radius:6px;background:var(--card);border:1px solid var(--border);font-size:12.5px;color:var(--ink);cursor:pointer;max-width:190px}
+.sel-box:hover{border-color:var(--border-strong)}
 
 .app{height:100vh;max-width:1240px;margin:0 auto;padding:clamp(8px,1.4vh,14px) clamp(14px,2vw,20px) clamp(10px,1.8vh,16px);display:flex;flex-direction:column;gap:clamp(8px,1.3vh,12px)}
 
@@ -297,24 +304,24 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
         <h1>Keytrace</h1>
       </div>
       <div class="tabs" id="navTabs">
-        <button data-tab="heat" class="on">热力</button>
-        <button data-tab="trend">趋势</button>
-        <button data-tab="osd">浮层</button>
-        <button data-tab="settings" id="settingsTabBtn">设置<i class="tab-dot"></i></button>
+        <button data-tab="heat" class="on" data-i18n="tab_heat">热力</button>
+        <button data-tab="trend" data-i18n="tab_trend">趋势</button>
+        <button data-tab="osd" data-i18n="tab_osd">浮层</button>
+        <button data-tab="settings" id="settingsTabBtn"><span data-i18n="tab_settings">设置</span><i class="tab-dot"></i></button>
       </div>
-      <div class="live" id="live"><i></i><span>记录中</span></div>
+      <div class="live" id="live"><i></i><span id="liveText" data-i18n="live_on">记录中</span></div>
     </div>
 
     <div class="h-right">
       <!-- Heat tab controls -->
       <div class="seg" id="heatRangeSeg">
-        <button data-range="day" class="on">单日</button>
-        <button data-range="7d">7天</button>
-        <button data-range="30d">30天</button>
-        <button data-range="1y">1年</button>
-        <button data-range="all">全部</button>
+        <button data-range="day" class="on" data-i18n="range_day">单日</button>
+        <button data-range="7d" data-i18n="range_7d">7天</button>
+        <button data-range="30d" data-i18n="range_30d">30天</button>
+        <button data-range="1y" data-i18n="range_1y">1年</button>
+        <button data-range="all" data-i18n="range_all">全部</button>
       </div>
-      <button class="btn" id="countsBtn" title="在键帽和鼠标上直接显示具体次数">显数</button>
+      <button class="btn" id="countsBtn" title="在键帽和鼠标上直接显示具体次数" data-i18n="btn_counts">显数</button>
       <div class="picker" id="picker">
         <button class="btn" id="pickerBtn"><span id="layoutName">68 键</span>
           <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
@@ -324,15 +331,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 
       <!-- Trend tab controls -->
       <div class="seg hide" id="trendViewSeg">
-        <button data-val="kb" class="on">键盘</button>
-        <button data-val="mouse">鼠标</button>
-        <button data-val="both">键鼠</button>
+        <button data-val="kb" class="on" data-i18n="view_kb">键盘</button>
+        <button data-val="mouse" data-i18n="view_mouse">鼠标</button>
+        <button data-val="both" data-i18n="view_both">键鼠</button>
       </div>
       <div class="seg hide" id="trendUnitSeg">
-        <button data-unit="day" class="on">按天</button>
-        <button data-unit="week">按周</button>
-        <button data-unit="month">按月</button>
-        <button data-unit="year">按年</button>
+        <button data-unit="day" class="on" data-i18n="unit_day">按天</button>
+        <button data-unit="week" data-i18n="unit_week">按周</button>
+        <button data-unit="month" data-i18n="unit_month">按月</button>
+        <button data-unit="year" data-i18n="unit_year">按年</button>
       </div>
 
       <!-- OSD tab controls -->
@@ -568,70 +575,104 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
   <main class="view scroll" id="view-settings">
     <div class="settings-grid">
       <section class="card">
-        <div class="head"><div class="title">外观与标注</div></div>
+        <div class="head"><div class="title" data-i18n="set_appearance">外观与个性化</div></div>
         <div class="form-list">
           <div class="frow">
-            <div><div class="flabel">明暗模式</div><div class="fdesc">支持跟随系统自动切换</div></div>
+            <div><div class="flabel" data-i18n="set_lang">界面语言</div><div class="fdesc" data-i18n="set_lang_d">支持 8 种语言，即时切换</div></div>
+            <select class="sel-box" id="langSelect">
+              <option value="auto">Auto / 自动</option>
+              <option value="zh-CN">简体中文</option>
+              <option value="zh-TW">繁體中文</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+              <option value="de">Deutsch</option>
+              <option value="fr">Français</option>
+              <option value="es">Español</option>
+            </select>
+          </div>
+          <div class="frow">
+            <div><div class="flabel" data-i18n="set_theme">明暗模式</div><div class="fdesc" data-i18n="set_theme_d">支持跟随系统自动切换</div></div>
             <div class="seg" id="themeSeg">
-              <button data-val="auto" class="on">自动</button>
-              <button data-val="light">浅色</button>
-              <button data-val="dark">深色</button>
+              <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
+              <button data-val="light" data-i18n="th_light">浅色</button>
+              <button data-val="dark" data-i18n="th_dark">深色</button>
             </div>
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch">
-            <div><div class="flabel">主题色板</div><div class="fdesc">热力图、贡献格与趋势图全局同步</div></div>
+            <div><div class="flabel" data-i18n="set_palette">主题色板与自定义配色</div><div class="fdesc" data-i18n="set_palette_d">热力图、贡献格与趋势图全局同步</div></div>
             <div class="palettes" id="paletteGroup" style="margin-top:8px">
-              <button class="pal-btn on" data-pal="terracotta"><i style="background:#C85A32"></i>陶土</button>
-              <button class="pal-btn" data-pal="forest"><i style="background:#2E7D5B"></i>松墨</button>
-              <button class="pal-btn" data-pal="slate"><i style="background:#3B669C"></i>石板</button>
-              <button class="pal-btn" data-pal="mono"><i style="background:#3F3F46"></i>纯墨</button>
+              <button class="pal-btn on" data-pal="terracotta"><i style="background:#C85A32"></i><span data-i18n="pal_terracotta">陶土</span></button>
+              <button class="pal-btn" data-pal="forest"><i style="background:#2E7D5B"></i><span data-i18n="pal_forest">松墨</span></button>
+              <button class="pal-btn" data-pal="slate"><i style="background:#3B669C"></i><span data-i18n="pal_slate">石板</span></button>
+              <button class="pal-btn" data-pal="mono"><i style="background:#3F3F46"></i><span data-i18n="pal_mono">纯墨</span></button>
               <label class="pal-btn" id="customPalLbl" style="cursor:pointer">
-                <input type="color" id="customColorInput" value="#C85A32" style="width:14px;height:14px;padding:0;border:0;cursor:pointer;background:none">自定义
+                <input type="color" id="customColorInput" value="#C85A32" style="width:14px;height:14px;padding:0;border:0;cursor:pointer;background:none"><span data-i18n="pal_custom">自定义</span>
               </label>
             </div>
           </div>
+          <div class="frow" style="flex-direction:column;align-items:stretch;gap:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div style="min-width:0"><div class="flabel" data-i18n="set_font">界面字体</div><div class="fdesc" data-i18n="set_font_d">支持内置双字体，或将 .ttf / .woff2 放入 style/fonts/</div></div>
+              <select class="sel-box" id="fontSelect"></select>
+            </div>
+            <div style="display:flex;gap:6px;justify-content:flex-end">
+              <button class="btn" id="openFontsBtn" data-i18n="btn_open_fonts">打开字体目录</button>
+              <button class="btn" id="reloadFontsBtn" data-i18n="btn_reload">刷新</button>
+            </div>
+          </div>
           <div class="frow">
-            <div><div class="flabel">界面圆角风格</div><div class="fdesc">自定义卡片与面板边角</div></div>
+            <div><div class="flabel" data-i18n="set_radius">界面圆角风格</div><div class="fdesc" data-i18n="set_radius_d">自定义卡片与面板边角</div></div>
             <div class="seg" id="radiusSeg">
-              <button data-val="sharp">锐利</button>
-              <button data-val="normal" class="on">标准</button>
-              <button data-val="soft">柔和</button>
+              <button data-val="sharp" data-i18n="r_sharp">锐利</button>
+              <button data-val="normal" class="on" data-i18n="r_normal">标准</button>
+              <button data-val="soft" data-i18n="r_soft">柔和</button>
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel">热力着色灵敏度</div><div class="fdesc">控制低频按键显色的深浅速度</div></div>
+            <div><div class="flabel" data-i18n="set_sens">热力着色灵敏度</div><div class="fdesc" data-i18n="set_sens_d">控制低频按键显色的深浅速度</div></div>
             <div class="seg" id="sensSeg">
-              <button data-val="low">柔和</button>
-              <button data-val="normal" class="on">标准</button>
-              <button data-val="high">敏感</button>
+              <button data-val="low" data-i18n="s_low">柔和</button>
+              <button data-val="normal" class="on" data-i18n="s_normal">标准</button>
+              <button data-val="high" data-i18n="s_high">敏感</button>
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel">键帽标注风格</div><div class="fdesc">自定义修饰键显示方式</div></div>
+            <div><div class="flabel" data-i18n="set_keystyle">键帽标注风格</div><div class="fdesc" data-i18n="set_keystyle_d">自定义修饰键显示方式</div></div>
             <div class="seg" id="keyStyleSeg">
-              <button data-val="auto" class="on">自动</button>
+              <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
               <button data-val="win">Win</button>
               <button data-val="mac-sym">⌘⌥</button>
               <button data-val="mac-text">Cmd</button>
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel">键帽直接显示次数</div><div class="fdesc">在每个有记录的键帽上显示具体数字</div></div>
+            <div><div class="flabel" data-i18n="set_counts">键帽直接显示次数</div><div class="fdesc" data-i18n="set_counts_d">左上角胶囊角标显示精确次数</div></div>
             <button class="switch" id="setCountsSwitch"></button>
           </div>
           <div class="frow">
-            <div><div class="flabel">鼠标统计与热力（开发预览）</div><div class="fdesc">实验性功能，默认关闭；接口已预留，开启后显示鼠标统计</div></div>
+            <div><div class="flabel" data-i18n="set_mouse">鼠标统计与热力（开发预览）</div><div class="fdesc" data-i18n="set_mouse_d">实验性功能，默认关闭；接口已预留</div></div>
             <button class="switch" id="trackMouseSwitch"></button>
           </div>
         </div>
       </section>
 
       <section class="card">
-        <div class="head"><div class="title">系统与离线隐私</div></div>
+        <div class="head"><div class="title" data-i18n="set_system">系统、字体与自定义扩展</div></div>
         <div class="form-list">
           <div class="frow">
-            <div><div class="flabel">开机自动启动</div><div class="fdesc">开机后静默后台统计，不弹主窗口</div></div>
+            <div><div class="flabel" data-i18n="set_autostart">开机自动启动</div><div class="fdesc" data-i18n="set_autostart_d">开机后静默后台统计，不弹主窗口</div></div>
             <button class="switch" id="autostartSwitch"></button>
+          </div>
+          <div class="frow" style="flex-direction:column;align-items:stretch;gap:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div style="min-width:0"><div class="flabel" data-i18n="set_custom_layout">自定义键盘配列（style/layouts/）</div><div class="fdesc" data-i18n="set_custom_layout_d">放入自定义 .json 配列文件后点击刷新即可生效</div></div>
+              <div style="display:flex;gap:6px;flex-shrink:0">
+                <button class="btn" id="openLayoutsBtn" data-i18n="btn_open_layouts">打开配列目录</button>
+                <button class="btn" id="exportTplBtn" data-i18n="btn_export_tpl">生成模板</button>
+                <button class="btn" id="reloadLayoutsBtn" data-i18n="btn_reload">刷新</button>
+              </div>
+            </div>
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch;gap:10px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
@@ -682,6 +723,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
   </main>
 </div>
 <div class="tip" id="tip"></div>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

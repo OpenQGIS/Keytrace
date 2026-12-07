@@ -200,6 +200,10 @@ const state = {
   hourScope: "today", // "today" | "all"
   rankScope: "key", // "key" | "mouse"
   layout: safeGet("kt.layout", "68"),
+  lang: safeGet("kt.lang", "auto"),
+  font: safeGet("kt.font", "misans"),
+  customFonts: [],
+  customLayoutIds: [],
   theme: safeGet("kt.theme", "auto"),
   palette: safeGet("kt.palette", "terracotta"),
   customColor: safeGet("kt.customColor", "#C85A32"),
@@ -255,12 +259,114 @@ function switchTab(tab) {
 }
 $("navTabs").onclick = e => { const b = e.target.closest("button"); if (b) switchTab(b.dataset.tab); };
 
+/* ---------- i18n, custom fonts & custom layouts ---------- */
+const I18N = window.KT_I18N || {};
+function resolvedLang() {
+  if (state.lang && state.lang !== "auto" && I18N[state.lang]) return state.lang;
+  const nav = (navigator.language || "zh-CN").toLowerCase();
+  if (nav.startsWith("zh-tw") || nav.startsWith("zh-hk") || nav.startsWith("zh-hant")) return "zh-TW";
+  if (nav.startsWith("zh")) return "zh-CN";
+  const short = nav.slice(0, 2);
+  return I18N[short] ? short : "en";
+}
+function t(key) {
+  const lang = resolvedLang();
+  return (I18N[lang] && I18N[lang][key]) || (I18N["zh-CN"] && I18N["zh-CN"][key]) || key;
+}
+function applyI18n() {
+  const lang = resolvedLang();
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.dataset.i18n;
+    if (k) el.textContent = t(k);
+  });
+  for (const id of [1001, 1002, 1003, 1004, 1005, 1006, 1007]) {
+    MOUSE_NAMES[id] = t("m_" + id);
+  }
+  $("langSelect").value = state.lang;
+  if ($("liveText")) $("liveText").textContent = state.live ? t("live_on") : t("live_demo");
+}
+
+function renderFontOptions() {
+  const sel = $("fontSelect");
+  const builtins = [
+    { val: "misans", label: "MiSans Demibold" },
+    { val: "serif", label: "Source Serif 4" },
+    { val: "system", label: "System UI" },
+  ];
+  const customs = state.customFonts.map(f => ({ val: "custom:" + f, label: f.replace(/\.[^.]+$/, "") + " (Custom)" }));
+  sel.innerHTML = [...builtins, ...customs].map(o => `<option value="${o.val}">${o.label}</option>`).join("");
+  sel.value = [...builtins, ...customs].some(o => o.val === state.font) ? state.font : "misans";
+}
+
+let loadedCustomFontKey = "";
+async function applyFont() {
+  const root = document.documentElement;
+  if (state.font.startsWith("custom:") && hasTauri()) {
+    const fname = state.font.slice(7);
+    if (loadedCustomFontKey !== fname) {
+      try {
+        const bytes = await invoke("load_custom_font", { name: fname });
+        const face = new FontFace("KTCustomFont", new Uint8Array(bytes));
+        await face.load();
+        document.fonts.add(face);
+        loadedCustomFontKey = fname;
+      } catch (e) {
+        console.error("Failed to load custom font:", e);
+      }
+    }
+    root.dataset.font = "custom";
+    root.style.setProperty("--sans", '"KTCustomFont","MiSans Sub",-apple-system,"Segoe UI","Microsoft YaHei UI",sans-serif');
+  } else {
+    root.style.removeProperty("--sans");
+    root.dataset.font = state.font || "misans";
+  }
+}
+
+async function refreshCustomFonts() {
+  if (hasTauri()) {
+    try { state.customFonts = await invoke("list_custom_fonts"); } catch { state.customFonts = []; }
+  }
+  renderFontOptions();
+  await applyFont();
+}
+
+async function refreshCustomLayouts() {
+  for (const cid of state.customLayoutIds) {
+    delete LAYOUTS[cid];
+    const idx = ORDER.indexOf(cid);
+    if (idx !== -1) ORDER.splice(idx, 1);
+  }
+  state.customLayoutIds = [];
+  if (hasTauri()) {
+    try {
+      const rawList = await invoke("list_custom_layouts");
+      for (const raw of rawList) {
+        try {
+          const obj = JSON.parse(raw);
+          if (obj && typeof obj.id === "string" && Array.isArray(obj.rows) && obj.rows.length) {
+            LAYOUTS[obj.id] = { name: obj.name || obj.id, gaps: obj.gaps || {}, rows: obj.rows };
+            if (!ORDER.includes(obj.id)) ORDER.push(obj.id);
+            state.customLayoutIds.push(obj.id);
+          }
+        } catch {}
+      }
+    } catch {}
+  }
+  if (!LAYOUTS[state.layout]) state.layout = "68";
+  renderMenu();
+  buildBoard();
+  paintHeat();
+}
+
 /* ---------- preferences sync ---------- */
 function applyAppearance() {
   const root = document.documentElement;
   root.dataset.theme = state.theme;
   root.dataset.palette = state.palette;
   root.dataset.radius = state.radius;
+  applyI18n();
+  applyFont();
   if (state.palette === "custom") {
     const rgb = hexToRgb(state.customColor);
     const deep = mixRgb(rgb, [0, 0, 0], 0.22);
@@ -286,7 +392,7 @@ function applyAppearance() {
   document.querySelectorAll("#heatViewSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === effView));
   const effTrendView = state.trackMouse ? state.trendView : "kb";
   document.querySelectorAll("#trendViewSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === effTrendView));
-  $("kbTitle").textContent = effView === "mouse" ? "鼠标热力" : effView === "both" ? "键鼠热力" : "键盘热力";
+  $("kbTitle").textContent = effView === "mouse" ? t("title_mouse") : effView === "both" ? t("title_both") : t("title_kb");
   $("boardWrap").classList.toggle("hide", effView === "mouse");
   $("mouseWrap").classList.toggle("hide", effView === "kb");
   $("mouseWrap").classList.toggle("solo", effView === "mouse");
@@ -305,6 +411,8 @@ function applyAppearance() {
 }
 function savePrefs(patch) {
   Object.assign(state, patch);
+  if ("lang" in patch) safeSet("kt.lang", state.lang);
+  if ("font" in patch) safeSet("kt.font", state.font);
   if ("theme" in patch) safeSet("kt.theme", state.theme);
   if ("palette" in patch) safeSet("kt.palette", state.palette);
   if ("customColor" in patch) safeSet("kt.customColor", state.customColor);
@@ -317,9 +425,12 @@ function savePrefs(patch) {
   applyAppearance();
   if ("keyStyle" in patch) buildBoard();
   if ("trackMouse" in patch) sizeBoard();
+  if ("lang" in patch) { renderMenu(); syncOsdUI(); }
   paintAll();
   if (hasTauri()) {
     invoke("set_preferences", {
+      lang: "lang" in patch ? state.lang : null,
+      font: "font" in patch ? state.font : null,
       theme: "theme" in patch ? state.theme : null,
       palette: "palette" in patch ? state.palette : null,
       customColor: "customColor" in patch ? state.customColor : null,
@@ -332,6 +443,14 @@ function savePrefs(patch) {
     }).catch(() => {});
   }
 }
+
+$("langSelect").onchange = e => savePrefs({ lang: e.target.value });
+$("fontSelect").onchange = e => savePrefs({ font: e.target.value });
+$("openFontsBtn").onclick = () => { if (hasTauri()) invoke("open_fonts_folder").catch(() => {}); };
+$("reloadFontsBtn").onclick = () => refreshCustomFonts();
+$("openLayoutsBtn").onclick = () => { if (hasTauri()) invoke("open_layouts_folder").catch(() => {}); };
+$("exportTplBtn").onclick = () => { if (hasTauri()) invoke("export_layout_template").then(() => refreshCustomLayouts()).catch(() => {}); };
+$("reloadLayoutsBtn").onclick = () => refreshCustomLayouts();
 
 $("countsBtn").onclick = () => savePrefs({ showCounts: !state.showCounts });
 $("setCountsSwitch").onclick = () => savePrefs({ showCounts: !state.showCounts });
@@ -1188,6 +1307,9 @@ async function loadInitial() {
       if (info.version) state.appVersion = info.version;
       state.dataPath = data.data_path || "";
       state.stylePath = data.style_path || "";
+      if (data.lang) state.lang = data.lang;
+      if (data.font) state.font = data.font;
+      await refreshCustomLayouts();
       if (data.layout && LAYOUTS[data.layout]) state.layout = data.layout;
       if (data.theme) state.theme = data.theme;
       if (data.palette) state.palette = data.palette;
@@ -1199,6 +1321,7 @@ async function loadInitial() {
       state.trackMouse = !!data.track_mouse;
       state.autoCheckUpdate = !!data.auto_check_update;
       if (data.osd) state.osd = { ...state.osd, ...data.osd };
+      await refreshCustomFonts();
       $("permBar").classList.toggle("show", info.is_mac && !info.has_permission);
       $("autostartSwitch").classList.toggle("on", state.autostart);
       $("dataPathBox").textContent = state.dataPath || "默认数据目录";
@@ -1213,10 +1336,12 @@ async function loadInitial() {
 }
 
 (async () => {
+  renderFontOptions();
   applyAppearance();
   renderMenu(); buildCalendar(); buildBoard(); paintHeat(); syncOsdUI();
   new ResizeObserver(sizeBoard).observe($("boardWrap"));
   await loadInitial();
+  renderFontOptions();
   applyAppearance();
   renderMenu(); buildCalendar(); buildBoard(); paintAll(); syncOsdUI(); renderUpdateUI();
   if (hasTauri() && window.__TAURI__.event) {

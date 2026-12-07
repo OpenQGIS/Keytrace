@@ -75,6 +75,8 @@ fn set_layout(layout: String, state: State<'_, Arc<AppState>>) -> bool {
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn set_preferences(
+    lang: Option<String>,
+    font: Option<String>,
     theme: Option<String>,
     palette: Option<String>,
     custom_color: Option<String>,
@@ -87,6 +89,8 @@ fn set_preferences(
     state: State<'_, Arc<AppState>>,
 ) {
     state.store.set_preferences(
+        lang,
+        font,
         theme,
         palette,
         custom_color,
@@ -156,6 +160,106 @@ fn open_style_folder(state: State<'_, Arc<AppState>>) {
     let _ = Command::new("explorer").arg(&dir).spawn();
     #[cfg(target_os = "macos")]
     let _ = Command::new("open").arg(&dir).spawn();
+}
+
+#[tauri::command]
+fn open_fonts_folder(state: State<'_, Arc<AppState>>) {
+    let dir = state.store.fonts_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    #[cfg(windows)]
+    let _ = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = Command::new("open").arg(&dir).spawn();
+}
+
+#[tauri::command]
+fn open_layouts_folder(state: State<'_, Arc<AppState>>) {
+    let dir = state.store.layouts_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    #[cfg(windows)]
+    let _ = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = Command::new("open").arg(&dir).spawn();
+}
+
+#[tauri::command]
+fn list_custom_fonts(state: State<'_, Arc<AppState>>) -> Vec<String> {
+    let dir = state.store.fonts_dir();
+    let mut out = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_file() {
+                if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
+                    if matches!(ext.to_ascii_lowercase().as_str(), "ttf" | "otf" | "woff2" | "woff")
+                    {
+                        if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
+                            out.push(name.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+#[tauri::command]
+fn load_custom_font(name: String, state: State<'_, Arc<AppState>>) -> Result<Vec<u8>, String> {
+    if name.contains("..") || name.contains('/') || name.contains('\\') {
+        return Err("Invalid font filename".into());
+    }
+    let path = state.store.fonts_dir().join(&name);
+    std::fs::read(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_custom_layouts(state: State<'_, Arc<AppState>>) -> Vec<String> {
+    let dir = state.store.layouts_dir();
+    let mut out = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_file()
+                && p.extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.eq_ignore_ascii_case("json"))
+                    .unwrap_or(false)
+            {
+                if let Ok(content) = std::fs::read_to_string(&p) {
+                    out.push(content);
+                }
+            }
+        }
+    }
+    out
+}
+
+#[tauri::command]
+fn export_layout_template(state: State<'_, Arc<AppState>>) -> Result<String, String> {
+    let dir = state.store.layouts_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let target = dir.join("custom-hhkb.json");
+    let sample = r#"{
+  "id": "custom-hhkb",
+  "name": "HHKB 60",
+  "gaps": {},
+  "rows": [
+    "Esc 1 2 3 4 5 6 7 8 9 0 - = \\ `",
+    "Tab:1.5 Q W E R T Y U I O P [ ] Backspace:1.5",
+    "LCtrl:1.75 A S D F G H J K L ; ' Enter:2.25",
+    "LShift:2.25 Z X C V B N M , . / RShift:1.75 Fn",
+    "_:1.5 LAlt LWin:1.5 Space:6 RWin:1.5 RAlt _:2.5"
+  ]
+}
+"#;
+    std::fs::write(&target, sample).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let _ = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = Command::new("open").arg(&dir).spawn();
+    Ok(target.to_string_lossy().to_string())
 }
 
 #[tauri::command]
@@ -326,6 +430,12 @@ pub fn run() {
             set_autostart,
             open_data_folder,
             open_style_folder,
+            open_fonts_folder,
+            open_layouts_folder,
+            list_custom_fonts,
+            load_custom_font,
+            list_custom_layouts,
+            export_layout_template,
             open_mac_permission_settings,
             updater::check_update,
             updater::download_and_install_update,
