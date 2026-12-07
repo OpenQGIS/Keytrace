@@ -409,18 +409,6 @@ impl Store {
         self.inner.lock().unwrap().style.osd.clone()
     }
 
-    pub fn accent_rgb(&self) -> (u8, u8, u8) {
-        let guard = self.inner.lock().unwrap();
-        match guard.style.palette.as_str() {
-            "terracotta" => (200, 90, 50),
-            "forest" => (46, 125, 91),
-            "slate" => (59, 102, 156),
-            "mono" => (63, 63, 70),
-            "custom" => parse_hex_rgb(&guard.style.custom_color).unwrap_or((128, 204, 40)),
-            _ => (128, 204, 40), // lime
-        }
-    }
-
     pub fn snapshot(&self) -> Snapshot {
         let guard = self.inner.lock().unwrap();
         Snapshot {
@@ -472,17 +460,6 @@ impl Store {
             self.inner.lock().unwrap().stats_dirty = true;
         }
     }
-}
-
-fn parse_hex_rgb(hex: &str) -> Option<(u8, u8, u8)> {
-    let h = hex.strip_prefix('#')?;
-    if h.len() != 6 {
-        return None;
-    }
-    let r = u8::from_str_radix(&h[0..2], 16).ok()?;
-    let g = u8::from_str_radix(&h[2..4], 16).ok()?;
-    let b = u8::from_str_radix(&h[4..6], 16).ok()?;
-    Some((r, g, b))
 }
 
 fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
