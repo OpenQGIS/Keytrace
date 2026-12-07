@@ -49,16 +49,15 @@
 
 ## 下载与安装
 
-前往 [**GitHub Releases（最新版）**](https://github.com/OpenQGIS/Keytrace/releases/latest) 下载对应系统的安装包：
+前往 [**GitHub Releases（最新版）**](https://github.com/OpenQGIS/Keytrace/releases/latest) 下载对应系统版本：
 
-| 平台 | 推荐安装包 | 安装说明 |
+| 平台 | 下载文件 | 使用说明 |
 | :--- | :--- | :--- |
-| **Windows** | `Keytrace_*_x64-setup.exe` / `.msi` | 双击安装；如遇 SmartScreen 提示，点击「更多信息 → 仍要运行」 |
+| **Windows** | `Keytrace_*_x64_portable.zip` | **绿色免安装便携版**：解压后双击 `Keytrace.exe` 直接运行（内置 `data/` 与 `style/` 目录，数据全存本地） |
 | **macOS** | `Keytrace_*_universal.dmg` | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
 
 > [!NOTE]
-> - **应用内更新**：已安装旧版本的用户，可直接在 Keytrace「设置 → 检查更新」中一键在线更新。
-> - **便携模式**：在程序同级目录新建 `data/` 文件夹，数据将自动切换为读写 `data/stats.json`。
+> - **Windows SmartScreen 提示**：由于未购买商业代码签名证书，首次运行如遇系统拦截，点击「更多信息 → 仍要运行」即可。
 > - **macOS 权限说明**：首次在 macOS 上运行时，需在「系统设置 → 隐私与安全性 → 输入监控」中勾选 **Keytrace**，主界面会自动检测并提供一键跳转按钮。
 
 ---
