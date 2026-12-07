@@ -1,0 +1,785 @@
+"use strict";
+(() => {
+const $ = id => document.getElementById(id);
+
+/* ---------- Keytrace canonical key IDs & labels ---------- */
+const KEY_GROUPS = [
+  { group: "字母 A–Z", ids: [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"] },
+  { group: "数字 0–9", ids: [..."1234567890"] },
+  { group: "功能键 F1–F12", ids: ["Esc","F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12"] },
+  { group: "修饰与控制", ids: ["Tab","Caps","Enter","Backspace","Space","LShift","RShift","LCtrl","RCtrl","LAlt","RAlt","LWin","RWin","Menu","Fn"] },
+  { group: "符号键", ids: ["`","-","=","[","]","\\",";","'",",",".","/"] },
+  { group: "导航与方向", ids: ["PrtSc","Scroll","Pause","Ins","Del","Home","End","PgUp","PgDn","Up","Down","Left","Right"] },
+  { group: "小键盘", ids: ["NumLock","Num/","Num*","Num-","Num+","NumEnter","Num.","Num0","Num1","Num2","Num3","Num4","Num5","Num6","Num7","Num8","Num9"] },
+  { group: "多媒体 / 特殊", ids: ["Mute","VolDn","VolUp","Calc","TouchID"] }
+];
+const ALL_IDS = new Set(KEY_GROUPS.flatMap(g => g.ids));
+
+const DISPLAY_LABEL = {
+  LShift:"Shift", RShift:"Shift", LCtrl:"Ctrl", RCtrl:"Ctrl", LAlt:"Alt", RAlt:"Alt",
+  LWin:"Win", RWin:"Win", Space:"Space", Left:"←", Right:"→", Up:"↑", Down:"↓",
+  NumLock:"Num", NumEnter:"Enter", Scroll:"ScrLk", Backspace:"Bksp", TouchID:"◎"
+};
+const dispLabel = id => id in DISPLAY_LABEL ? DISPLAY_LABEL[id] : (id.startsWith("Num") && id.length === 4 ? id.slice(3) : id);
+
+const CODE_TO_ID = {
+  Escape:"Esc", Backquote:"`", Minus:"-", Equal:"=", Backspace:"Backspace", Tab:"Tab",
+  BracketLeft:"[", BracketRight:"]", Backslash:"\\", CapsLock:"Caps", Semicolon:";", Quote:"'",
+  Enter:"Enter", ShiftLeft:"LShift", ShiftRight:"RShift", Comma:",", Period:".", Slash:"/",
+  ControlLeft:"LCtrl", ControlRight:"RCtrl", AltLeft:"LAlt", AltRight:"RAlt",
+  MetaLeft:"LWin", MetaRight:"RWin", Space:"Space", ContextMenu:"Menu",
+  PrintScreen:"PrtSc", ScrollLock:"Scroll", Pause:"Pause", Insert:"Ins", Delete:"Del",
+  Home:"Home", End:"End", PageUp:"PgUp", PageDown:"PgDn",
+  ArrowLeft:"Left", ArrowUp:"Up", ArrowRight:"Right", ArrowDown:"Down",
+  NumLock:"NumLock", NumpadDivide:"Num/", NumpadMultiply:"Num*", NumpadSubtract:"Num-",
+  NumpadAdd:"Num+", NumpadEnter:"NumEnter", NumpadDecimal:"Num."
+};
+for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") CODE_TO_ID["Key" + c] = c;
+for (const d of "0123456789") { CODE_TO_ID["Digit" + d] = d; CODE_TO_ID["Numpad" + d] = "Num" + d; }
+for (let i = 1; i <= 12; i++) CODE_TO_ID["F" + i] = "F" + i;
+
+/* ---------- Built-in templates ---------- */
+function parseRows(rows, gaps = {}) {
+  const keys = [];
+  let y = 0;
+  rows.forEach((row, r) => {
+    y += gaps[r] || 0;
+    let x = 0;
+    for (const group of row.split(" ")) {
+      const parts = group.split("|");
+      let colW = 0;
+      for (const tok of parts) {
+        const [, id, w = 1, h = 1, yOff = 0] = tok.match(/^(.+?)(?::([\d.]+))?(?::([\d.]+))?(?::([\d.]+))?$/).map((v, j) => j > 1 && v !== undefined ? Number(v) : v);
+        colW = Math.max(colW, w);
+        if (id !== "_") keys.push({ id, x, y: y + r + yOff, w, h, r: 0, rx: 0, ry: 0 });
+      }
+      x += colW;
+    }
+  });
+  return keys;
+}
+
+function makeAliceTemplate() {
+  const keys = [];
+  const addCluster = (rows, ox, oy, angle) => {
+    const raw = parseRows(rows);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const k of raw) {
+      k.x += ox; k.y += oy;
+      minX = Math.min(minX, k.x); maxX = Math.max(maxX, k.x + k.w);
+      minY = Math.min(minY, k.y); maxY = Math.max(maxY, k.y + k.h);
+    }
+    const rx = round2((minX + maxX) / 2), ry = round2((minY + maxY) / 2);
+    for (const k of raw) { k.r = angle; k.rx = rx; k.ry = ry; keys.push(k); }
+  };
+  // Left angled half (with left B & split Space)
+  addCluster([
+    "Esc 1 2 3 4 5",
+    "Tab:1.5 Q W E R T",
+    "Caps:1.75 A S D F G",
+    "LShift:2.25 Z X C V B",
+    "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:2.25"
+  ], 0.5, 0.75, 10);
+
+  // Right angled half (with second B & split Space)
+  addCluster([
+    "6 7 8 9 0 - = Backspace:2",
+    "Y U I O P [ ] \\:1.5",
+    "H J K L ; ' Enter:2.25",
+    "B N M , . / RShift:1.75",
+    "Space:2.75 RAlt:1.25 Fn:1.25 RCtrl:1.25"
+  ], 7.75, 0.75, -10);
+
+  // Arrow cluster on bottom-right
+  keys.push(
+    { id: "Up", x: 16.5, y: 4.5, w: 1, h: 1, r: 0, rx: 0, ry: 0 },
+    { id: "Left", x: 15.5, y: 5.5, w: 1, h: 1, r: 0, rx: 0, ry: 0 },
+    { id: "Down", x: 16.5, y: 5.5, w: 1, h: 1, r: 0, rx: 0, ry: 0 },
+    { id: "Right", x: 17.5, y: 5.5, w: 1, h: 1, r: 0, rx: 0, ry: 0 }
+  );
+  return { name: "Alice 人体工学 (双B)", keys };
+}
+
+const TEMPLATES = {
+  alice: makeAliceTemplate,
+  "68": () => ({
+    name: "Custom 68",
+    keys: parseRows([
+      "Esc 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 Ins",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 Del",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 PgUp",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 Up PgDn",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl Left Down Right"
+    ])
+  }),
+  "87": () => ({
+    name: "Custom 87",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.25 PrtSc Scroll Pause",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.25 Ins Home PgUp",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.25 Del End PgDn",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.75 _:1.25 Up",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right"
+    ], { 1: 0.25 })
+  }),
+  "104": () => ({
+    name: "Custom 104",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.25 PrtSc Scroll Pause _:4.25",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.25 Ins Home PgUp _:.25 NumLock Num/ Num* Num-",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.25 Del End PgDn _:.25 Num7 Num8 Num9 Num+:1:2",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 _:3.5 Num4 Num5 Num6",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.75 _:1.25 Up _:1.25 Num1 Num2 Num3 NumEnter:1:2",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right _:.25 Num0:2 Num."
+    ], { 1: 0.25 })
+  }),
+  blank: () => ({ name: "我的自定义配列", keys: [] })
+};
+
+/* ---------- KLE JSON parser (matches Keytrace app.js) ---------- */
+const KLE_MAP = {
+  esc:"Esc", escape:"Esc", "`":"`", "~":"`", "-":"-", "_":"-", "=":"=", "+":"=",
+  backspace:"Backspace", bksp:"Backspace", bs:"Backspace", "←":"Backspace", "⌫":"Backspace",
+  tab:"Tab", "⇥":"Tab", "[":"[", "{":"[", "]":"]", "}":"]", "\\":"\\", "|":"\\",
+  caps:"Caps", "caps lock":"Caps", capslock:"Caps", "⇪":"Caps", ";":";", ":":";", "'":"'", "\"":"'",
+  enter:"Enter", return:"Enter", ret:"Enter", "↵":"Enter", "↩":"Enter",
+  shift:"LShift", lshift:"LShift", rshift:"RShift", "⇧":"LShift",
+  ctrl:"LCtrl", control:"LCtrl", lctrl:"LCtrl", rctrl:"RCtrl", "⌃":"LCtrl",
+  alt:"LAlt", lalt:"LAlt", ralt:"RAlt", altgr:"RAlt", opt:"LAlt", option:"LAlt", "⌥":"LAlt",
+  win:"LWin", lwin:"LWin", rwin:"RWin", meta:"LWin", super:"LWin", gui:"LWin", cmd:"LWin", command:"LWin", "⌘":"LWin",
+  space:"Space", "":"Space", " ":"Space", menu:"Menu", app:"Menu", fn:"Fn",
+  ins:"Ins", insert:"Ins", del:"Del", delete:"Del", "⌦":"Del",
+  home:"Home", end:"End", pgup:"PgUp", "page up":"PgUp", pgdn:"PgDn", "page down":"PgDn",
+  prtsc:"PrtSc", print:"PrtSc", "print screen":"PrtSc", scroll:"Scroll", "scroll lock":"Scroll", pause:"Pause",
+  left:"Left", right:"Right", up:"Up", down:"Down", "↑":"Up", "↓":"Down", "→":"Right",
+  numlock:"NumLock", "num lock":"NumLock", num:"NumLock", mute:"Mute", voldn:"VolDn", volup:"VolUp", calc:"Calc"
+};
+function mapKleLabel(raw, rowX, rowMaxX) {
+  const s = String(raw || "").trim();
+  if (!s) return "Space";
+  const lines = s.split("\n").map(x => x.trim()).filter(Boolean);
+  for (const cand of [lines[lines.length - 1], lines[0]]) {
+    if (!cand) continue;
+    if (ALL_IDS.has(cand)) return cand;
+    const up = cand.toUpperCase();
+    if (ALL_IDS.has(up)) return up;
+    const low = cand.toLowerCase();
+    if (low in KLE_MAP) {
+      let id = KLE_MAP[low];
+      if (rowMaxX > 0 && rowX > rowMaxX * 0.5) {
+        if (id === "LShift") id = "RShift";
+        else if (id === "LCtrl") id = "RCtrl";
+        else if (id === "LAlt") id = "RAlt";
+        else if (id === "LWin") id = "RWin";
+      }
+      return id;
+    }
+  }
+  return "Fn";
+}
+function parseAnyJson(parsed) {
+  if (Array.isArray(parsed)) {
+    const meta = (parsed[0] && !Array.isArray(parsed[0])) ? parsed[0] : {};
+    const keys = [];
+    let curY = 0, curX = 0, r = 0, rx = 0, ry = 0;
+    for (const row of parsed) {
+      if (!Array.isArray(row)) continue;
+      let props = {};
+      curX = rx;
+      let estW = 0;
+      for (const item of row) estW += (typeof item === "object" && item) ? (item.x || 0) + (item.w || 0) : 1;
+      for (const item of row) {
+        if (typeof item === "object" && item !== null) {
+          if (typeof item.r === "number") r = item.r;
+          if (typeof item.rx === "number") { rx = item.rx; curX = rx; }
+          if (typeof item.ry === "number") { ry = item.ry; curY = ry; }
+          if (typeof item.x === "number") curX += item.x;
+          if (typeof item.y === "number") curY += item.y;
+          props = { ...props, ...item };
+        } else if (typeof item === "string") {
+          const w = typeof props.w === "number" ? props.w : 1;
+          const h = typeof props.h === "number" ? props.h : 1;
+          keys.push({ id: mapKleLabel(item, curX - rx, Math.max(estW, 12)), x: round2(curX), y: round2(curY), w, h, r, rx, ry });
+          curX += w;
+          props = {};
+        }
+      }
+      curY += 1;
+    }
+    return { name: meta.name || "", keys };
+  }
+  if (parsed && Array.isArray(parsed.kle)) {
+    const res = parseAnyJson(parsed.kle);
+    return { name: parsed.name || res.name, keys: res.keys };
+  }
+  if (parsed && Array.isArray(parsed.keys)) {
+    return {
+      name: parsed.name || "",
+      keys: parsed.keys.map(k => ({
+        id: String(k.id || "Fn"),
+        x: Number(k.x || 0), y: Number(k.y || 0),
+        w: Number(k.w || 1), h: Number(k.h || 1),
+        r: Number(k.r || 0), rx: Number(k.rx || 0), ry: Number(k.ry || 0)
+      }))
+    };
+  }
+  if (parsed && Array.isArray(parsed.rows)) {
+    return { name: parsed.name || "", keys: parseRows(parsed.rows, parsed.gaps || {}) };
+  }
+  return { name: "", keys: [] };
+}
+
+/* ---------- Math & state ---------- */
+const round2 = v => Math.round(v * 1000) / 1000;
+const snapVal = (v, step) => step > 0 ? round2(Math.round(v / step) * step) : round2(v);
+
+function keyCorners(k) {
+  const rad = ((k.r || 0) * Math.PI) / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const ox = k.rx || 0, oy = k.ry || 0;
+  return [
+    [k.x, k.y], [k.x + k.w, k.y],
+    [k.x, k.y + k.h], [k.x + k.w, k.y + k.h]
+  ].map(([cx, cy]) => {
+    if (!rad) return [cx, cy];
+    const dx = cx - ox, dy = cy - oy;
+    return [ox + dx * cos - dy * sin, oy + dx * sin + dy * cos];
+  });
+}
+function keyVisualBox(k) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [px, py] of keyCorners(k)) {
+    if (px < minX) minX = px;
+    if (py < minY) minY = py;
+    if (px > maxX) maxX = px;
+    if (py > maxY) maxY = py;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+const state = {
+  keys: [],
+  sel: new Set(),
+  snap: 0.25,
+  u: 50,
+  padU: 1.0,
+  listening: false,
+  undo: [],
+  redo: []
+};
+
+function pushHistory() {
+  state.undo.push(JSON.stringify(state.keys));
+  if (state.undo.length > 60) state.undo.shift();
+  state.redo = [];
+  syncHistoryBtns();
+}
+function syncHistoryBtns() {
+  $("undoBtn").disabled = state.undo.length === 0;
+  $("redoBtn").disabled = state.redo.length === 0;
+}
+function doUndo() {
+  if (!state.undo.length) return;
+  state.redo.push(JSON.stringify(state.keys));
+  state.keys = JSON.parse(state.undo.pop());
+  state.sel.clear();
+  syncHistoryBtns(); render();
+}
+function doRedo() {
+  if (!state.redo.length) return;
+  state.undo.push(JSON.stringify(state.keys));
+  state.keys = JSON.parse(state.redo.pop());
+  state.sel.clear();
+  syncHistoryBtns(); render();
+}
+
+let toastT = null;
+function showToast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+/* ---------- Populate key ID dropdown ---------- */
+$("keyIdSel").innerHTML = KEY_GROUPS.map(g =>
+  `<optgroup label="${g.group}">${g.ids.map(id => `<option value="${id}">${id}${dispLabel(id) !== id ? " (" + dispLabel(id) + ")" : ""}</option>`).join("")}</optgroup>`
+).join("");
+
+/* ---------- Render stage & inspector ---------- */
+function stageSizeU() {
+  let maxX = 16, maxY = 6.5;
+  for (const k of state.keys) {
+    const b = keyVisualBox(k);
+    if (b.maxX + 1.5 > maxX) maxX = b.maxX + 1.5;
+    if (b.maxY + 1.5 > maxY) maxY = b.maxY + 1.5;
+  }
+  return { W: Math.ceil(maxX), H: Math.ceil(maxY) };
+}
+
+function renderStage() {
+  const stage = $("stage");
+  const { W, H } = stageSizeU();
+  const u = state.u, pad = state.padU;
+  stage.style.setProperty("--u", u + "px");
+  stage.style.width = ((W + pad * 2) * u) + "px";
+  stage.style.height = ((H + pad * 2) * u) + "px";
+
+  stage.querySelectorAll(".kcap").forEach(el => el.remove());
+  const P = 0.05;
+  state.keys.forEach((k, idx) => {
+    const el = document.createElement("div");
+    const txt = dispLabel(k.id);
+    el.className = "kcap" + (txt.length > 1 ? " word" : "") + (state.sel.has(idx) ? " sel" : "");
+    el.dataset.idx = String(idx);
+    const left = (k.x + pad + P) * u;
+    const top = (k.y + pad + P) * u;
+    const width = (k.w - 2 * P) * u;
+    const height = (k.h - 2 * P) * u;
+    let css = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+    if (k.r) {
+      const ox = ((k.rx || 0) - (k.x + P)) * u;
+      const oy = ((k.ry || 0) - (k.y + P)) * u;
+      css += `;transform-origin:${ox}px ${oy}px;transform:rotate(${k.r}deg)`;
+    }
+    el.style.cssText = css;
+    el.innerHTML = `<span>${txt}</span>${k.r ? `<span class="ksub">${k.r}°</span>` : ""}`;
+    stage.appendChild(el);
+  });
+
+  // Show rotation pivot dot when selection has rotation
+  const pivot = $("pivotDot");
+  const selList = [...state.sel].map(i => state.keys[i]).filter(Boolean);
+  if (selList.length && selList.some(k => k.r)) {
+    const first = selList[0];
+    pivot.style.left = ((first.rx + pad) * u) + "px";
+    pivot.style.top = ((first.ry + pad) * u) + "px";
+    pivot.classList.add("show");
+  } else {
+    pivot.classList.remove("show");
+  }
+
+  $("statusInfo").textContent = `${state.keys.length} 个按键` + (state.sel.size ? ` · 已选 ${state.sel.size} 个` : "");
+}
+
+function renderInspector() {
+  const n = state.sel.size;
+  $("dupBtn").disabled = n === 0;
+  $("delBtn").disabled = n === 0;
+
+  if (n === 0) {
+    $("selTitle").textContent = "未选中按键";
+    $("selSub").textContent = "点击画布中的按键，或拖拽框选一组按键进行批量移动与旋转。";
+    $("keyBindSec").style.display = "none";
+    $("rotSec").style.display = "none";
+    return;
+  }
+
+  const selKeys = [...state.sel].map(i => state.keys[i]).filter(Boolean);
+  $("rotSec").style.display = "flex";
+
+  if (n === 1) {
+    const k = selKeys[0];
+    $("selTitle").textContent = `已选：${k.id}`;
+    $("selSub").textContent = "可拖拽调整位置，或修改键位 ID、宽高与角度。";
+    $("keyBindSec").style.display = "flex";
+    $("keyIdSel").value = ALL_IDS.has(k.id) ? k.id : "Fn";
+    $("inpX").value = k.x;
+    $("inpY").value = k.y;
+    $("inpW").value = k.w;
+    $("inpH").value = k.h;
+    document.querySelectorAll("#widthChips button").forEach(b => b.classList.toggle("on", Number(b.dataset.w) === k.w));
+    $("rotTitle").textContent = "单键旋转";
+  } else {
+    $("selTitle").textContent = `已多选 ${n} 个按键`;
+    $("selSub").textContent = "拖动任意选中按键可整体平移；在下方调节角度可围绕选区中心整体旋转。";
+    $("keyBindSec").style.display = "none";
+    $("rotTitle").textContent = `批量旋转（${n} 键编组）`;
+  }
+
+  const ref = selKeys[0];
+  const rVal = Math.round(ref.r || 0);
+  $("rotDegLbl").textContent = rVal + "°";
+  $("rotRange").value = Math.max(-45, Math.min(45, rVal));
+  $("inpR").value = rVal;
+  $("inpRx").value = round2(ref.rx || 0);
+  $("inpRy").value = round2(ref.ry || 0);
+  document.querySelectorAll("#rotChips button").forEach(b => b.classList.toggle("on", Number(b.dataset.r) === rVal));
+}
+
+function render() { renderStage(); renderInspector(); }
+
+/* ---------- Group rotation helper ---------- */
+function applyRotationToSelection(newAngle, customPivot = null, recordHist = true) {
+  const idxs = [...state.sel];
+  if (!idxs.length) return;
+  if (recordHist) pushHistory();
+
+  const selKeys = idxs.map(i => state.keys[i]);
+  let px, py;
+  if (customPivot) {
+    px = customPivot.rx; py = customPivot.ry;
+  } else {
+    // If all selected keys already share a non-zero rotation pivot, keep that pivot!
+    const allRotated = selKeys.every(k => k.r !== 0);
+    const samePivot = allRotated && selKeys.every(k => Math.abs(k.rx - selKeys[0].rx) < 0.01 && Math.abs(k.ry - selKeys[0].ry) < 0.01);
+    if (samePivot) {
+      px = selKeys[0].rx; py = selKeys[0].ry;
+    } else {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const k of selKeys) {
+        minX = Math.min(minX, k.x); maxX = Math.max(maxX, k.x + k.w);
+        minY = Math.min(minY, k.y); maxY = Math.max(maxY, k.y + k.h);
+      }
+      px = round2((minX + maxX) / 2);
+      py = round2((minY + maxY) / 2);
+    }
+  }
+
+  for (const k of selKeys) {
+    k.r = round2(newAngle);
+    k.rx = newAngle === 0 ? 0 : px;
+    k.ry = newAngle === 0 ? 0 : py;
+  }
+  render();
+}
+
+/* ---------- Drag & marquee pointer events ---------- */
+let dragMode = null; // "move" | "marquee"
+let dragStart = null;
+let dragOrig = null;
+let dragMoved = false;
+
+$("stage").addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  const cap = e.target.closest(".kcap");
+  const rect = $("stage").getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  if (cap) {
+    const idx = Number(cap.dataset.idx);
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      if (state.sel.has(idx)) state.sel.delete(idx);
+      else state.sel.add(idx);
+      render();
+      return;
+    }
+    if (!state.sel.has(idx)) {
+      state.sel.clear();
+      state.sel.add(idx);
+      render();
+    }
+    dragMode = "move";
+    dragMoved = false;
+    dragStart = { x: e.clientX, y: e.clientY };
+    dragOrig = [...state.sel].map(i => ({ i, x: state.keys[i].x, y: state.keys[i].y, rx: state.keys[i].rx, ry: state.keys[i].ry }));
+    $("stage").setPointerCapture(e.pointerId);
+  } else {
+    if (!e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      state.sel.clear();
+      render();
+    }
+    dragMode = "marquee";
+    dragStart = { x: mx, y: my, baseSel: new Set(state.sel) };
+    const mq = $("marquee");
+    mq.style.left = mx + "px"; mq.style.top = my + "px"; mq.style.width = "0px"; mq.style.height = "0px";
+    mq.classList.add("show");
+    $("stage").setPointerCapture(e.pointerId);
+  }
+});
+
+$("stage").addEventListener("pointermove", e => {
+  if (!dragMode) return;
+  const u = state.u, pad = state.padU;
+  if (dragMode === "move") {
+    const dxU = snapVal((e.clientX - dragStart.x) / u, state.snap);
+    const dyU = snapVal((e.clientY - dragStart.y) / u, state.snap);
+    if (!dragMoved && (dxU !== 0 || dyU !== 0)) {
+      pushHistory();
+      dragMoved = true;
+    }
+    if (dragMoved) {
+      for (const o of dragOrig) {
+        const k = state.keys[o.i];
+        k.x = round2(o.x + dxU);
+        k.y = round2(o.y + dyU);
+        if (k.r) {
+          k.rx = round2(o.rx + dxU);
+          k.ry = round2(o.ry + dyU);
+        }
+      }
+      render();
+    }
+  } else if (dragMode === "marquee") {
+    const rect = $("stage").getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const x1 = Math.min(dragStart.x, mx), y1 = Math.min(dragStart.y, my);
+    const x2 = Math.max(dragStart.x, mx), y2 = Math.max(dragStart.y, my);
+    const mq = $("marquee");
+    mq.style.left = x1 + "px"; mq.style.top = y1 + "px";
+    mq.style.width = (x2 - x1) + "px"; mq.style.height = (y2 - y1) + "px";
+
+    const uX1 = x1 / u - pad, uY1 = y1 / u - pad, uX2 = x2 / u - pad, uY2 = y2 / u - pad;
+    state.sel = new Set(dragStart.baseSel);
+    state.keys.forEach((k, idx) => {
+      const b = keyVisualBox(k);
+      if (b.maxX >= uX1 && b.minX <= uX2 && b.maxY >= uY1 && b.minY <= uY2) state.sel.add(idx);
+    });
+    render();
+  }
+});
+
+$("stage").addEventListener("pointerup", () => {
+  if (dragMode === "marquee") $("marquee").classList.remove("show");
+  dragMode = null; dragStart = null; dragOrig = null;
+});
+
+/* ---------- Toolbar & inspector controls ---------- */
+$("addKeyBtn").onclick = () => {
+  pushHistory();
+  let x = 0, y = 0;
+  if (state.sel.size) {
+    const last = state.keys[[...state.sel][state.sel.size - 1]];
+    x = round2(last.x + last.w); y = last.y;
+  } else if (state.keys.length) {
+    const last = state.keys[state.keys.length - 1];
+    x = round2(last.x + last.w); y = last.y;
+  }
+  state.keys.push({ id: "A", x, y, w: 1, h: 1, r: 0, rx: 0, ry: 0 });
+  state.sel = new Set([state.keys.length - 1]);
+  render();
+};
+
+function duplicateSelection() {
+  if (!state.sel.size) return;
+  pushHistory();
+  const nextSel = new Set();
+  for (const i of [...state.sel]) {
+    const k = state.keys[i];
+    const copy = { ...k, x: round2(k.x + 0.5), y: round2(k.y + 0.5) };
+    if (copy.r) { copy.rx = round2(copy.rx + 0.5); copy.ry = round2(copy.ry + 0.5); }
+    state.keys.push(copy);
+    nextSel.add(state.keys.length - 1);
+  }
+  state.sel = nextSel;
+  render();
+}
+function deleteSelection() {
+  if (!state.sel.size) return;
+  pushHistory();
+  state.keys = state.keys.filter((_, i) => !state.sel.has(i));
+  state.sel.clear();
+  render();
+}
+$("dupBtn").onclick = duplicateSelection;
+$("delBtn").onclick = deleteSelection;
+$("undoBtn").onclick = doUndo;
+$("redoBtn").onclick = doRedo;
+$("selectAllBtn").onclick = () => { state.sel = new Set(state.keys.map((_, i) => i)); render(); };
+
+$("normalizeBtn").onclick = () => {
+  if (!state.keys.length) return;
+  pushHistory();
+  let minX = Infinity, minY = Infinity;
+  for (const k of state.keys) {
+    const b = keyVisualBox(k);
+    minX = Math.min(minX, b.minX); minY = Math.min(minY, b.minY);
+  }
+  const dx = round2(-minX), dy = round2(-minY);
+  for (const k of state.keys) {
+    k.x = round2(k.x + dx); k.y = round2(k.y + dy);
+    if (k.r) { k.rx = round2(k.rx + dx); k.ry = round2(k.ry + dy); }
+  }
+  render();
+  showToast("已将配列左上角归零对齐");
+};
+
+$("snapSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.snap = Number(b.dataset.snap);
+  document.querySelectorAll("#snapSeg button").forEach(x => x.classList.toggle("on", x === b));
+};
+$("zoomRange").oninput = e => { state.u = Number(e.target.value); renderStage(); };
+
+$("themeSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.documentElement.dataset.theme = b.dataset.val;
+  document.querySelectorAll("#themeSeg button").forEach(x => x.classList.toggle("on", x === b));
+};
+
+$("templateSel").onchange = e => {
+  const fn = TEMPLATES[e.target.value];
+  if (!fn) return;
+  pushHistory();
+  const tpl = fn();
+  state.keys = tpl.keys;
+  state.sel.clear();
+  $("layoutNameInp").value = tpl.name;
+  e.target.value = "";
+  render();
+};
+
+// Single key fields
+function singleKey() { return state.sel.size === 1 ? state.keys[[...state.sel][0]] : null; }
+$("keyIdSel").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.id = e.target.value; render(); };
+$("inpX").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.x = round2(Number(e.target.value) || 0); render(); };
+$("inpY").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.y = round2(Number(e.target.value) || 0); render(); };
+$("inpW").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.w = Math.max(0.5, round2(Number(e.target.value) || 1)); render(); };
+$("inpH").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.h = Math.max(0.5, round2(Number(e.target.value) || 1)); render(); };
+$("widthChips").onclick = e => {
+  const b = e.target.closest("button"); const k = singleKey();
+  if (!b || !k) return;
+  pushHistory(); k.w = Number(b.dataset.w); render();
+};
+
+// Rotation controls (single + multi-select!)
+let rotDragging = false;
+$("rotRange").onpointerdown = () => { if (state.sel.size) { pushHistory(); rotDragging = true; } };
+$("rotRange").oninput = e => applyRotationToSelection(Number(e.target.value), null, !rotDragging);
+$("rotRange").onpointerup = () => { rotDragging = false; };
+$("inpR").onchange = e => applyRotationToSelection(Number(e.target.value) || 0, null, true);
+$("rotChips").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  applyRotationToSelection(Number(b.dataset.r), null, true);
+};
+$("resetRotBtn").onclick = () => applyRotationToSelection(0, null, true);
+$("inpRx").onchange = () => {
+  const k = state.keys[[...state.sel][0]]; if (!k) return;
+  applyRotationToSelection(k.r || 0, { rx: Number($("inpRx").value) || 0, ry: Number($("inpRy").value) || 0 }, true);
+};
+$("inpRy").onchange = () => {
+  const k = state.keys[[...state.sel][0]]; if (!k) return;
+  applyRotationToSelection(k.r || 0, { rx: Number($("inpRx").value) || 0, ry: Number($("inpRy").value) || 0 }, true);
+};
+
+// Physical key listener
+function setListening(on) {
+  state.listening = on;
+  $("listenKeyBtn").classList.toggle("listening", on);
+  $("listenKeyBtn").textContent = on ? "请按下任意按键..." : "按下键盘录入";
+}
+$("listenKeyBtn").onclick = () => setListening(!state.listening);
+
+/* ---------- Global keyboard shortcuts ---------- */
+document.addEventListener("keydown", e => {
+  if (state.listening) {
+    e.preventDefault();
+    const k = singleKey();
+    const mapped = CODE_TO_ID[e.code];
+    if (k && mapped) {
+      pushHistory();
+      k.id = mapped;
+      render();
+      showToast(`已绑定键位：${mapped}`);
+    } else {
+      showToast(`未识别的键码：${e.code}`);
+    }
+    setListening(false);
+    return;
+  }
+
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    if (e.shiftKey) doRedo(); else doUndo();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); doRedo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelection(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); state.sel = new Set(state.keys.map((_, i) => i)); render(); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { if (state.sel.size) { e.preventDefault(); deleteSelection(); } return; }
+  if (e.key === "Escape") { state.sel.clear(); render(); return; }
+
+  const step = state.snap > 0 ? state.snap : 0.1;
+  const nudge = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (nudge && state.sel.size) {
+    e.preventDefault();
+    pushHistory();
+    for (const i of state.sel) {
+      const k = state.keys[i];
+      k.x = round2(k.x + nudge[0]); k.y = round2(k.y + nudge[1]);
+      if (k.r) { k.rx = round2(k.rx + nudge[0]); k.ry = round2(k.ry + nudge[1]); }
+    }
+    render();
+  }
+});
+
+/* ---------- Export (Copy JSON first + Download .json) & Import ---------- */
+function buildExportPayload() {
+  const name = $("layoutNameInp").value.trim() || "Custom Layout";
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || ("custom-" + state.keys.length);
+  const keys = state.keys.map(k => {
+    const out = { id: k.id, x: round2(k.x), y: round2(k.y), w: round2(k.w), h: round2(k.h) };
+    if (k.r) { out.r = round2(k.r); out.rx = round2(k.rx); out.ry = round2(k.ry); }
+    return out;
+  });
+  return { id: slug, name, keys };
+}
+
+$("copyBtn").onclick = async () => {
+  const text = JSON.stringify(buildExportPayload(), null, 2);
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("已复制 JSON！打开 Keytrace「导入配列」直接粘贴即可");
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta);
+    showToast("已复制 JSON！打开 Keytrace「导入配列」直接粘贴即可");
+  }
+};
+
+$("downloadBtn").onclick = () => {
+  const payload = buildExportPayload();
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${payload.id}.json`;
+  a.click();
+  showToast(`已下载 ${payload.id}.json`);
+};
+
+// Import modal
+function openImp() { $("impErr").textContent = ""; $("impTa").value = ""; $("importModal").classList.add("show"); setTimeout(() => $("impTa").focus(), 30); }
+function closeImp() { $("importModal").classList.remove("show"); }
+$("importBtn").onclick = openImp;
+$("impCloseBtn").onclick = closeImp;
+$("impCancelBtn").onclick = closeImp;
+$("importModal").onclick = e => { if (e.target === $("importModal")) closeImp(); };
+$("impFileBtn").onclick = () => $("impFile").click();
+$("impFile").onchange = e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { $("impTa").value = String(rd.result || ""); $("impErr").textContent = ""; };
+  rd.readAsText(f);
+  e.target.value = "";
+};
+$("impApplyBtn").onclick = () => {
+  const raw = $("impTa").value.trim();
+  if (!raw) { $("impErr").textContent = "请先粘贴 JSON 或选择文件"; return; }
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch (err) { $("impErr").textContent = "JSON 解析失败：" + err.message; return; }
+  const res = parseAnyJson(parsed);
+  if (!res.keys.length) { $("impErr").textContent = "未识别到有效按键（支持 Keytrace 或 KLE JSON）"; return; }
+  pushHistory();
+  state.keys = res.keys;
+  state.sel.clear();
+  if (res.name) $("layoutNameInp").value = res.name;
+  render();
+  closeImp();
+  showToast(`成功导入 ${res.keys.length} 个按键`);
+};
+
+/* ---------- Boot with Alice dual-B template ---------- */
+const init = makeAliceTemplate();
+state.keys = init.keys;
+$("layoutNameInp").value = init.name;
+syncHistoryBtns();
+render();
+})();

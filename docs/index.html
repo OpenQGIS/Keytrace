@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keytrace Layout Studio · 键盘配列可视化编辑器</title>
+<style>
+:root{
+  --bg:#F6F6F5;
+  --card:#FFFFFF;
+  --plate:#EFEFED;
+  --border:rgba(0,0,0,.09);
+  --border-strong:rgba(0,0,0,.16);
+  --ink:#18181B;
+  --ink-2:#52525B;
+  --muted:#8A8A93;
+  --accent:#C85A32;
+  --accent-deep:#A34321;
+  --accent-soft:rgba(200,90,50,.11);
+  --key-bg:#FFFFFF;
+  --key-border:rgba(0,0,0,.14);
+  --grid-dot:rgba(0,0,0,.10);
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;
+}
+:root[data-theme="dark"]{
+  --bg:#111112;
+  --card:#18181B;
+  --plate:#131315;
+  --border:rgba(255,255,255,.09);
+  --border-strong:rgba(255,255,255,.18);
+  --ink:#F4F4F5;
+  --ink-2:#A1A1AA;
+  --muted:#71717A;
+  --accent:#E07A55;
+  --accent-deep:#F2A282;
+  --accent-soft:rgba(224,122,85,.16);
+  --key-bg:#242428;
+  --key-border:rgba(255,255,255,.14);
+  --grid-dot:rgba(255,255,255,.10);
+}
+@media (prefers-color-scheme:dark){
+  :root[data-theme="auto"]{
+    --bg:#111112;--card:#18181B;--plate:#131315;--border:rgba(255,255,255,.09);--border-strong:rgba(255,255,255,.18);
+    --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--accent:#E07A55;--accent-deep:#F2A282;--accent-soft:rgba(224,122,85,.16);
+    --key-bg:#242428;--key-border:rgba(255,255,255,.14);--grid-dot:rgba(255,255,255,.10);
+  }
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13.5px/1.4 var(--sans);
+  letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
+button,input,select,textarea{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer}
+
+.app{height:100vh;display:flex;flex-direction:column}
+
+/* top header */
+header{height:52px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+.h-left,.h-mid,.h-right{display:flex;align-items:center;gap:8px;min-width:0}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:inherit;flex:none}
+.brand h1{font-size:15px;font-weight:650;letter-spacing:-.02em}
+.brand small{font-size:11.5px;color:var(--muted);font-weight:500;padding:2px 6px;border-radius:5px;background:var(--plate);border:1px solid var(--border)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 11px;border-radius:7px;
+  font-size:12.5px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);
+  white-space:nowrap;flex-shrink:0;transition:all .12s}
+.btn:hover{color:var(--ink);border-color:var(--border-strong);background:var(--plate)}
+.btn.primary{background:var(--accent);color:#fff;border-color:transparent;font-weight:600}
+.btn.primary:hover{opacity:.92;color:#fff;background:var(--accent)}
+.btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
+.btn.danger:hover{color:#C94A38;border-color:#C94A38;background:rgba(201,74,56,.08)}
+.btn:disabled{opacity:.42;cursor:not-allowed;pointer-events:none}
+
+.inp,.sel{height:30px;padding:0 9px;border-radius:7px;background:var(--plate);border:1px solid var(--border);font-size:12.5px;color:var(--ink)}
+.inp:focus,.sel:focus{outline:none;border-color:var(--accent);background:var(--card)}
+.name-inp{width:170px;font-weight:600}
+
+.seg{display:inline-flex;align-items:center;padding:2px;border-radius:7px;background:var(--plate);border:1px solid var(--border)}
+.seg button{height:24px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:500;color:var(--ink-2);white-space:nowrap;flex-shrink:0}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+
+/* workspace */
+.workspace{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 312px;overflow:hidden}
+
+/* canvas area */
+.canvas-col{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;background:var(--bg)}
+.toolbar{height:44px;padding:0 14px;border-bottom:1px solid var(--border);background:var(--card);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;overflow-x:auto}
+.tb-group{display:flex;align-items:center;gap:6px;flex:none}
+.tb-sep{width:1px;height:18px;background:var(--border);margin:0 2px}
+.tb-lbl{font-size:11.5px;color:var(--muted);white-space:nowrap}
+
+.stage-wrap{flex:1 1 auto;min-height:0;position:relative;overflow:auto;display:flex;align-items:center;justify-content:center;padding:36px}
+.stage{--u:52px;position:relative;border-radius:12px;background:var(--plate);border:1px solid var(--border-strong);
+  background-image:radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size:calc(var(--u) * .25) calc(var(--u) * .25);
+  box-shadow:inset 0 1px 4px rgba(0,0,0,.04);flex:none}
+
+.kcap{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-radius:calc(var(--u)*.11);background:var(--key-bg);color:var(--ink);
+  border:1px solid var(--key-border);box-shadow:0 2px 0 rgba(0,0,0,.07);
+  cursor:grab;font-size:clamp(10px,calc(var(--u)*.25),14px);font-weight:600;line-height:1.1;padding:0 3px;
+  overflow:hidden;white-space:nowrap;transition:box-shadow .1s,border-color .1s}
+.kcap:active{cursor:grabbing}
+.kcap.word{font-size:clamp(8.5px,calc(var(--u)*.18),11.5px)}
+.kcap.sel{border:2px solid var(--accent);background:var(--accent-soft);color:var(--accent-deep);
+  box-shadow:0 4px 12px rgba(200,90,50,.22);z-index:5}
+.kcap .ksub{position:absolute;bottom:2px;right:4px;font-size:8.5px;font-weight:500;opacity:.5;pointer-events:none}
+
+.pivot-dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;
+  background:var(--accent);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);
+  pointer-events:none;z-index:12;display:none}
+.pivot-dot.show{display:block}
+
+.marquee{position:absolute;border:1.5px dashed var(--accent);background:var(--accent-soft);pointer-events:none;z-index:20;display:none}
+.marquee.show{display:block}
+
+.statusbar{height:30px;padding:0 14px;border-top:1px solid var(--border);background:var(--card);
+  display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted);flex:none}
+
+/* right inspector */
+.inspector{background:var(--card);border-left:1px solid var(--border);display:flex;flex-direction:column;min-height:0;overflow-y:auto}
+.sec{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px}
+.sec:last-child{border-bottom:0}
+.sec-title{font-size:12px;font-weight:650;color:var(--ink);display:flex;align-items:center;justify-content:space-between;letter-spacing:.01em}
+.sec-sub{font-size:11.5px;color:var(--muted)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;color:var(--muted);font-weight:500}
+.field .inp,.field .sel{width:100%}
+
+.chip-row{display:flex;flex-wrap:wrap;gap:5px}
+.chip-btn{height:24px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:500;
+  background:var(--plate);border:1px solid var(--border);color:var(--ink-2)}
+.chip-btn:hover{border-color:var(--border-strong);color:var(--ink)}
+.chip-btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
+
+.listen-btn.listening{background:var(--accent);color:#fff;border-color:transparent;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.72}}
+
+.empty-hint{padding:18px 0;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.6}
+
+/* modal */
+.modal-mask{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:20px}
+.modal-mask.show{display:flex}
+.modal{width:100%;max-width:540px;background:var(--card);border:1px solid var(--border-strong);border-radius:12px;
+  padding:16px 18px;box-shadow:0 18px 48px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:11px}
+.modal-ta{width:100%;height:200px;padding:10px;border-radius:7px;background:var(--plate);border:1px solid var(--border);
+  font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.45;color:var(--ink);resize:vertical;user-select:text}
+.modal-ta:focus{outline:none;border-color:var(--accent)}
+.modal-err{font-size:12px;color:#C94A38;min-height:16px}
+.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+.toast{position:fixed;bottom:44px;left:50%;transform:translateX(-50%) translateY(10px);z-index:90;
+  padding:8px 14px;border-radius:8px;background:#18181B;color:#FAFAFA;font-size:12.5px;font-weight:500;
+  box-shadow:0 8px 24px rgba(0,0,0,.26);opacity:0;pointer-events:none;transition:all .16s}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="h-left">
+      <a class="brand" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener">
+        <svg viewBox="0 0 32 32" width="24" height="24" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="28" height="28" rx="7" fill="var(--accent)"/>
+          <rect x="6.5" y="6.5" width="19" height="15.5" rx="3.5" fill="rgba(255,255,255,.22)"/>
+          <rect x="9" y="9" width="14" height="10.5" rx="2.2" fill="#FFF"/>
+          <rect x="12" y="24.2" width="8" height="2" rx="1" fill="rgba(255,255,255,.55)"/>
+        </svg>
+        <h1>Keytrace</h1>
+        <small>Layout Studio</small>
+      </a>
+      <input class="inp name-inp" id="layoutNameInp" value="Alice 87 人体工学" placeholder="配列名称">
+      <select class="sel" id="templateSel" title="加载预设模板">
+        <option value="">切换模板...</option>
+        <option value="alice">Alice 人体工学 (双B+倾角)</option>
+        <option value="68">68 键紧凑</option>
+        <option value="87">87 键 TKL</option>
+        <option value="104">104 键全尺寸</option>
+        <option value="blank">空白画布</option>
+      </select>
+    </div>
+
+    <div class="h-right">
+      <button class="btn" id="importBtn">导入 JSON / KLE</button>
+      <button class="btn" id="downloadBtn">下载 .json</button>
+      <button class="btn primary" id="copyBtn">复制 JSON（去软件粘贴）</button>
+      <div class="seg" id="themeSeg">
+        <button data-val="auto" class="on">自动</button>
+        <button data-val="light">浅</button>
+        <button data-val="dark">深</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <div class="canvas-col">
+      <div class="toolbar">
+        <div class="tb-group">
+          <button class="btn" id="addKeyBtn">+ 添加按键</button>
+          <button class="btn" id="dupBtn">复制</button>
+          <button class="btn danger" id="delBtn">删除</button>
+          <span class="tb-sep"></span>
+          <button class="btn" id="undoBtn" title="撤销 (Ctrl+Z)">撤销</button>
+          <button class="btn" id="redoBtn" title="重做 (Ctrl+Y)">重做</button>
+          <span class="tb-sep"></span>
+          <button class="btn" id="normalizeBtn" title="将所有按键左上角对齐到 (0,0)">归零对齐</button>
+        </div>
+
+        <div class="tb-group">
+          <span class="tb-lbl">吸附</span>
+          <div class="seg" id="snapSeg">
+            <button data-snap="0.25" class="on">0.25u</button>
+            <button data-snap="0.125">0.125u</button>
+            <button data-snap="0">自由</button>
+          </div>
+          <span class="tb-sep"></span>
+          <span class="tb-lbl">缩放</span>
+          <input type="range" id="zoomRange" min="32" max="72" value="50" style="width:76px;accent-color:var(--accent)">
+        </div>
+      </div>
+
+      <div class="stage-wrap" id="stageWrap">
+        <div class="stage" id="stage">
+          <div class="pivot-dot" id="pivotDot"></div>
+          <div class="marquee" id="marquee"></div>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span>左键拖拽移动 · 空白处拖框多选 · Shift+点击加选 · 方向键按吸附步长微调 · Ctrl+D 复制 · Ctrl+Z 撤销</span>
+        <span id="statusInfo">0 个按键</span>
+      </div>
+    </div>
+
+    <aside class="inspector">
+      <div class="sec" id="selHeaderSec">
+        <div class="sec-title">
+          <span id="selTitle">未选中按键</span>
+          <button class="btn" id="selectAllBtn" style="height:24px;padding:0 8px;font-size:11.5px">全选</button>
+        </div>
+        <div class="sec-sub" id="selSub">点击画布中的按键，或拖拽框选一组按键进行批量移动与旋转。</div>
+      </div>
+
+      <!-- Single key binding -->
+      <div class="sec" id="keyBindSec" style="display:none">
+        <div class="sec-title">
+          <span>键位绑定</span>
+          <button class="btn listen-btn" id="listenKeyBtn" style="height:24px;padding:0 8px;font-size:11.5px">按下键盘录入</button>
+        </div>
+        <div class="field">
+          <label>Keytrace 键位 ID（双 B / 分裂空格直接选相同 ID）</label>
+          <select class="sel" id="keyIdSel"></select>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>X (u)</label><input type="number" step="0.25" class="inp" id="inpX"></div>
+          <div class="field"><label>Y (u)</label><input type="number" step="0.25" class="inp" id="inpY"></div>
+          <div class="field"><label>宽度 W (u)</label><input type="number" step="0.25" min="0.5" max="10" class="inp" id="inpW"></div>
+          <div class="field"><label>高度 H (u)</label><input type="number" step="0.25" min="0.5" max="4" class="inp" id="inpH"></div>
+        </div>
+        <div class="field">
+          <label>常用键帽宽度</label>
+          <div class="chip-row" id="widthChips">
+            <button class="chip-btn" data-w="1">1u</button>
+            <button class="chip-btn" data-w="1.25">1.25u</button>
+            <button class="chip-btn" data-w="1.5">1.5u</button>
+            <button class="chip-btn" data-w="1.75">1.75u</button>
+            <button class="chip-btn" data-w="2">2u</button>
+            <button class="chip-btn" data-w="2.25">2.25u</button>
+            <button class="chip-btn" data-w="2.75">2.75u</button>
+            <button class="chip-btn" data-w="6.25">6.25u</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rotation (works for single OR multi-select group!) -->
+      <div class="sec" id="rotSec" style="display:none">
+        <div class="sec-title">
+          <span id="rotTitle">角度与旋转中心</span>
+          <button class="btn" id="resetRotBtn" style="height:24px;padding:0 8px;font-size:11.5px">归零 0°</button>
+        </div>
+        <div class="sec-sub">多选半区按键后调节角度，将自动围绕选区中心整体旋转（适合 Alice / 分体键盘）。</div>
+        <div class="field">
+          <label>旋转角度 (<span id="rotDegLbl">0°</span>)</label>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="range" id="rotRange" min="-45" max="45" step="1" value="0" style="flex:1;accent-color:var(--accent)">
+            <input type="number" id="inpR" step="1" min="-180" max="180" class="inp" style="width:66px">
+          </div>
+        </div>
+        <div class="chip-row" id="rotChips">
+          <button class="chip-btn" data-r="-15">-15°</button>
+          <button class="chip-btn" data-r="-12">-12°</button>
+          <button class="chip-btn" data-r="-6">-6°</button>
+          <button class="chip-btn" data-r="0">0°</button>
+          <button class="chip-btn" data-r="6">+6°</button>
+          <button class="chip-btn" data-r="12">+12°</button>
+          <button class="chip-btn" data-r="15">+15°</button>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>旋转中心 RX</label><input type="number" step="0.25" class="inp" id="inpRx"></div>
+          <div class="field"><label>旋转中心 RY</label><input type="number" step="0.25" class="inp" id="inpRy"></div>
+        </div>
+      </div>
+
+      <!-- Quick guide -->
+      <div class="sec">
+        <div class="sec-title">如何导入到 Keytrace？</div>
+        <div class="sec-sub" style="line-height:1.65">
+          1. 点击右上角 <b>「复制 JSON」</b>（推荐）或 <b>「下载 .json」</b>。<br>
+          2. 打开 Keytrace → 右上角配列下拉菜单底部点击 <b>「+ 导入配列」</b>（或设置页「导入配列」）。<br>
+          3. 直接 <code>Ctrl+V</code> 粘贴并保存，软件会自动写入外置 <code>style/layouts/</code> 目录，版本更新永不覆盖。
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-mask" id="importModal">
+  <div class="modal">
+    <div class="sec-title">
+      <span style="font-size:14.5px">导入 JSON（支持 Keytrace / KLE Raw Data）</span>
+      <button class="btn" id="impCloseBtn" style="height:24px;padding:0 8px">×</button>
+    </div>
+    <div class="sec-sub">粘贴 Keytrace 导出的 JSON 或 keyboard-layout-editor.com 的 Raw Data，也可以选择本地 .json 文件。</div>
+    <textarea class="modal-ta" id="impTa" placeholder="在此粘贴 JSON..."></textarea>
+    <div class="modal-err" id="impErr"></div>
+    <div class="modal-foot">
+      <div>
+        <input type="file" id="impFile" accept=".json,application/json" style="display:none">
+        <button class="btn" id="impFileBtn">选择本地文件</button>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn" id="impCancelBtn">取消</button>
+        <button class="btn primary" id="impApplyBtn">解析并加载</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="studio.js"></script>
+</body>
+</html>
