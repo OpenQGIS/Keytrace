@@ -84,19 +84,27 @@ fn set_preferences(
 }
 
 #[tauri::command]
-fn set_osd_config(config: OsdConfig, app: AppHandle, state: State<'_, Arc<AppState>>) -> OsdConfig {
+async fn set_osd_config(
+    config: OsdConfig,
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<OsdConfig, String> {
     let cfg = state.store.set_osd(config);
     if state.osd_enabled.load(Ordering::SeqCst) {
         reposition_overlay(&app, &cfg.position);
         let _ = app.emit_to("overlay", "keytrace://osd-config", &cfg);
     }
-    cfg
+    Ok(cfg)
 }
 
 #[tauri::command]
-fn toggle_osd(enabled: bool, app: AppHandle, state: State<'_, Arc<AppState>>) -> bool {
+async fn toggle_osd(
+    enabled: bool,
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<bool, String> {
     set_overlay_enabled(&app, &state, enabled);
-    state.osd_enabled.load(Ordering::SeqCst)
+    Ok(state.osd_enabled.load(Ordering::SeqCst))
 }
 
 #[tauri::command]
@@ -182,31 +190,42 @@ fn reposition_overlay(app: &AppHandle, position: &str) {
 }
 
 fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
-    state.osd_enabled.store(enabled, Ordering::SeqCst);
     if enabled {
-        if app.get_webview_window("overlay").is_none() {
+        if app.get_webview_window("overlay").is_some() {
+            state.osd_enabled.store(true, Ordering::SeqCst);
+        } else {
             let cfg = state.store.osd_config();
-            if let Ok(win) =
-                WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
-                    .title("Keytrace OSD")
-                    .inner_size(540.0, 180.0)
-                    .transparent(true)
-                    .decorations(false)
-                    .always_on_top(true)
-                    .skip_taskbar(true)
-                    .focusable(false)
-                    .resizable(false)
-                    .shadow(false)
-                    .build()
+            match WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
+                .title("Keytrace OSD")
+                .inner_size(540.0, 180.0)
+                .transparent(true)
+                .decorations(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .focusable(false)
+                .resizable(false)
+                .shadow(false)
+                .build()
             {
-                let _ = win.set_ignore_cursor_events(true);
-                reposition_overlay(app, &cfg.position);
+                Ok(win) => {
+                    let _ = win.set_ignore_cursor_events(true);
+                    reposition_overlay(app, &cfg.position);
+                    state.osd_enabled.store(true, Ordering::SeqCst);
+                }
+                Err(e) => {
+                    eprintln!("[Keytrace] failed to create overlay window: {e}");
+                    state.osd_enabled.store(false, Ordering::SeqCst);
+                }
             }
         }
-    } else if let Some(win) = app.get_webview_window("overlay") {
-        let _ = win.destroy();
+    } else {
+        state.osd_enabled.store(false, Ordering::SeqCst);
+        if let Some(win) = app.get_webview_window("overlay") {
+            let _ = win.destroy();
+        }
     }
-    let _ = app.emit_to("main", "keytrace://osd-state", enabled);
+    let final_state = state.osd_enabled.load(Ordering::SeqCst);
+    let _ = app.emit_to("main", "keytrace://osd-state", final_state);
 }
 
 fn handle_key_event(app: &AppHandle, state: &Arc<AppState>, ev: KeyPressEvent) {
