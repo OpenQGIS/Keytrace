@@ -55,14 +55,14 @@ button{cursor:pointer}
 .app{height:100vh;display:flex;flex-direction:column}
 
 /* top header */
-header{height:52px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--border);
-  display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
-.h-left,.h-mid,.h-right{display:flex;align-items:center;gap:8px;min-width:0}
-.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:inherit;flex:none}
+header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;flex:none}
+.h-left,.h-mid,.h-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit;flex:none}
 .brand h1{font-size:15px;font-weight:650;letter-spacing:-.02em}
-.brand small{font-size:11.5px;color:var(--muted);font-weight:500;padding:2px 6px;border-radius:5px;background:var(--plate);border:1px solid var(--border)}
+.brand small{font-size:11px;color:var(--muted);font-weight:500;padding:2px 6px;border-radius:5px;background:var(--plate);border:1px solid var(--border);white-space:nowrap}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 11px;border-radius:7px;
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 10px;border-radius:7px;
   font-size:12.5px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);
   white-space:nowrap;flex-shrink:0;transition:all .12s}
 .btn:hover{color:var(--ink);border-color:var(--border-strong);background:var(--plate)}
@@ -72,9 +72,9 @@ header{height:52px;padding:0 16px;background:var(--card);border-bottom:1px solid
 .btn.danger:hover{color:#C94A38;border-color:#C94A38;background:rgba(201,74,56,.08)}
 .btn:disabled{opacity:.42;cursor:not-allowed;pointer-events:none}
 
-.inp,.sel{height:30px;padding:0 9px;border-radius:7px;background:var(--plate);border:1px solid var(--border);font-size:12.5px;color:var(--ink)}
+.inp,.sel{height:30px;padding:0 9px;border-radius:7px;background:var(--plate);border:1px solid var(--border);font-size:12.5px;color:var(--ink);flex-shrink:0}
 .inp:focus,.sel:focus{outline:none;border-color:var(--accent);background:var(--card)}
-.name-inp{width:170px;font-weight:600}
+.name-inp{width:140px;font-weight:600}
 
 .seg{display:inline-flex;align-items:center;padding:2px;border-radius:7px;background:var(--plate);border:1px solid var(--border)}
 .seg button{height:24px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:500;color:var(--ink-2);white-space:nowrap;flex-shrink:0}
@@ -158,30 +158,6 @@ header{height:52px;padding:0 16px;background:var(--card);border-bottom:1px solid
   padding:8px 14px;border-radius:8px;background:#18181B;color:#FAFAFA;font-size:12.5px;font-weight:500;
   box-shadow:0 8px 24px rgba(0,0,0,.26);opacity:0;pointer-events:none;transition:all .16s}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
-/* preset gallery modal (waterfall) */
-.gallery-modal{max-width:980px;width:96vw;max-height:86vh;padding:18px 20px;gap:12px}
-.g-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.g-search{flex:1 1 220px;min-width:180px}
-.g-tags{display:flex;flex-wrap:wrap;gap:5px}
-.g-scroll{flex:1 1 auto;min-height:180px;overflow-y:auto;padding-right:4px}
-.g-waterfall{columns:2 360px;column-gap:14px}
-.g-card{break-inside:avoid;margin-bottom:14px;background:var(--bg);border:1px solid var(--border);border-radius:10px;
-  padding:12px;display:flex;flex-direction:column;gap:9px;transition:border-color .14s,box-shadow .14s}
-.g-card:hover{border-color:var(--border-strong);box-shadow:0 6px 18px rgba(0,0,0,.06)}
-.g-preview{background:var(--plate);border:1px solid var(--border);border-radius:8px;padding:10px;display:flex;align-items:center;justify-content:center;min-height:92px}
-.g-preview svg{width:100%;height:auto;max-height:175px;display:block}
-.g-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.g-title{font-size:13.5px;font-weight:650;color:var(--ink);line-height:1.3}
-.g-model{font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;margin-top:2px}
-.g-badge{flex:none;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--accent-soft);color:var(--accent-deep)}
-.g-desc{font-size:11.5px;color:var(--ink-2);line-height:1.5}
-.g-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.g-tag{font-size:10.5px;padding:1px 6px;border-radius:4px;background:var(--plate);border:1px solid var(--border);color:var(--muted)}
-.g-author{font-size:11px;color:var(--muted)}
-.g-actions{display:flex;gap:6px;padding-top:4px;border-top:1px solid var(--border)}
-.g-actions .btn{flex:1 1 auto;justify-content:center;height:28px;font-size:12px}
-.g-empty{padding:36px 16px;text-align:center;color:var(--muted);font-size:13px}
 </style>
 </head>
 <body>
@@ -211,7 +187,7 @@ header{height:52px;padding:0 16px;background:var(--card);border-bottom:1px solid
         <option value="61">61 键迷你</option>
         <option value="blank">空白画布</option>
       </select>
-      <button class="btn" id="galleryBtn" title="浏览社区异形/人体工学配列预设库">预设库</button>
+      <a class="btn" id="galleryBtn" href="presets.html" target="_blank" rel="noopener" title="在新标签页打开全屏配列预设库">预设库</a>
     </div>
 
     <div class="h-right">
@@ -372,34 +348,7 @@ header{height:52px;padding:0 16px;background:var(--card);border-bottom:1px solid
   </div>
 </div>
 
-<!-- Preset Gallery Modal -->
-<div class="modal-mask" id="galleryModal">
-  <div class="modal gallery-modal">
-    <div class="sec-title">
-      <div style="display:flex;align-items:center;gap:8px">
-        <span style="font-size:15px">社区配列预设库</span>
-        <span class="g-badge" id="galleryCount">加载中...</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:6px">
-        <button class="btn primary" id="submitPresetBtn" title="自动复制当前画布 JSON 并跳转到 GitHub 提交">＋ 投稿当前配列到 GitHub</button>
-        <button class="btn" id="galleryCloseBtn" style="height:28px;padding:0 9px">×</button>
-      </div>
-    </div>
-    <div class="g-bar">
-      <input class="inp g-search" id="gallerySearch" placeholder="搜索品牌、型号、配列名（如 MK8 / Alice / 分体 / 双B）...">
-      <div class="g-tags" id="galleryTags"></div>
-    </div>
-    <div class="g-scroll">
-      <div class="g-waterfall" id="galleryGrid"></div>
-    </div>
-    <div class="modal-foot" style="font-size:11.5px;color:var(--muted)">
-      <span>所有预设托管于公共仓库 <code>docs/presets/</code>，点击「复制 JSON」或「下载 .json」即可导入 Keytrace 桌面端使用。</span>
-      <a href="https://github.com/OpenQGIS/Keytrace/tree/main/docs/presets" target="_blank" rel="noopener" style="color:var(--accent-deep);text-decoration:none;white-space:nowrap">查看仓库目录</a>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast"></div>
-<script src="studio.js?v=6"></script>
+<script src="studio.js?v=8"></script>
 </body>
 </html>

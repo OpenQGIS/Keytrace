@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keytrace 配列预设库 · 全部内置与社区键盘布局</title>
+<style>
+:root{
+  --bg:#F8F7F4;
+  --card:#FFFFFF;
+  --plate:#F2EFEA;
+  --border:rgba(24,24,27,.09);
+  --border-strong:rgba(24,24,27,.18);
+  --ink:#18181B;
+  --ink-2:#52525B;
+  --muted:#8A8A93;
+  --accent:#C85A32;
+  --accent-deep:#9A3E1D;
+  --accent-soft:rgba(200,90,50,.11);
+  --key-fill:#FFFFFF;
+  --key-stroke:#D4CFC8;
+  --key-text:#52525B;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+:root[data-theme="dark"]{
+  --bg:#111112;
+  --card:#18181B;
+  --plate:#131315;
+  --border:rgba(255,255,255,.09);
+  --border-strong:rgba(255,255,255,.18);
+  --ink:#F4F4F5;
+  --ink-2:#A1A1AA;
+  --muted:#71717A;
+  --accent:#E07A55;
+  --accent-deep:#F2A282;
+  --accent-soft:rgba(224,122,85,.16);
+  --key-fill:#242428;
+  --key-stroke:#3F3F46;
+  --key-text:#D4D4D8;
+}
+@media (prefers-color-scheme:dark){
+  :root[data-theme="auto"]{
+    --bg:#111112;--card:#18181B;--plate:#131315;--border:rgba(255,255,255,.09);--border-strong:rgba(255,255,255,.18);
+    --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--accent:#E07A55;--accent-deep:#F2A282;--accent-soft:rgba(224,122,85,.16);
+    --key-fill:#242428;--key-stroke:#3F3F46;--key-text:#D4D4D8;
+  }
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:var(--bg);color:var(--ink);font:13.5px/1.4 var(--sans);
+  letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,a{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer}
+a{text-decoration:none}
+
+/* sticky top header */
+header{position:sticky;top:0;z-index:30;min-height:56px;padding:10px 24px;background:var(--card);
+  border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.h-left,.h-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;color:inherit}
+.brand h1{font-size:15.5px;font-weight:650;letter-spacing:-.02em}
+.brand small{font-size:11.5px;color:var(--muted);font-weight:500;padding:2px 7px;border-radius:5px;background:var(--plate);border:1px solid var(--border)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 12px;border-radius:7px;
+  font-size:12.5px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);
+  white-space:nowrap;flex-shrink:0;transition:all .12s}
+.btn:hover{color:var(--ink);border-color:var(--border-strong);background:var(--plate)}
+.btn.primary{background:var(--accent);color:#fff;border-color:transparent;font-weight:600}
+.btn.primary:hover{opacity:.92;color:#fff;background:var(--accent)}
+
+.seg{display:inline-flex;align-items:center;padding:2px;border-radius:7px;background:var(--plate);border:1px solid var(--border)}
+.seg button{height:26px;padding:0 9px;border-radius:5px;font-size:12px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+
+.badge{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent-deep);white-space:nowrap}
+
+/* main container */
+main{max-width:1520px;margin:0 auto;padding:22px 24px 48px}
+.filter-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.search-inp{flex:1 1 280px;max-width:460px;height:36px;padding:0 12px;border-radius:8px;background:var(--card);
+  border:1px solid var(--border-strong);font-size:13px;color:var(--ink)}
+.search-inp:focus{outline:none;border-color:var(--accent)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:30px;padding:0 11px;border-radius:7px;font-size:12px;font-weight:500;
+  background:var(--card);border:1px solid var(--border);color:var(--ink-2);transition:all .12s}
+.chip:hover{border-color:var(--border-strong);color:var(--ink)}
+.chip.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent);font-weight:600}
+
+/* full-screen waterfall */
+.waterfall{columns:3 380px;column-gap:18px}
+.card{break-inside:avoid;margin-bottom:18px;background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:14px;display:flex;flex-direction:column;gap:10px;transition:border-color .14s,box-shadow .14s}
+.card:hover{border-color:var(--border-strong);box-shadow:0 8px 24px rgba(0,0,0,.07)}
+.preview{background:var(--plate);border:1px solid var(--border);border-radius:9px;padding:12px;
+  display:flex;align-items:center;justify-content:center;min-height:110px;cursor:zoom-in;transition:border-color .14s}
+.preview:hover{border-color:var(--accent)}
+.preview svg{width:100%;height:auto;max-height:210px;display:block}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.title{font-size:14.5px;font-weight:650;color:var(--ink);line-height:1.3}
+.model{font-size:11.5px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;margin-top:2px}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tag{font-size:11px;padding:2px 7px;border-radius:5px;background:var(--plate);border:1px solid var(--border);color:var(--muted)}
+.author{font-size:11.5px;color:var(--muted)}
+.actions{display:flex;gap:7px;padding-top:6px;border-top:1px solid var(--border)}
+.actions .btn{flex:1 1 auto;height:30px;font-size:12px}
+
+.empty{padding:64px 16px;text-align:center;color:var(--muted);font-size:13.5px}
+footer{max-width:1520px;margin:0 auto;padding:0 24px 32px;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+footer a{color:var(--accent-deep)}
+
+.toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(10px);z-index:90;
+  padding:9px 16px;border-radius:8px;background:#18181B;color:#FAFAFA;font-size:12.5px;font-weight:500;
+  box-shadow:0 8px 24px rgba(0,0,0,.26);opacity:0;pointer-events:none;transition:all .16s}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* lightbox zoom modal */
+.lb-mask{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:24px;overscroll-behavior:contain}
+.lb-mask.show{display:flex}
+.lb-box{width:min(1240px,94vw);max-height:90vh;background:var(--card);border:1px solid var(--border-strong);border-radius:14px;
+  padding:18px 20px;box-shadow:0 22px 60px rgba(0,0,0,.32);display:flex;flex-direction:column;gap:14px}
+.lb-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lb-stage{flex:1 1 auto;min-height:240px;height:62vh;background:var(--plate);border:1px solid var(--border);border-radius:10px;
+  padding:20px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;cursor:grab;touch-action:none;user-select:none}
+.lb-stage.dragging{cursor:grabbing}
+.lb-inner{width:100%;height:100%;display:flex;align-items:center;justify-content:center;transform-origin:center center;will-change:transform}
+.lb-inner svg{width:100%;height:auto;max-height:100%;display:block;pointer-events:none}
+.lb-zoom-bar{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:7px;
+  background:var(--card);border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.08);font-size:11.5px;color:var(--ink-2)}
+.lb-zoom-bar button{width:22px;height:22px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
+.lb-zoom-bar button:hover{background:var(--plate);color:var(--ink)}
+.lb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header>
+  <div class="h-left">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" width="24" height="24" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="7" fill="var(--accent)"/>
+        <rect x="6.5" y="6.5" width="19" height="15.5" rx="3.5" fill="rgba(255,255,255,.22)"/>
+        <rect x="9" y="9" width="14" height="10.5" rx="2.2" fill="#FFF"/>
+        <rect x="12" y="24.2" width="8" height="2" rx="1" fill="rgba(255,255,255,.55)"/>
+      </svg>
+      <h1>Keytrace</h1>
+      <small>配列预设库</small>
+    </a>
+    <span class="badge" id="countBadge">加载中...</span>
+  </div>
+  <div class="h-right">
+    <a class="btn" href="index.html">可视化编辑器</a>
+    <a class="btn primary" id="submitBtn" href="https://github.com/OpenQGIS/Keytrace/issues/new?labels=preset&title=%5B%E9%A2%84%E8%AE%BE%E6%8A%95%E7%A8%BF%5D%20" target="_blank" rel="noopener">＋ 投稿配列到 GitHub</a>
+    <div class="seg" id="themeSeg">
+      <button data-theme="auto" class="on">自动</button>
+      <button data-theme="light">浅</button>
+      <button data-theme="dark">深</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="filter-bar">
+    <input class="search-inp" id="searchInp" placeholder="搜索品牌、型号、配列名（如 MK8 / Alice / MacBook / 87 / 分体）...">
+    <div class="tags" id="tagBar"></div>
+  </div>
+  <div class="waterfall" id="grid"></div>
+</main>
+
+<footer>
+  <span>包含 Keytrace 全部 11 款内置配列及社区扩展预设（托管于 <code>docs/presets/</code>），点击「复制 JSON」或「下载 .json」即可导入桌面端。</span>
+  <a href="https://github.com/OpenQGIS/Keytrace/tree/main/docs/presets" target="_blank" rel="noopener">查看 GitHub 预设目录</a>
+</footer>
+
+<div class="lb-mask" id="lbMask">
+  <div class="lb-box" role="dialog" aria-modal="true">
+    <div class="lb-head">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="title" id="lbTitle" style="font-size:16px"></span>
+        <span class="model" id="lbModel" style="margin-top:0"></span>
+        <span class="badge" id="lbCount"></span>
+      </div>
+      <button class="btn" id="lbCloseBtn" style="height:28px;padding:0 10px">×</button>
+    </div>
+    <div class="lb-stage" id="lbStage">
+      <div class="lb-inner" id="lbInner"></div>
+      <div class="lb-zoom-bar" id="lbZoomBar">
+        <button id="lbZoomOut" title="缩小">−</button>
+        <span id="lbZoomPct" style="min-width:38px;text-align:center">100%</span>
+        <button id="lbZoomIn" title="放大">+</button>
+        <button id="lbZoomReset" title="重置缩放" style="width:auto;padding:0 5px;font-weight:500">重置</button>
+      </div>
+    </div>
+    <div class="lb-foot">
+      <div style="display:flex;gap:5px;flex-wrap:wrap" id="lbTags"></div>
+      <div style="display:flex;gap:8px">
+        <a class="btn primary" id="lbEditBtn" href="#">加载编辑</a>
+        <button class="btn" id="lbCopyBtn">复制 JSON</button>
+        <button class="btn" id="lbDownBtn">下载 .json</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+(() => {
+const $ = id => document.getElementById(id);
+
+/* theme sync */
+const savedTheme = localStorage.getItem("kt.studio.theme") || "auto";
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("kt.studio.theme", t);
+  $("themeSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+}
+applyTheme(savedTheme);
+$("themeSeg").onclick = e => { const b = e.target.closest("button"); if (b) applyTheme(b.dataset.theme); };
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = $("toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    const ta = document.createElement("textarea"); ta.value = text;
+    document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+  }
+}
+
+const DISPLAY_LABEL = {
+  LShift:"Shift", RShift:"Shift", LCtrl:"Ctrl", RCtrl:"Ctrl", LAlt:"Alt", RAlt:"Alt",
+  LWin:"Win", RWin:"Win", Space:"Space", Left:"←", Right:"→", Up:"↑", Down:"↓",
+  NumLock:"Num", NumEnter:"Enter", Scroll:"ScrLk", Backspace:"Bksp", TouchID:"◎"
+};
+const dispLabel = id => id in DISPLAY_LABEL ? DISPLAY_LABEL[id] : (id.startsWith("Num") && id.length === 4 ? id.slice(3) : id);
+
+function parseRows(rows, gaps = {}) {
+  const keys = []; let y = 0;
+  rows.forEach((row, r) => {
+    y += gaps[r] || 0; let x = 0;
+    for (const group of row.split(" ")) {
+      let colW = 0;
+      for (const tok of group.split("|")) {
+        const [, id, w = 1, h = 1, yOff = 0] = tok.match(/^(.+?)(?::([\d.]+))?(?::([\d.]+))?(?::([\d.]+))?$/).map((v, j) => j > 1 && v !== undefined ? Number(v) : v);
+        colW = Math.max(colW, w);
+        if (id !== "_") keys.push({ id, x, y: y + r + yOff, w, h, r: 0, rx: 0, ry: 0 });
+      }
+      x += colW;
+    }
+  });
+  return keys;
+}
+
+const BUILTINS = [
+  { id: "108", name: "标准 108 键全尺寸", model: "Full-size 108", keysCount: 108, tags: ["软件内置", "全尺寸"], author: "Keytrace",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.25 PrtSc Scroll Pause _:.25 Mute VolDn VolUp Calc",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.25 Ins Home PgUp _:.25 NumLock Num/ Num* Num-",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.25 Del End PgDn _:.25 Num7 Num8 Num9 Num+:1:2",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 _:3.5 Num4 Num5 Num6",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.75 _:1.25 Up _:1.25 Num1 Num2 Num3 NumEnter:1:2",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right _:.25 Num0:2 Num."
+    ], { 1: 0.25 }) },
+  { id: "104", name: "标准 104 键全尺寸", model: "ANSI 104", keysCount: 104, tags: ["软件内置", "全尺寸"], author: "Keytrace",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.25 PrtSc Scroll Pause _:4.25",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.25 Ins Home PgUp _:.25 NumLock Num/ Num* Num-",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.25 Del End PgDn _:.25 Num7 Num8 Num9 Num+:1:2",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 _:3.5 Num4 Num5 Num6",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.75 _:1.25 Up _:1.25 Num1 Num2 Num3 NumEnter:1:2",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right _:.25 Num0:2 Num."
+    ], { 1: 0.25 }) },
+  { id: "100", name: "100 键紧凑全配列", model: "96% Compact 100", keysCount: 100, tags: ["软件内置", "紧凑"], author: "Keytrace",
+    keys: parseRows([
+      "Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Home End PgUp PgDn",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 NumLock Num/ Num* Num-",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 Num7 Num8 Num9 Num+:1:2",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 Num4 Num5 Num6",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 Up Num1 Num2 Num3 NumEnter:1:2",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl Left Down Right Num0 Num."
+    ], { 1: 0.25 }) },
+  { id: "98", name: "98 键紧凑配列", model: "980 Layout", keysCount: 98, tags: ["软件内置", "紧凑"], author: "Keytrace",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.5 Del Home PgUp PgDn",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.5 NumLock Num/ Num* Num-",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.5 Num7 Num8 Num9 Num+:1:2",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 _:.5 Num4 Num5 Num6",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 _:.25 Up _:.25 Num1 Num2 Num3 NumEnter:1:2",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl _:.25 Left Down Right _:.25 Num0 Num."
+    ], { 1: 0.25 }) },
+  { id: "87", name: "87 键 TKL 无小键盘", model: "Tenkeyless 87", keysCount: 87, tags: ["软件内置", "TKL"], author: "Keytrace",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.25 PrtSc Scroll Pause",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.25 Ins Home PgUp",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.25 Del End PgDn",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.75 _:1.25 Up",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right"
+    ], { 1: 0.25 }) },
+  { id: "84", name: "84 键 75% 紧凑", model: "75% Compact 84", keysCount: 84, tags: ["软件内置", "紧凑"], author: "Keytrace",
+    keys: parseRows([
+      "Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Ins Del",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 Home",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 PgUp",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 PgDn",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 Up End",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl Left Down Right"
+    ], { 1: 0.25 }) },
+  { id: "82", name: "82 键 75% 分离", model: "75% Exploded 82", keysCount: 82, tags: ["软件内置", "紧凑"], author: "Keytrace",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.25 Del",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.25 Home",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.25 PgUp",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 _:.25 PgDn",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 _:.25 Up End",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl _:.25 Left Down Right"
+    ], { 1: 0.25 }) },
+  { id: "78-mac", name: "MacBook 78 键", model: "Apple 78 (Touch ID)", keysCount: 78, tags: ["软件内置", "Mac", "紧凑"], author: "Keytrace",
+    keys: parseRows([
+      "Esc:1.5 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 TouchID:1",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:1.5",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:1.75",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.25",
+      "Fn LCtrl LAlt LWin:1.25 Space:5 RWin:1.25 RAlt Left:1:.5:.5 Up:1:.5:0|Down:1:.5:.5 Right:1:.5:.5"
+    ], { 1: 0.15 }) },
+  { id: "68", name: "68 键 65% 紧凑", model: "65% Compact 68", keysCount: 68, tags: ["软件内置", "紧凑"], author: "Keytrace",
+    keys: parseRows([
+      "Esc 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 Ins",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 Del",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 PgUp",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 Up PgDn",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl Left Down Right"
+    ]) },
+  { id: "64", name: "64 键 60% 带方向", model: "60% Arrows 64", keysCount: 64, tags: ["软件内置", "紧凑"], author: "Keytrace",
+    keys: parseRows([
+      "Esc 1 2 3 4 5 6 7 8 9 0 - = Backspace:2",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25",
+      "LShift:2 Z X C V B N M , . / RShift:1 Up Del",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn Left Down Right"
+    ]) },
+  { id: "61", name: "61 键 60% 迷你", model: "60% Mini 61", keysCount: 61, tags: ["软件内置", "紧凑"], author: "Keytrace",
+    keys: parseRows([
+      "Esc 1 2 3 4 5 6 7 8 9 0 - = Backspace:2",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.75",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 Fn:1.25 Menu:1.25 RCtrl:1.25"
+    ]) }
+];
+
+const state = { list: [], payloads: new Map(), tag: "全部", q: "" };
+
+function renderSvg(keys) {
+  if (!keys || !keys.length) return `<span style="color:var(--muted)">无按键预览</span>`;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const k of keys) {
+    const w = k.w || 1, h = k.h || 1, r = k.r || 0, rx = k.rx || 0, ry = k.ry || 0;
+    const rad = (r * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad);
+    for (const [cx, cy] of [[k.x, k.y], [k.x + w, k.y], [k.x, k.y + h], [k.x + w, k.y + h]]) {
+      const px = r ? rx + (cx - rx) * c - (cy - ry) * s : cx;
+      const py = r ? ry + (cx - rx) * s + (cy - ry) * c : cy;
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    }
+  }
+  // Use 40px per 1u so SVG font-size stays >= 9px (avoids Chromium sub-1px glyph kerning collapse)
+  const S = 40, pad = 0.35 * S, gPad = 0.06 * S;
+  const vb = `${(minX * S - pad).toFixed(1)} ${(minY * S - pad).toFixed(1)} ${((maxX - minX) * S + pad * 2).toFixed(1)} ${((maxY - minY) * S + pad * 2).toFixed(1)}`;
+  const rects = keys.map(k => {
+    const w = (k.w || 1) * S - gPad * 2, h = (k.h || 1) * S - gPad * 2;
+    const x = k.x * S + gPad, y = k.y * S + gPad;
+    const tf = k.r ? ` transform="rotate(${k.r} ${((k.rx || 0) * S).toFixed(1)} ${((k.ry || 0) * S).toFixed(1)})"` : "";
+    const txt = dispLabel(k.id);
+    const fs = txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
+    return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="5.5" fill="var(--key-fill)" stroke="var(--key-stroke)" stroke-width="2"/><text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="var(--key-text)" font-family="system-ui,sans-serif">${escHtml(txt)}</text></g>`;
+  }).join("");
+  return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
+}
+
+function renderTags() {
+  const tagSet = new Set(["全部", "社区扩展", "软件内置"]);
+  for (const item of state.list) (item.tags || []).forEach(t => tagSet.add(t));
+  $("tagBar").innerHTML = [...tagSet].map(t =>
+    `<button class="chip${state.tag === t ? " on" : ""}" data-tag="${escHtml(t)}">${escHtml(t)}</button>`
+  ).join("");
+  $("tagBar").querySelectorAll("button").forEach(btn => {
+    btn.onclick = () => { state.tag = btn.dataset.tag; renderTags(); renderGrid(); };
+  });
+}
+
+function renderGrid() {
+  const q = state.q.trim().toLowerCase();
+  const filtered = state.list.filter(item => {
+    if (state.tag !== "全部" && !(item.tags || []).includes(state.tag)) return false;
+    if (!q) return true;
+    const hay = [item.name, item.brand, item.model, item.author, ...(item.tags || [])].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+  $("countBadge").textContent = `${filtered.length} / ${state.list.length} 个预设`;
+  const grid = $("grid");
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty">没有找到匹配的预设，你可以点击右上角 <b>「＋ 投稿配列到 GitHub」</b> 分享你的键盘布局。</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map(item => {
+    const payload = state.payloads.get(item.id);
+    const preview = payload ? renderSvg(payload.keys) : `<span style="color:var(--muted)">加载预览中...</span>`;
+    const tags = (item.tags || []).map(t => `<span class="tag">${escHtml(t)}</span>`).join("");
+    const editUrl = `index.html?preset=${encodeURIComponent(item.editId || item.id)}`;
+    return `<article class="card" data-pid="${escHtml(item.id)}">
+      <div class="preview">${preview}</div>
+      <div class="head">
+        <div>
+          <div class="title">${escHtml(item.name)}</div>
+          ${item.model ? `<div class="model">${escHtml(item.model)}</div>` : ""}
+        </div>
+        <span class="badge">${item.keysCount || (payload ? payload.keys.length : "?")} 键</span>
+      </div>
+      <div class="meta">
+        <div style="display:flex;gap:5px;flex-wrap:wrap">${tags}</div>
+        ${item.author ? `<span class="author">by ${escHtml(item.author)}</span>` : ""}
+      </div>
+      <div class="actions">
+        <a class="btn primary" href="${editUrl}">加载编辑</a>
+        <button class="btn" data-act="copy">复制 JSON</button>
+        <button class="btn" data-act="download">下载 .json</button>
+      </div>
+    </article>`;
+  }).join("");
+
+  grid.querySelectorAll(".card").forEach(card => {
+    const pid = card.dataset.pid;
+    const item = state.list.find(x => x.id === pid);
+    const previewEl = card.querySelector(".preview");
+    if (previewEl) {
+      previewEl.title = "点击放大查看";
+      previewEl.onclick = () => openLightbox(item, state.payloads.get(pid));
+    }
+    card.querySelectorAll("button[data-act]").forEach(btn => {
+      btn.onclick = async () => {
+        const payload = state.payloads.get(pid);
+        if (!payload) { showToast("预设仍在加载中，请稍候"); return; }
+        if (btn.dataset.act === "copy") {
+          await copyText(JSON.stringify(payload, null, 2));
+          showToast(`已复制 ${item.name} JSON！打开 Keytrace「导入配列」粘贴即可`);
+        } else if (btn.dataset.act === "download") {
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = item.file || `${pid}.json`;
+          a.click();
+          showToast(`已下载 ${a.download}`);
+        }
+      };
+    });
+  });
+}
+
+let lbCurrent = null, lbScale = 1, lbTx = 0, lbTy = 0, lbDrag = null;
+function applyLbTransform() {
+  $("lbInner").style.transform = `translate(${lbTx.toFixed(1)}px, ${lbTy.toFixed(1)}px) scale(${lbScale.toFixed(3)})`;
+  $("lbZoomPct").textContent = `${Math.round(lbScale * 100)}%`;
+}
+function resetLbView() { lbScale = 1; lbTx = 0; lbTy = 0; applyLbTransform(); }
+function openLightbox(item, payload) {
+  if (!payload) { showToast("预设仍在加载中，请稍候"); return; }
+  lbCurrent = { item, payload };
+  $("lbTitle").textContent = item.name;
+  $("lbModel").textContent = item.model || "";
+  $("lbCount").textContent = `${item.keysCount || payload.keys.length} 键`;
+  $("lbInner").innerHTML = renderSvg(payload.keys);
+  $("lbTags").innerHTML = (item.tags || []).map(t => `<span class="tag">${escHtml(t)}</span>`).join("");
+  $("lbEditBtn").href = `index.html?preset=${encodeURIComponent(item.editId || item.id)}`;
+  resetLbView();
+  document.body.style.overflow = "hidden";
+  $("lbMask").classList.add("show");
+}
+function closeLightbox() {
+  $("lbMask").classList.remove("show");
+  document.body.style.overflow = "";
+  lbCurrent = null;
+  lbDrag = null;
+}
+$("lbCloseBtn").onclick = closeLightbox;
+$("lbMask").onclick = e => { if (e.target === $("lbMask")) closeLightbox(); };
+$("lbMask").addEventListener("wheel", e => {
+  if (!lbCurrent) return;
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  lbScale = Math.max(0.5, Math.min(4, lbScale * factor));
+  applyLbTransform();
+}, { passive: false });
+$("lbStage").addEventListener("pointerdown", e => {
+  if (e.button !== 0 || e.target.closest("#lbZoomBar")) return;
+  lbDrag = { x: e.clientX, y: e.clientY, tx: lbTx, ty: lbTy };
+  $("lbStage").classList.add("dragging");
+  $("lbStage").setPointerCapture(e.pointerId);
+});
+$("lbStage").addEventListener("pointermove", e => {
+  if (!lbDrag) return;
+  lbTx = lbDrag.tx + (e.clientX - lbDrag.x);
+  lbTy = lbDrag.ty + (e.clientY - lbDrag.y);
+  applyLbTransform();
+});
+$("lbStage").addEventListener("pointerup", () => { lbDrag = null; $("lbStage").classList.remove("dragging"); });
+$("lbStage").addEventListener("pointercancel", () => { lbDrag = null; $("lbStage").classList.remove("dragging"); });
+$("lbStage").addEventListener("dblclick", e => { if (!e.target.closest("#lbZoomBar")) resetLbView(); });
+$("lbZoomIn").onclick = () => { lbScale = Math.min(4, lbScale * 1.2); applyLbTransform(); };
+$("lbZoomOut").onclick = () => { lbScale = Math.max(0.5, lbScale / 1.2); applyLbTransform(); };
+$("lbZoomReset").onclick = resetLbView;
+window.addEventListener("keydown", e => { if (e.key === "Escape" && lbCurrent) closeLightbox(); });
+$("lbCopyBtn").onclick = async () => {
+  if (!lbCurrent) return;
+  await copyText(JSON.stringify(lbCurrent.payload, null, 2));
+  showToast(`已复制 ${lbCurrent.item.name} JSON！打开 Keytrace「导入配列」粘贴即可`);
+};
+$("lbDownBtn").onclick = () => {
+  if (!lbCurrent) return;
+  const blob = new Blob([JSON.stringify(lbCurrent.payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = lbCurrent.item.file || `${lbCurrent.item.id}.json`;
+  a.click();
+  showToast(`已下载 ${a.download}`);
+};
+
+$("searchInp").oninput = e => { state.q = e.target.value; renderGrid(); };
+
+async function boot() {
+  const builtins = BUILTINS.map(b => {
+    const payload = { id: b.id, name: b.name, keys: b.keys };
+    state.payloads.set("builtin-" + b.id, payload);
+    return { ...b, id: "builtin-" + b.id, editId: b.id, file: `${b.id}.json` };
+  });
+  state.list = [...builtins];
+  renderTags();
+  renderGrid();
+
+  try {
+    const res = await fetch("presets/index.json", { cache: "no-store" });
+    if (!res.ok) return;
+    const list = await res.json();
+    const community = (Array.isArray(list) ? list : []).map(item => ({
+      ...item,
+      editId: item.id,
+      tags: item.tags && item.tags.includes("社区扩展") ? item.tags : ["社区扩展", ...(item.tags || [])]
+    }));
+    state.list = [...community, ...builtins];
+    renderTags();
+    renderGrid();
+    await Promise.all(community.map(async item => {
+      try {
+        const r = await fetch(`presets/${item.file}`, { cache: "no-store" });
+        if (r.ok) state.payloads.set(item.id, await r.json());
+      } catch {}
+    }));
+    renderGrid();
+  } catch {}
+}
+
+boot();
+})();
+</script>
+</body>
+</html>

@@ -70,6 +70,16 @@ const TEMPLATES = {
       "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 Fn:1.25 Menu:1.25 RCtrl:1.25"
     ])
   }),
+  "64": () => ({
+    name: "Custom 64",
+    keys: parseRows([
+      "Esc 1 2 3 4 5 6 7 8 9 0 - = Backspace:2",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25",
+      "LShift:2 Z X C V B N M , . / RShift:1 Up Del",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn Left Down Right"
+    ])
+  }),
   "68": () => ({
     name: "Custom 68",
     keys: parseRows([
@@ -79,6 +89,28 @@ const TEMPLATES = {
       "LShift:2.25 Z X C V B N M , . / RShift:1.75 Up PgDn",
       "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl Left Down Right"
     ])
+  }),
+  "78-mac": () => ({
+    name: "MacBook 78",
+    keys: parseRows([
+      "Esc:1.5 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 TouchID:1",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:1.5",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:1.75",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.25",
+      "Fn LCtrl LAlt LWin:1.25 Space:5 RWin:1.25 RAlt Left:1:.5:.5 Up:1:.5:0|Down:1:.5:.5 Right:1:.5:.5"
+    ], { 1: 0.15 })
+  }),
+  "82": () => ({
+    name: "Custom 82",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.25 Del",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.25 Home",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.25 PgUp",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 _:.25 PgDn",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 _:.25 Up End",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl _:.25 Left Down Right"
+    ], { 1: 0.25 })
   }),
   "84": () => ({
     name: "Custom 84",
@@ -805,190 +837,39 @@ $("impApplyBtn").onclick = () => {
   showToast(`成功导入 ${res.keys.length} 个按键`);
 };
 
-/* ---------- Community Preset Gallery (Waterfall) ---------- */
-const galleryState = { list: [], payloads: new Map(), loaded: false, tag: "全部", q: "" };
-
-function escHtml(s) {
-  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
-}
-
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const ta = document.createElement("textarea");
-    ta.value = text; document.body.appendChild(ta); ta.select();
-    document.execCommand("copy"); document.body.removeChild(ta);
-  }
-}
-
-function renderPresetSvg(keys) {
-  if (!keys || !keys.length) return `<span class="sec-sub">无按键预览</span>`;
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const k of keys) {
-    const w = k.w || 1, h = k.h || 1, r = k.r || 0, rx = k.rx || 0, ry = k.ry || 0;
-    const rad = (r * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad);
-    for (const [cx, cy] of [[k.x, k.y], [k.x + w, k.y], [k.x, k.y + h], [k.x + w, k.y + h]]) {
-      const px = r ? rx + (cx - rx) * c - (cy - ry) * s : cx;
-      const py = r ? ry + (cx - rx) * s + (cy - ry) * c : cy;
-      if (px < minX) minX = px;
-      if (py < minY) minY = py;
-      if (px > maxX) maxX = px;
-      if (py > maxY) maxY = py;
-    }
-  }
-  const pad = 0.35;
-  const vb = `${(minX - pad).toFixed(2)} ${(minY - pad).toFixed(2)} ${(maxX - minX + pad * 2).toFixed(2)} ${(maxY - minY + pad * 2).toFixed(2)}`;
-  const gPad = 0.06;
-  const rects = keys.map(k => {
-    const w = (k.w || 1) - gPad * 2, h = (k.h || 1) - gPad * 2;
-    const x = k.x + gPad, y = k.y + gPad;
-    const tf = k.r ? ` transform="rotate(${k.r} ${k.rx || 0} ${k.ry || 0})"` : "";
-    const txt = dispLabel(k.id);
-    const fs = txt.length > 2 ? 0.24 : 0.32;
-    return `<g${tf}><rect x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${w.toFixed(3)}" height="${h.toFixed(3)}" rx="0.14" fill="#FFFFFF" stroke="#D4CFC8" stroke-width="0.06"/><text x="${(x + w / 2).toFixed(3)}" y="${(y + h / 2 + fs * 0.34).toFixed(3)}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="#52525B" font-family="system-ui,sans-serif">${escHtml(txt)}</text></g>`;
-  }).join("");
-  return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
-}
-
-function renderGalleryTags() {
-  const tagSet = new Set(["全部"]);
-  for (const item of galleryState.list) (item.tags || []).forEach(t => tagSet.add(t));
-  $("galleryTags").innerHTML = [...tagSet].map(tag =>
-    `<button class="chip-btn${galleryState.tag === tag ? " on" : ""}" data-gtag="${escHtml(tag)}">${escHtml(tag)}</button>`
-  ).join("");
-  $("galleryTags").querySelectorAll("button").forEach(btn => {
-    btn.onclick = () => { galleryState.tag = btn.dataset.gtag; renderGalleryTags(); renderGalleryGrid(); };
-  });
-}
-
-function renderGalleryGrid() {
-  const q = galleryState.q.trim().toLowerCase();
-  const filtered = galleryState.list.filter(item => {
-    if (galleryState.tag !== "全部" && !(item.tags || []).includes(galleryState.tag)) return false;
-    if (!q) return true;
-    const hay = [item.name, item.brand, item.model, item.description, item.author, ...(item.tags || [])].join(" ").toLowerCase();
-    return hay.includes(q);
-  });
-  $("galleryCount").textContent = `${filtered.length} / ${galleryState.list.length} 个预设`;
-  const grid = $("galleryGrid");
-  if (!filtered.length) {
-    grid.innerHTML = `<div class="g-empty">没有找到匹配的预设，你可以点击右上角 <b>「＋ 投稿当前配列到 GitHub」</b> 分享你的键盘布局。</div>`;
-    return;
-  }
-  grid.innerHTML = filtered.map(item => {
-    const payload = galleryState.payloads.get(item.id);
-    const preview = payload ? renderPresetSvg(payload.keys) : `<span class="sec-sub">加载预览中...</span>`;
-    const tags = (item.tags || []).map(t => `<span class="g-tag">${escHtml(t)}</span>`).join("");
-    return `<div class="g-card" data-pid="${escHtml(item.id)}">
-      <div class="g-preview">${preview}</div>
-      <div class="g-head">
-        <div>
-          <div class="g-title">${escHtml(item.name)}</div>
-          ${item.model ? `<div class="g-model">${escHtml(item.model)}</div>` : ""}
-        </div>
-        <span class="g-badge">${item.keysCount || (payload ? payload.keys.length : "?")} 键</span>
-      </div>
-      ${item.description ? `<div class="g-desc">${escHtml(item.description)}</div>` : ""}
-      <div class="g-meta">
-        <div style="display:flex;gap:4px;flex-wrap:wrap">${tags}</div>
-        ${item.author ? `<span class="g-author">by ${escHtml(item.author)}</span>` : ""}
-      </div>
-      <div class="g-actions">
-        <button class="btn primary" data-act="load">加载编辑</button>
-        <button class="btn" data-act="copy">复制 JSON</button>
-        <button class="btn" data-act="download">下载 .json</button>
-      </div>
-    </div>`;
-  }).join("");
-
-  grid.querySelectorAll(".g-card").forEach(card => {
-    const pid = card.dataset.pid;
-    const item = galleryState.list.find(x => x.id === pid);
-    card.querySelectorAll("button[data-act]").forEach(btn => {
-      btn.onclick = async () => {
-        const payload = galleryState.payloads.get(pid);
-        if (!payload) { showToast("预设仍在加载中，请稍候"); return; }
-        const act = btn.dataset.act;
-        if (act === "load") {
-          const res = parseAnyJson(payload);
-          pushHistory();
+/* ---------- Boot (supports ?preset=<id> from presets.html) ---------- */
+async function bootStudio() {
+  const params = new URLSearchParams(location.search);
+  const presetId = params.get("preset");
+  if (presetId && TEMPLATES[presetId]) {
+    const tpl = TEMPLATES[presetId]();
+    state.keys = tpl.keys;
+    $("layoutNameInp").value = tpl.name;
+  } else if (presetId) {
+    try {
+      const idxRes = await fetch("presets/index.json", { cache: "no-store" });
+      const idx = idxRes.ok ? await idxRes.json() : [];
+      const meta = (Array.isArray(idx) ? idx : []).find(x => x.id === presetId);
+      const file = meta ? meta.file : `${presetId}.json`;
+      const pRes = await fetch(`presets/${file}`, { cache: "no-store" });
+      if (pRes.ok) {
+        const res = parseAnyJson(await pRes.json());
+        if (res.keys.length) {
           state.keys = res.keys;
-          state.sel.clear();
-          $("layoutNameInp").value = payload.name || item.name;
-          render();
-          fitToView();
-          closeGallery();
-          showToast(`已加载预设：${item.name}`);
-        } else if (act === "copy") {
-          await copyText(JSON.stringify(payload, null, 2));
-          showToast(`已复制 ${item.name} JSON！去 Keytrace「导入配列」粘贴即可`);
-        } else if (act === "download") {
-          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          a.download = item.file || `${pid}.json`;
-          a.click();
-          showToast(`已下载 ${a.download}`);
+          $("layoutNameInp").value = res.name || (meta && meta.name) || presetId;
         }
-      };
-    });
-  });
-}
-
-async function loadGalleryData() {
-  if (galleryState.loaded) { renderGalleryTags(); renderGalleryGrid(); return; }
-  $("galleryGrid").innerHTML = `<div class="g-empty">正在加载社区预设库...</div>`;
-  try {
-    const res = await fetch("presets/index.json", { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const list = await res.json();
-    galleryState.list = Array.isArray(list) ? list : [];
-    galleryState.loaded = true;
-    renderGalleryTags();
-    renderGalleryGrid();
-    await Promise.all(galleryState.list.map(async item => {
-      try {
-        const r = await fetch(`presets/${item.file}`, { cache: "no-store" });
-        if (r.ok) galleryState.payloads.set(item.id, await r.json());
-      } catch {}
-    }));
-    renderGalleryGrid();
-  } catch (err) {
-    $("galleryCount").textContent = "加载失败";
-    $("galleryGrid").innerHTML = `<div class="g-empty">无法读取 <code>presets/index.json</code>（本地 file:// 打开可能受 CORS 限制，请通过 GitHub Pages 或本地 HTTP 服务访问）。</div>`;
+      }
+    } catch {}
   }
+  if (!state.keys.length) {
+    const init = TEMPLATES["108"]();
+    state.keys = init.keys;
+    $("layoutNameInp").value = init.name;
+  }
+  syncHistoryBtns();
+  render();
+  fitToView();
 }
-
-function openGallery() {
-  $("galleryModal").classList.add("show");
-  loadGalleryData();
-  setTimeout(() => $("gallerySearch").focus(), 30);
-}
-function closeGallery() { $("galleryModal").classList.remove("show"); }
-
-$("galleryBtn").onclick = openGallery;
-$("galleryCloseBtn").onclick = closeGallery;
-$("galleryModal").onclick = e => { if (e.target === $("galleryModal")) closeGallery(); };
-$("gallerySearch").oninput = e => { galleryState.q = e.target.value; renderGalleryGrid(); };
-
-$("submitPresetBtn").onclick = async () => {
-  const payload = buildExportPayload();
-  await copyText(JSON.stringify(payload, null, 2));
-  const title = encodeURIComponent(`[预设投稿] ${payload.name} (${payload.keys.length} 键)`);
-  const body = encodeURIComponent(
-    `### 键盘信息\n- **品牌 / 型号**：${payload.name}\n- **键数**：${payload.keys.length}\n- **标签**（如 人体工学 / 分体 / Alice / 客制化）：\n- **简短说明**：\n\n### 配列 JSON\n（已自动复制到剪贴板，请直接按 \`Ctrl+V\` 粘贴到下方代码块内）\n\`\`\`json\n\n\`\`\`\n`
-  );
-  showToast("已复制当前配列 JSON！正在打开 GitHub 投稿页，直接 Ctrl+V 粘贴即可");
-  window.open(`https://github.com/OpenQGIS/Keytrace/issues/new?labels=preset&title=${title}&body=${body}`, "_blank", "noopener");
-};
-
-/* ---------- Boot with standard 108-key template ---------- */
-const init = TEMPLATES["108"]();
-state.keys = init.keys;
-$("layoutNameInp").value = init.name;
-syncHistoryBtns();
-render();
-fitToView();
+bootStudio();
 window.addEventListener("resize", fitToView);
 })();

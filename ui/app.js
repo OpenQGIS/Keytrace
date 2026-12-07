@@ -597,7 +597,7 @@ $("langSelect").onchange = e => savePrefs({ lang: e.target.value });
 $("fontSelect").onchange = e => savePrefs({ font: e.target.value });
 $("openFontsBtn").onclick = () => { if (hasTauri()) invoke("open_fonts_folder").catch(() => {}); };
 $("reloadFontsBtn").onclick = () => refreshCustomFonts();
-const STUDIO_URL = "https://openqgis.github.io/Keytrace/";
+const STUDIO_URL = "https://openqgis.github.io/Keytrace/presets.html";
 const openStudio = () => {
   if (hasTauri()) invoke("open_release_page", { url: STUDIO_URL }).catch(() => {});
   else window.open(STUDIO_URL, "_blank", "noopener");
