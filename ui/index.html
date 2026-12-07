@@ -117,7 +117,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--card-r);padding:clamp(10px,1.7vh,16px) clamp(14px,1.8vw,20px)}
 .card.kb{flex:1 1 56%;min-height:0;display:flex;flex-direction:column}
 .card.ov{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
-.head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:clamp(6px,1.2vh,12px);flex:none}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:clamp(6px,1.2vh,12px);flex:none}
+.head>div:first-child{min-width:0}
 .title{font-size:clamp(13px,1.8vh,15px);font-weight:600;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
 .sub{color:var(--muted);font-size:clamp(11px,1.45vh,12.5px);margin-top:2px}
 .stats{display:flex;gap:clamp(16px,2.5vw,30px)}
@@ -172,11 +173,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .day{width:var(--cell);height:var(--cell);border-radius:clamp(2px,0.3vh,3px);background:var(--empty);cursor:pointer;transition:transform .1s}
 .day.future{visibility:hidden;cursor:default}
 .day.sel-day{outline:2px solid var(--ink);outline-offset:1px}
-.ov-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.ov-svg{width:100%;height:clamp(74px,13.5vh,126px);position:relative}
+.ov-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.ov-body{height:clamp(104px,17.5vh,148px);display:flex;align-items:center;justify-content:center;width:100%;overflow:hidden}
+.ov-svg{width:100%;height:100%;position:relative}
 .ov-svg svg{width:100%;height:100%;display:block}
-.ov-strip{display:grid;gap:4px;align-items:center;width:100%}
-.ov-cell{height:clamp(28px,5.2vh,44px);border-radius:6px;background:var(--empty);display:flex;flex-direction:column;align-items:center;justify-content:center;
+.ov-strip{display:grid;gap:5px;align-items:center;width:100%}
+.ov-cell{height:clamp(32px,5.6vh,46px);border-radius:6px;background:var(--empty);display:flex;flex-direction:column;align-items:center;justify-content:center;
   font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:transform .1s;border:1px solid rgba(0,0,0,.04)}
 .ov-cell:hover{transform:translateY(-1px)}
 .ov-cell.sel-day{outline:2px solid var(--ink);outline-offset:1px}
@@ -390,13 +392,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           </div>
         </div>
       </div>
-      <div class="cal" id="calWrap">
-        <div class="months" id="months"></div>
-        <div class="wdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-        <div class="grid" id="grid"></div>
+      <div class="ov-body">
+        <div class="cal" id="calWrap">
+          <div class="months" id="months"></div>
+          <div class="wdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div class="grid" id="grid"></div>
+        </div>
+        <div class="ov-strip hide" id="ovStrip"></div>
+        <div class="ov-svg hide" id="ovSvgBox"></div>
       </div>
-      <div class="ov-strip hide" id="ovStrip"></div>
-      <div class="ov-svg hide" id="ovSvgBox"></div>
     </section>
   </main>
 
