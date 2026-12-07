@@ -153,8 +153,18 @@ const PALETTE_STOPS = {
   slate:      [[0,[236,241,248]], [.3,[186,208,234]], [.68,[98,144,198]], [1,[38,76,125]]],
   mono:       [[0,[238,238,240]], [.3,[196,196,202]], [.68,[118,118,126]], [1,[36,36,42]]],
 };
+function hexToRgb(hex) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "");
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [200, 90, 50];
+}
+function mixRgb(a, b, f) { return a.map((v, i) => Math.round(v + (b[i] - v) * f)); }
+function customStops() {
+  const base = hexToRgb(state.customColor);
+  const light = [245, 243, 240], dark = mixRgb(base, [18, 16, 16], 0.35);
+  return [[0, mixRgb(light, base, 0.10)], [.3, mixRgb(light, base, 0.36)], [.68, mixRgb(light, base, 0.78)], [1, dark]];
+}
 function heat(t) {
-  const stops = PALETTE_STOPS[state.palette] || PALETTE_STOPS.terracotta;
+  const stops = state.palette === "custom" ? customStops() : (PALETTE_STOPS[state.palette] || PALETTE_STOPS.terracotta);
   t = Math.max(0, Math.min(1, t));
   for (let i = 1; i < stops.length; i++) {
     const [t1, c1] = stops[i], [t0, c0] = stops[i - 1];
@@ -191,6 +201,9 @@ const state = {
   layout: safeGet("kt.layout", "68"),
   theme: safeGet("kt.theme", "auto"),
   palette: safeGet("kt.palette", "terracotta"),
+  customColor: safeGet("kt.customColor", "#C85A32"),
+  radius: safeGet("kt.radius", "normal"),
+  sensitivity: safeGet("kt.sensitivity", "normal"),
   keyStyle: safeGet("kt.keyStyle", "auto"),
   showCounts: safeGet("kt.showCounts", "false") === "true",
   trackMouse: safeGet("kt.trackMouse", "true") !== "false",
@@ -199,6 +212,7 @@ const state = {
   isMac: false,
   autostart: false,
   dataPath: "",
+  stylePath: "",
   osdEnabled: false,
   osd: { mode: "shortcuts", show_mouse: true, position: "bottom-center", style: "dark", size: "md", duration_ms: 1500, queue_mode: "single" }
 };
@@ -231,8 +245,23 @@ $("navTabs").onclick = e => { const b = e.target.closest("button"); if (b) switc
 
 /* ---------- preferences sync ---------- */
 function applyAppearance() {
-  document.documentElement.dataset.theme = state.theme;
-  document.documentElement.dataset.palette = state.palette;
+  const root = document.documentElement;
+  root.dataset.theme = state.theme;
+  root.dataset.palette = state.palette;
+  root.dataset.radius = state.radius;
+  if (state.palette === "custom") {
+    const rgb = hexToRgb(state.customColor);
+    const deep = mixRgb(rgb, [0, 0, 0], 0.22);
+    root.style.setProperty("--accent", state.customColor);
+    root.style.setProperty("--accent-deep", `rgb(${deep.join(",")})`);
+    root.style.setProperty("--accent-soft", `rgba(${rgb.join(",")},.12)`);
+  } else {
+    root.style.removeProperty("--accent");
+    root.style.removeProperty("--accent-deep");
+    root.style.removeProperty("--accent-soft");
+  }
+  $("customColorInput").value = state.customColor;
+  $("customPalLbl").classList.toggle("on", state.palette === "custom");
   $("countsBtn").classList.toggle("on", state.showCounts);
   $("setCountsSwitch").classList.toggle("on", state.showCounts);
   $("trackMouseSwitch").classList.toggle("on", state.trackMouse);
@@ -246,12 +275,17 @@ function applyAppearance() {
   if (!state.trackMouse && state.rankScope === "mouse") state.rankScope = "key";
   document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.theme));
   document.querySelectorAll("#paletteGroup button").forEach(b => b.classList.toggle("on", b.dataset.pal === state.palette));
+  document.querySelectorAll("#radiusSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.radius));
+  document.querySelectorAll("#sensSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.sensitivity));
   document.querySelectorAll("#keyStyleSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.keyStyle));
 }
 function savePrefs(patch) {
   Object.assign(state, patch);
   if ("theme" in patch) safeSet("kt.theme", state.theme);
   if ("palette" in patch) safeSet("kt.palette", state.palette);
+  if ("customColor" in patch) safeSet("kt.customColor", state.customColor);
+  if ("radius" in patch) safeSet("kt.radius", state.radius);
+  if ("sensitivity" in patch) safeSet("kt.sensitivity", state.sensitivity);
   if ("keyStyle" in patch) safeSet("kt.keyStyle", state.keyStyle);
   if ("showCounts" in patch) safeSet("kt.showCounts", state.showCounts);
   if ("trackMouse" in patch) safeSet("kt.trackMouse", state.trackMouse);
@@ -263,6 +297,9 @@ function savePrefs(patch) {
     invoke("set_preferences", {
       theme: "theme" in patch ? state.theme : null,
       palette: "palette" in patch ? state.palette : null,
+      customColor: "customColor" in patch ? state.customColor : null,
+      radius: "radius" in patch ? state.radius : null,
+      sensitivity: "sensitivity" in patch ? state.sensitivity : null,
       keyStyle: "keyStyle" in patch ? state.keyStyle : null,
       showCounts: "showCounts" in patch ? state.showCounts : null,
       trackMouse: "trackMouse" in patch ? state.trackMouse : null,
@@ -274,7 +311,10 @@ $("countsBtn").onclick = () => savePrefs({ showCounts: !state.showCounts });
 $("setCountsSwitch").onclick = () => savePrefs({ showCounts: !state.showCounts });
 $("trackMouseSwitch").onclick = () => savePrefs({ trackMouse: !state.trackMouse });
 $("themeSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ theme: b.dataset.val }); };
-$("paletteGroup").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ palette: b.dataset.pal }); };
+$("paletteGroup").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.pal) savePrefs({ palette: b.dataset.pal }); };
+$("customColorInput").oninput = e => savePrefs({ palette: "custom", customColor: e.target.value });
+$("radiusSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ radius: b.dataset.val }); };
+$("sensSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ sensitivity: b.dataset.val }); };
 $("keyStyleSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ keyStyle: b.dataset.val }); };
 $("permBtn").onclick = () => { if (hasTauri()) invoke("open_mac_permission_settings").catch(() => {}); };
 $("autostartSwitch").onclick = () => {
@@ -285,6 +325,7 @@ $("autostartSwitch").onclick = () => {
   }).catch(() => {});
 };
 $("openDirBtn").onclick = () => { if (hasTauri()) invoke("open_data_folder").catch(() => {}); };
+$("openStyleBtn").onclick = () => { if (hasTauri()) invoke("open_style_folder").catch(() => {}); };
 $("exportBtn").onclick = () => {
   const blob = new Blob([JSON.stringify({ version: 2, days: state.days }, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
@@ -400,10 +441,12 @@ function paintBoard() {
   const { keys, mouse, kTotal, mTotal } = aggregatedHeat();
   let max = 0, top = null;
   for (const { k } of keyEls.values()) { const c = k.vk ? keys[k.vk] || 0 : 0; if (c > max) { max = c; top = k; } }
-  const scale = Math.max(max, state.heatRange === "day" ? 100 : 300);
+  const floorBase = state.sensitivity === "low" ? 240 : state.sensitivity === "high" ? 30 : 100;
+  const gamma = state.sensitivity === "low" ? 0.9 : state.sensitivity === "high" ? 0.55 : 0.75;
+  const scale = Math.max(max, state.heatRange === "day" ? floorBase : floorBase * 3);
   for (const { el, k } of keyEls.values()) {
     const c = k.vk ? keys[k.vk] || 0 : 0;
-    const t = c ? Math.pow(c / scale, 0.75) : 0;
+    const t = c ? Math.pow(c / scale, gamma) : 0;
     el.style.setProperty("--c", c ? heat(t) : "var(--empty)");
     el.style.setProperty("--tc", !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : t > .18 ? "var(--ink)" : "var(--ink-2)");
     el.querySelector(".n").textContent = c ? shortFmt(c) : "";
@@ -922,16 +965,21 @@ async function loadInitial() {
       state.osdEnabled = !!info.osd_enabled;
       state.autostart = !!info.autostart;
       state.dataPath = data.data_path || "";
+      state.stylePath = data.style_path || "";
       if (data.layout && LAYOUTS[data.layout]) state.layout = data.layout;
       if (data.theme) state.theme = data.theme;
       if (data.palette) state.palette = data.palette;
+      if (data.custom_color) state.customColor = data.custom_color;
+      if (data.radius) state.radius = data.radius;
+      if (data.sensitivity) state.sensitivity = data.sensitivity;
       if (data.key_style) state.keyStyle = data.key_style;
       state.showCounts = !!data.show_counts;
       state.trackMouse = data.track_mouse !== false;
       if (data.osd) state.osd = { ...state.osd, ...data.osd };
       $("permBar").classList.toggle("show", info.is_mac && !info.has_permission);
       $("autostartSwitch").classList.toggle("on", state.autostart);
-      $("dataPathBox").textContent = state.dataPath || "默认本地目录";
+      $("dataPathBox").textContent = state.dataPath || "默认数据目录";
+      $("stylePathBox").textContent = state.stylePath || "默认样式目录";
       return;
     } catch {}
   }

@@ -70,17 +70,28 @@ fn set_layout(layout: String, state: State<'_, Arc<AppState>>) -> bool {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 fn set_preferences(
     theme: Option<String>,
     palette: Option<String>,
+    custom_color: Option<String>,
+    radius: Option<String>,
+    sensitivity: Option<String>,
     key_style: Option<String>,
     show_counts: Option<bool>,
     track_mouse: Option<bool>,
     state: State<'_, Arc<AppState>>,
 ) {
-    state
-        .store
-        .set_preferences(theme, palette, key_style, show_counts, track_mouse);
+    state.store.set_preferences(
+        theme,
+        palette,
+        custom_color,
+        radius,
+        sensitivity,
+        key_style,
+        show_counts,
+        track_mouse,
+    );
 }
 
 #[tauri::command]
@@ -125,6 +136,16 @@ fn set_autostart(enabled: bool, app: AppHandle) -> bool {
 #[tauri::command]
 fn open_data_folder(state: State<'_, Arc<AppState>>) {
     let dir = state.store.data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    #[cfg(windows)]
+    let _ = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = Command::new("open").arg(&dir).spawn();
+}
+
+#[tauri::command]
+fn open_style_folder(state: State<'_, Arc<AppState>>) {
+    let dir = state.store.style_dir();
     let _ = std::fs::create_dir_all(&dir);
     #[cfg(windows)]
     let _ = Command::new("explorer").arg(&dir).spawn();
@@ -298,6 +319,7 @@ pub fn run() {
             toggle_osd,
             set_autostart,
             open_data_folder,
+            open_style_folder,
             open_mac_permission_settings,
         ])
         .setup(move |app| {

@@ -3,7 +3,7 @@ use chrono::{Local, Timelike};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -45,27 +45,13 @@ pub struct OsdConfig {
     pub queue_mode: String, // "single" | "stack"
 }
 
-fn default_osd_mode() -> String {
-    "shortcuts".into()
-}
-fn default_true() -> bool {
-    true
-}
-fn default_osd_pos() -> String {
-    "bottom-center".into()
-}
-fn default_osd_style() -> String {
-    "dark".into()
-}
-fn default_osd_size() -> String {
-    "md".into()
-}
-fn default_osd_duration() -> u64 {
-    1500
-}
-fn default_osd_queue() -> String {
-    "single".into()
-}
+fn default_osd_mode() -> String { "shortcuts".into() }
+fn default_true() -> bool { true }
+fn default_osd_pos() -> String { "bottom-center".into() }
+fn default_osd_style() -> String { "dark".into() }
+fn default_osd_size() -> String { "md".into() }
+fn default_osd_duration() -> u64 { 1500 }
+fn default_osd_queue() -> String { "single".into() }
 
 impl Default for OsdConfig {
     fn default() -> Self {
@@ -81,61 +67,70 @@ impl Default for OsdConfig {
     }
 }
 
+/// Stored exclusively in style/config.json
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct PersistedData {
-    #[serde(default = "default_version")]
-    version: u32,
+pub struct StyleConfig {
     #[serde(default = "default_layout")]
-    layout: String,
+    pub layout: String,
     #[serde(default = "default_theme")]
-    theme: String, // "auto" | "light" | "dark"
+    pub theme: String, // "auto" | "light" | "dark"
     #[serde(default = "default_palette")]
-    palette: String, // "terracotta" | "forest" | "slate" | "mono"
+    pub palette: String, // "terracotta" | "forest" | "slate" | "mono" | "custom"
+    #[serde(default = "default_custom_color")]
+    pub custom_color: String, // "#C85A32"
+    #[serde(default = "default_normal")]
+    pub radius: String, // "sharp" | "normal" | "soft"
+    #[serde(default = "default_normal")]
+    pub sensitivity: String, // "low" | "normal" | "high"
     #[serde(default = "default_key_style")]
-    key_style: String, // "auto" | "win" | "mac-sym" | "mac-text"
+    pub key_style: String, // "auto" | "win" | "mac-sym" | "mac-text"
     #[serde(default)]
-    show_counts: bool,
+    pub show_counts: bool,
     #[serde(default = "default_true")]
-    track_mouse: bool,
+    pub track_mouse: bool,
     #[serde(default)]
-    osd: OsdConfig,
-    #[serde(default)]
-    days: BTreeMap<String, DayBucket>,
+    pub osd: OsdConfig,
 }
 
-fn default_version() -> u32 {
-    2
-}
+fn default_version() -> u32 { 2 }
 fn default_layout() -> String {
-    if cfg!(target_os = "macos") {
-        "78-mac".into()
-    } else {
-        "68".into()
-    }
+    if cfg!(target_os = "macos") { "78-mac".into() } else { "68".into() }
 }
-fn default_theme() -> String {
-    "auto".into()
-}
-fn default_palette() -> String {
-    "terracotta".into()
-}
-fn default_key_style() -> String {
-    "auto".into()
-}
+fn default_theme() -> String { "auto".into() }
+fn default_palette() -> String { "terracotta".into() }
+fn default_custom_color() -> String { "#C85A32".into() }
+fn default_normal() -> String { "normal".into() }
+fn default_key_style() -> String { "auto".into() }
 
-impl Default for PersistedData {
+impl Default for StyleConfig {
     fn default() -> Self {
         Self {
-            version: 2,
             layout: default_layout(),
             theme: default_theme(),
             palette: default_palette(),
+            custom_color: default_custom_color(),
+            radius: default_normal(),
+            sensitivity: default_normal(),
             key_style: default_key_style(),
             show_counts: false,
             track_mouse: true,
             osd: OsdConfig::default(),
-            days: BTreeMap::new(),
         }
+    }
+}
+
+/// Stored exclusively in data/stats.json
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct StatsData {
+    #[serde(default = "default_version")]
+    version: u32,
+    #[serde(default)]
+    days: BTreeMap<String, DayBucket>,
+}
+
+impl Default for StatsData {
+    fn default() -> Self {
+        Self { version: 2, days: BTreeMap::new() }
     }
 }
 
@@ -145,10 +140,14 @@ pub struct Snapshot {
     pub layout: String,
     pub theme: String,
     pub palette: String,
+    pub custom_color: String,
+    pub radius: String,
+    pub sensitivity: String,
     pub key_style: String,
     pub show_counts: bool,
     pub track_mouse: bool,
     pub data_path: String,
+    pub style_path: String,
     pub osd: OsdConfig,
     pub days: BTreeMap<String, DayBucket>,
 }
@@ -164,42 +163,66 @@ pub struct AddResult {
 }
 
 struct Inner {
-    data: PersistedData,
-    dirty: bool,
+    stats: StatsData,
+    style: StyleConfig,
+    stats_dirty: bool,
 }
 
 pub struct Store {
-    path: PathBuf,
+    stats_path: PathBuf,
+    style_path: PathBuf,
     inner: Mutex<Inner>,
     flush_scheduled: AtomicBool,
 }
 
 impl Store {
     pub fn open() -> Arc<Self> {
-        let path = resolve_data_file();
-        let data = fs::read_to_string(&path)
+        let (stats_path, style_path) = resolve_paths();
+
+        let raw_stats = fs::read_to_string(&stats_path).ok();
+        let stats = raw_stats
+            .as_deref()
+            .and_then(|s| serde_json::from_str::<StatsData>(s).ok())
+            .unwrap_or_default();
+
+        // Load style/config.json; if absent, migrate any legacy settings from old stats.json
+        let mut style = fs::read_to_string(&style_path)
             .ok()
-            .and_then(|s| serde_json::from_str::<PersistedData>(&s).ok())
-            .map(|mut d| {
-                if !VALID_LAYOUTS.contains(&d.layout.as_str()) {
-                    d.layout = default_layout();
-                }
-                d
+            .and_then(|s| serde_json::from_str::<StyleConfig>(&s).ok())
+            .or_else(|| {
+                raw_stats
+                    .as_deref()
+                    .and_then(|s| serde_json::from_str::<StyleConfig>(s).ok())
             })
             .unwrap_or_default();
 
+        if !VALID_LAYOUTS.contains(&style.layout.as_str()) {
+            style.layout = default_layout();
+        }
+
+        // Ensure style/config.json exists on disk so users can inspect/edit it
+        if !style_path.exists() {
+            let _ = write_json_atomic(&style_path, &style);
+        }
+
         Arc::new(Self {
-            path,
-            inner: Mutex::new(Inner { data, dirty: false }),
+            stats_path,
+            style_path,
+            inner: Mutex::new(Inner {
+                stats,
+                style,
+                stats_dirty: false,
+            }),
             flush_scheduled: AtomicBool::new(false),
         })
     }
 
     pub fn data_dir(&self) -> PathBuf {
-        self.path
-            .parent()
-            .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| PathBuf::from("."))
+        self.stats_path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."))
+    }
+
+    pub fn style_dir(&self) -> PathBuf {
+        self.style_path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."))
     }
 
     pub fn add(self: &Arc<Self>, vk: u16) -> AddResult {
@@ -210,7 +233,7 @@ impl Store {
 
         let res = {
             let mut guard = self.inner.lock().unwrap();
-            let bucket = guard.data.days.entry(day.clone()).or_default();
+            let bucket = guard.stats.days.entry(day.clone()).or_default();
             bucket.hours[hour] += 1;
             let key_count = if is_mouse {
                 bucket.mouse_total += 1;
@@ -232,7 +255,7 @@ impl Store {
                 key_count,
                 is_mouse,
             };
-            guard.dirty = true;
+            guard.stats_dirty = true;
             out
         };
         self.schedule_flush();
@@ -243,71 +266,83 @@ impl Store {
         if !VALID_LAYOUTS.contains(&layout) {
             return false;
         }
-        {
+        let cfg = {
             let mut guard = self.inner.lock().unwrap();
-            guard.data.layout = layout.to_string();
-            guard.dirty = true;
-        }
-        self.flush_now();
+            guard.style.layout = layout.to_string();
+            guard.style.clone()
+        };
+        let _ = write_json_atomic(&self.style_path, &cfg);
         true
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn set_preferences(
         &self,
         theme: Option<String>,
         palette: Option<String>,
+        custom_color: Option<String>,
+        radius: Option<String>,
+        sensitivity: Option<String>,
         key_style: Option<String>,
         show_counts: Option<bool>,
         track_mouse: Option<bool>,
     ) {
-        {
+        let cfg = {
             let mut guard = self.inner.lock().unwrap();
             if let Some(t) = theme {
                 if matches!(t.as_str(), "auto" | "light" | "dark") {
-                    guard.data.theme = t;
-                    guard.dirty = true;
+                    guard.style.theme = t;
                 }
             }
             if let Some(p) = palette {
-                if matches!(p.as_str(), "terracotta" | "forest" | "slate" | "mono") {
-                    guard.data.palette = p;
-                    guard.dirty = true;
+                if matches!(p.as_str(), "terracotta" | "forest" | "slate" | "mono" | "custom") {
+                    guard.style.palette = p;
+                }
+            }
+            if let Some(cc) = custom_color {
+                if cc.starts_with('#') && cc.len() == 7 {
+                    guard.style.custom_color = cc;
+                }
+            }
+            if let Some(r) = radius {
+                if matches!(r.as_str(), "sharp" | "normal" | "soft") {
+                    guard.style.radius = r;
+                }
+            }
+            if let Some(s) = sensitivity {
+                if matches!(s.as_str(), "low" | "normal" | "high") {
+                    guard.style.sensitivity = s;
                 }
             }
             if let Some(k) = key_style {
                 if matches!(k.as_str(), "auto" | "win" | "mac-sym" | "mac-text") {
-                    guard.data.key_style = k;
-                    guard.dirty = true;
+                    guard.style.key_style = k;
                 }
             }
             if let Some(sc) = show_counts {
-                guard.data.show_counts = sc;
-                guard.dirty = true;
+                guard.style.show_counts = sc;
             }
             if let Some(tm) = track_mouse {
-                guard.data.track_mouse = tm;
-                guard.dirty = true;
+                guard.style.track_mouse = tm;
             }
-        }
-        self.flush_now();
+            guard.style.clone()
+        };
+        let _ = write_json_atomic(&self.style_path, &cfg);
     }
 
     pub fn track_mouse(&self) -> bool {
-        self.inner.lock().unwrap().data.track_mouse
+        self.inner.lock().unwrap().style.track_mouse
     }
 
     pub fn set_osd(&self, next: OsdConfig) -> OsdConfig {
-        let cfg = {
+        let (osd, cfg) = {
             let mut guard = self.inner.lock().unwrap();
-            let mut c = guard.data.osd.clone();
+            let mut c = guard.style.osd.clone();
             if matches!(next.mode.as_str(), "shortcuts" | "all") {
                 c.mode = next.mode;
             }
             c.show_mouse = next.show_mouse;
-            if matches!(
-                next.position.as_str(),
-                "bottom-left" | "bottom-center" | "bottom-right"
-            ) {
+            if matches!(next.position.as_str(), "bottom-left" | "bottom-center" | "bottom-right") {
                 c.position = next.position;
             }
             if matches!(next.style.as_str(), "dark" | "light" | "contrast") {
@@ -320,31 +355,34 @@ impl Store {
             if matches!(next.queue_mode.as_str(), "single" | "stack") {
                 c.queue_mode = next.queue_mode;
             }
-            guard.data.osd = c.clone();
-            guard.dirty = true;
-            c
+            guard.style.osd = c.clone();
+            (c, guard.style.clone())
         };
-        self.flush_now();
-        cfg
+        let _ = write_json_atomic(&self.style_path, &cfg);
+        osd
     }
 
     pub fn osd_config(&self) -> OsdConfig {
-        self.inner.lock().unwrap().data.osd.clone()
+        self.inner.lock().unwrap().style.osd.clone()
     }
 
     pub fn snapshot(&self) -> Snapshot {
         let guard = self.inner.lock().unwrap();
         Snapshot {
             today: Local::now().format("%Y-%m-%d").to_string(),
-            layout: guard.data.layout.clone(),
-            theme: guard.data.theme.clone(),
-            palette: guard.data.palette.clone(),
-            key_style: guard.data.key_style.clone(),
-            show_counts: guard.data.show_counts,
-            track_mouse: guard.data.track_mouse,
-            data_path: self.path.to_string_lossy().to_string(),
-            osd: guard.data.osd.clone(),
-            days: guard.data.days.clone(),
+            layout: guard.style.layout.clone(),
+            theme: guard.style.theme.clone(),
+            palette: guard.style.palette.clone(),
+            custom_color: guard.style.custom_color.clone(),
+            radius: guard.style.radius.clone(),
+            sensitivity: guard.style.sensitivity.clone(),
+            key_style: guard.style.key_style.clone(),
+            show_counts: guard.style.show_counts,
+            track_mouse: guard.style.track_mouse,
+            data_path: self.stats_path.to_string_lossy().to_string(),
+            style_path: self.style_path.to_string_lossy().to_string(),
+            osd: guard.style.osd.clone(),
+            days: guard.stats.days.clone(),
         }
     }
 
@@ -364,47 +402,51 @@ impl Store {
     }
 
     pub fn flush_now(&self) {
-        let payload = {
+        let stats = {
             let mut guard = self.inner.lock().unwrap();
-            if !guard.dirty {
+            if !guard.stats_dirty {
                 return;
             }
-            match serde_json::to_string(&guard.data) {
-                Ok(json) => {
-                    guard.dirty = false;
-                    json
-                }
-                Err(_) => return,
-            }
+            guard.stats_dirty = false;
+            guard.stats.clone()
         };
-
-        if let Some(parent) = self.path.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        let tmp = self.path.with_extension("json.tmp");
-        if fs::write(&tmp, payload).is_ok() {
-            if fs::rename(&tmp, &self.path).is_err() {
-                if fs::copy(&tmp, &self.path).is_ok() {
-                    let _ = fs::remove_file(&tmp);
-                } else {
-                    self.inner.lock().unwrap().dirty = true;
-                }
-            }
-        } else {
-            self.inner.lock().unwrap().dirty = true;
+        if write_json_atomic(&self.stats_path, &stats).is_err() {
+            self.inner.lock().unwrap().stats_dirty = true;
         }
     }
 }
 
-fn resolve_data_file() -> PathBuf {
+fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
+    let payload = serde_json::to_string_pretty(value)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, payload)?;
+    if fs::rename(&tmp, path).is_err() {
+        fs::copy(&tmp, path)?;
+        let _ = fs::remove_file(&tmp);
+    }
+    Ok(())
+}
+
+fn resolve_paths() -> (PathBuf, PathBuf) {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let portable = dir.join("data");
-            if portable.is_dir() {
-                return portable.join("stats.json");
+            let portable_data = dir.join("data");
+            let portable_style = dir.join("style");
+            if portable_data.is_dir() || portable_style.is_dir() {
+                return (
+                    portable_data.join("stats.json"),
+                    portable_style.join("config.json"),
+                );
             }
         }
     }
-    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
-    base.join("Keytrace").join("stats.json")
+    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("Keytrace");
+    (
+        base.join("data").join("stats.json"),
+        base.join("style").join("config.json"),
+    )
 }
