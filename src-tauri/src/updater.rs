@@ -22,6 +22,7 @@ pub struct UpdateCheckResult {
     pub date: Option<String>,
     pub body: Option<String>,
     pub release_url: String,
+    pub download_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -38,11 +39,38 @@ fn tag_release_url(version: &str) -> String {
 }
 
 #[derive(Debug, Deserialize)]
+struct GhReleaseAsset {
+    name: String,
+    browser_download_url: String,
+}
+
+#[derive(Debug, Deserialize)]
 struct GhLatestRelease {
     tag_name: String,
     html_url: Option<String>,
     published_at: Option<String>,
     body: Option<String>,
+    #[serde(default)]
+    assets: Vec<GhReleaseAsset>,
+}
+
+fn pick_platform_asset_url(assets: &[GhReleaseAsset]) -> Option<String> {
+    let want_ext = if cfg!(target_os = "macos") {
+        ".dmg"
+    } else if cfg!(windows) {
+        ".zip"
+    } else {
+        return None;
+    };
+    assets
+        .iter()
+        .find(|a| {
+            a.name.to_ascii_lowercase().ends_with(want_ext)
+                && ALLOWED_URL_PREFIXES
+                    .iter()
+                    .any(|p| a.browser_download_url.starts_with(p))
+        })
+        .map(|a| a.browser_download_url.clone())
 }
 
 fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
@@ -85,6 +113,7 @@ pub async fn check_update(app: AppHandle) -> Result<UpdateCheckResult, String> {
             .html_url
             .filter(|u| ALLOWED_URL_PREFIXES.iter().any(|p| u.starts_with(p)))
             .unwrap_or_else(|| tag_release_url(&latest_clean));
+        let download_url = pick_platform_asset_url(&latest.assets);
         Ok(UpdateCheckResult {
             available: true,
             current_version,
@@ -92,6 +121,7 @@ pub async fn check_update(app: AppHandle) -> Result<UpdateCheckResult, String> {
             date: latest.published_at,
             body: latest.body,
             release_url,
+            download_url,
         })
     } else {
         Ok(UpdateCheckResult {
@@ -101,6 +131,7 @@ pub async fn check_update(app: AppHandle) -> Result<UpdateCheckResult, String> {
             date: None,
             body: None,
             release_url: RELEASES_LATEST_URL.to_string(),
+            download_url: None,
         })
     }
 }

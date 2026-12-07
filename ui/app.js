@@ -354,9 +354,10 @@ const state = {
   autoCheckUpdate: safeGet("kt.autoCheckUpdate", "false") === "true",
   appVersion: "0.1.3",
   update: {
-    phase: "idle", // "idle" | "checking" | "uptodate" | "available" | "downloading" | "installing" | "error"
+    phase: "idle", // "idle" | "checking" | "uptodate" | "available" | "error"
     latestVersion: null,
     releaseUrl: "https://github.com/OpenQGIS/Keytrace/releases/latest",
+    downloadUrl: null,
     percent: null,
     downloaded: 0,
     error: "",
@@ -726,29 +727,19 @@ function renderUpdateUI() {
   } else if (u.phase === "available") {
     statusEl.textContent = `发现新版本 v${String(u.latestVersion || "").replace(/^v/, "")}`;
     statusEl.classList.add("ok");
-    actionBtn.textContent = "立即更新";
-    actionBtn.classList.add("primary");
-  } else if (u.phase === "downloading") {
-    const pctText = u.percent !== null ? `${u.percent}%` : formatMB(u.downloaded);
-    statusEl.textContent = `正在下载... ${pctText}`;
-    actionBtn.textContent = "下载中...";
-    actionBtn.disabled = true;
-    bar.classList.remove("hide");
-    fill.style.width = `${u.percent !== null ? u.percent : 30}%`;
-  } else if (u.phase === "installing") {
-    statusEl.textContent = "下载完成，正在安装并重启...";
-    actionBtn.textContent = "安装中...";
-    actionBtn.disabled = true;
-    bar.classList.remove("hide");
-    fill.style.width = "100%";
+    manualBtn.textContent = "下载新版";
+    manualBtn.classList.add("primary");
+    actionBtn.textContent = "重新检查";
   } else if (u.phase === "error") {
     statusEl.textContent = u.error || "检查失败，可点击左侧按钮前往 GitHub 下载";
     statusEl.classList.add("err");
     statusEl.title = u.error || "";
-    actionBtn.textContent = "重试";
+    manualBtn.textContent = "前往下载";
     manualBtn.classList.add("primary");
+    actionBtn.textContent = "重试检查";
   } else {
     statusEl.textContent = "点击检查 GitHub 新版本，或直接跳转下载";
+    manualBtn.textContent = "前往下载";
     actionBtn.textContent = "检查更新";
   }
 }
@@ -772,6 +763,7 @@ async function checkForUpdate(silent = false) {
     const res = await invoke("check_update");
     if (res.current_version) state.appVersion = res.current_version;
     if (res.release_url) state.update.releaseUrl = res.release_url;
+    state.update.downloadUrl = res.download_url || null;
     if (res.available) {
       state.update.phase = "available";
       state.update.latestVersion = res.version;
@@ -806,7 +798,10 @@ async function startInAppUpdate() {
 }
 
 function openManualDownload() {
-  const url = state.update.releaseUrl || "https://github.com/OpenQGIS/Keytrace/releases/latest";
+  const url =
+    (state.update.phase === "available" && state.update.downloadUrl) ||
+    state.update.releaseUrl ||
+    "https://github.com/OpenQGIS/Keytrace/releases/latest";
   if (hasTauri()) {
     invoke("open_release_page", { url }).catch(() => {});
   } else {
@@ -814,10 +809,7 @@ function openManualDownload() {
   }
 }
 
-$("updateActionBtn").onclick = () => {
-  if (state.update.phase === "available") startInAppUpdate();
-  else checkForUpdate(false);
-};
+$("updateActionBtn").onclick = () => checkForUpdate(false);
 $("updateManualBtn").onclick = openManualDownload;
 $("exportBtn").onclick = () => {
   const blob = new Blob([JSON.stringify({ version: 2, days: state.days }, null, 2)], { type: "application/json" });

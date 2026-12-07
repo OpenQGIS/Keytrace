@@ -126,7 +126,7 @@ jobs:
               "[![Layout Studio](https://img.shields.io/badge/Layout%20Studio-在线配列编辑器-80cc28)](https://openqgis.github.io/Keytrace/)",
               "[![Help](https://img.shields.io/badge/help-使用与权限说明-orange)](https://github.com/OpenQGIS/Keytrace#readme)",
               "",
-              "### 本次更新",
+              f"### {tag} 更新日志",
               "",
               notes,
               "",
