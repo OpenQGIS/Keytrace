@@ -1,0 +1,13 @@
+[
+  {
+    "id": "sanwa-mk8-106",
+    "name": "山业 SANWA MK8 人体工学 106",
+    "brand": "SANWA / 山业",
+    "model": "GSKBERGWBT8HBK-MK / MK8",
+    "keysCount": 106,
+    "tags": ["人体工学", "分体", "双B", "全尺寸"],
+    "author": "OpenQGIS",
+    "description": "±8° V 型分体主键区（F4/5/T/G/B 错位递增 0.5u、双 B、2.25u/2.75u 分段空格）+ 水平多功能区与数字小键盘",
+    "file": "sanwa-mk8-106.json"
+  }
+]

@@ -146,69 +146,8 @@ const TEMPLATES = {
       "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right _:.25 Num0:2 Num."
     ], { 1: 0.25 })
   }),
-  "ergo-106": () => ({
-    name: "SANWA MK8 (106)",
-    keys: buildErgo106()
-  }),
   blank: () => ({ name: "我的自定义配列", keys: [] })
 };
-
-function buildErgo106() {
-  const keys = [];
-  const addRow = (row, y, r, rx, ry, x0 = 0) => {
-    let x = x0;
-    for (const item of row) {
-      const [id, w = 1, h = 1] = Array.isArray(item) ? item : [item];
-      if (id !== "_") keys.push({ id, x: +x.toFixed(3), y: +y.toFixed(3), w, h, r, rx, ry });
-      x += w;
-    }
-  };
-  // Left half (+8 deg, split at F4 / 5 / T / G / B with +0.5u stagger)
-  const lr = 8, lrx = 6.0, lry = -0.25;
-  addRow(["Esc", ["_", 1], "F1", "F2", "F3", "F4"], -0.25, lr, lrx, lry, 0);
-  addRow(["`", "1", "2", "3", "4", "5"], 1.0, lr, lrx, lry, 0);
-  addRow([["Tab", 1.5], "Q", "W", "E", "R", "T"], 2.0, lr, lrx, lry, 0);
-  addRow([["Caps", 2.0], "A", "S", "D", "F", "G"], 3.0, lr, lrx, lry, 0);
-  addRow([["LShift", 2.5], "Z", "X", "C", "V", "B"], 4.0, lr, lrx, lry, 0);
-  addRow([["LCtrl", 1.25], ["LWin", 1.25], ["LAlt", 1.25], ["_", 1.5], ["Space", 2.25]], 5.0, lr, lrx, lry, 0);
-  // Right half (-8 deg, double B + split Space)
-  const rr = -8, rrx = 6.55, rry = 0.0;
-  addRow([["_", 0.5], "F5", "F6", "F7", "F8", ["_", 0.5], "F9", "F10", "F11", "F12"], 0.0, rr, rrx, rry, rrx);
-  addRow(["6", "7", "8", "9", "0", "-", "=", ["Backspace", 2]], 1.25, rr, rrx, rry, rrx);
-  addRow([["_", 0.5], "Y", "U", "I", "O", "P", "[", "]", ["\\", 1.5]], 2.25, rr, rrx, rry, rrx);
-  addRow([["_", 1.0], "H", "J", "K", "L", ";", "'", ["Enter", 2.0]], 3.25, rr, rrx, rry, rrx);
-  addRow([["_", 0.5], "B", "N", "M", ",", ".", "/", ["RShift", 2.5]], 4.25, rr, rrx, rry, rrx);
-  addRow([["_", 0.5], ["Space", 2.75], ["_", 0.75], ["RAlt", 1.25], ["Fn", 1.25], ["Menu", 1.25], ["RCtrl", 1.25]], 5.25, rr, rrx, rry, rrx);
-  // Nav & Numpad (flat, 0 deg)
-  const navX = 16.83, navY = -1.34, numX = 20.18;
-  addRow(["PrtSc", "Scroll", "Pause"], navY, 0, 0, 0, navX);
-  addRow(["Ins", "Home", "PgUp"], navY + 1.25, 0, 0, 0, navX);
-  addRow(["Del", "End", "PgDn"], navY + 2.25, 0, 0, 0, navX);
-  addRow([["_", 1], "Up"], navY + 4.25, 0, 0, 0, navX);
-  addRow(["Left", "Down", "Right"], navY + 5.25, 0, 0, 0, navX);
-  addRow(["NumLock", "Num/", "Num*", "Num-"], navY + 1.25, 0, 0, 0, numX);
-  addRow(["Num7", "Num8", "Num9", ["Num+", 1, 2]], navY + 2.25, 0, 0, 0, numX);
-  addRow(["Num4", "Num5", "Num6"], navY + 3.25, 0, 0, 0, numX);
-  addRow(["Num1", "Num2", "Num3", ["NumEnter", 1, 2]], navY + 4.25, 0, 0, 0, numX);
-  addRow([["Num0", 2], "Num."], navY + 5.25, 0, 0, 0, numX);
-  // Pre-normalize rotated bounds to (0, 0)
-  let minX = Infinity, minY = Infinity;
-  for (const k of keys) {
-    const rad = (k.r * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad);
-    for (const [cx, cy] of [[k.x, k.y], [k.x + k.w, k.y], [k.x, k.y + k.h], [k.x + k.w, k.y + k.h]]) {
-      const px = k.r ? k.rx + (cx - k.rx) * c - (cy - k.ry) * s : cx;
-      const py = k.r ? k.ry + (cx - k.rx) * s + (cy - k.ry) * c : cy;
-      if (px < minX) minX = px;
-      if (py < minY) minY = py;
-    }
-  }
-  const sx = minX < 0 ? -minX : 0, sy = minY < 0 ? -minY : 0;
-  for (const k of keys) {
-    k.x = +(k.x + sx).toFixed(3); k.y = +(k.y + sy).toFixed(3);
-    if (k.r) { k.rx = +(k.rx + sx).toFixed(3); k.ry = +(k.ry + sy).toFixed(3); }
-  }
-  return keys;
-}
 
 /* ---------- KLE JSON parser (matches Keytrace app.js) ---------- */
 const KLE_MAP = {
@@ -864,6 +803,184 @@ $("impApplyBtn").onclick = () => {
   fitToView();
   closeImp();
   showToast(`成功导入 ${res.keys.length} 个按键`);
+};
+
+/* ---------- Community Preset Gallery (Waterfall) ---------- */
+const galleryState = { list: [], payloads: new Map(), loaded: false, tag: "全部", q: "" };
+
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta);
+  }
+}
+
+function renderPresetSvg(keys) {
+  if (!keys || !keys.length) return `<span class="sec-sub">无按键预览</span>`;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const k of keys) {
+    const w = k.w || 1, h = k.h || 1, r = k.r || 0, rx = k.rx || 0, ry = k.ry || 0;
+    const rad = (r * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad);
+    for (const [cx, cy] of [[k.x, k.y], [k.x + w, k.y], [k.x, k.y + h], [k.x + w, k.y + h]]) {
+      const px = r ? rx + (cx - rx) * c - (cy - ry) * s : cx;
+      const py = r ? ry + (cx - rx) * s + (cy - ry) * c : cy;
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    }
+  }
+  const pad = 0.35;
+  const vb = `${(minX - pad).toFixed(2)} ${(minY - pad).toFixed(2)} ${(maxX - minX + pad * 2).toFixed(2)} ${(maxY - minY + pad * 2).toFixed(2)}`;
+  const gPad = 0.06;
+  const rects = keys.map(k => {
+    const w = (k.w || 1) - gPad * 2, h = (k.h || 1) - gPad * 2;
+    const x = k.x + gPad, y = k.y + gPad;
+    const tf = k.r ? ` transform="rotate(${k.r} ${k.rx || 0} ${k.ry || 0})"` : "";
+    const txt = dispLabel(k.id);
+    const fs = txt.length > 2 ? 0.24 : 0.32;
+    return `<g${tf}><rect x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${w.toFixed(3)}" height="${h.toFixed(3)}" rx="0.14" fill="#FFFFFF" stroke="#D4CFC8" stroke-width="0.06"/><text x="${(x + w / 2).toFixed(3)}" y="${(y + h / 2 + fs * 0.34).toFixed(3)}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="#52525B" font-family="system-ui,sans-serif">${escHtml(txt)}</text></g>`;
+  }).join("");
+  return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
+}
+
+function renderGalleryTags() {
+  const tagSet = new Set(["全部"]);
+  for (const item of galleryState.list) (item.tags || []).forEach(t => tagSet.add(t));
+  $("galleryTags").innerHTML = [...tagSet].map(tag =>
+    `<button class="chip-btn${galleryState.tag === tag ? " on" : ""}" data-gtag="${escHtml(tag)}">${escHtml(tag)}</button>`
+  ).join("");
+  $("galleryTags").querySelectorAll("button").forEach(btn => {
+    btn.onclick = () => { galleryState.tag = btn.dataset.gtag; renderGalleryTags(); renderGalleryGrid(); };
+  });
+}
+
+function renderGalleryGrid() {
+  const q = galleryState.q.trim().toLowerCase();
+  const filtered = galleryState.list.filter(item => {
+    if (galleryState.tag !== "全部" && !(item.tags || []).includes(galleryState.tag)) return false;
+    if (!q) return true;
+    const hay = [item.name, item.brand, item.model, item.description, item.author, ...(item.tags || [])].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+  $("galleryCount").textContent = `${filtered.length} / ${galleryState.list.length} 个预设`;
+  const grid = $("galleryGrid");
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="g-empty">没有找到匹配的预设，你可以点击右上角 <b>「＋ 投稿当前配列到 GitHub」</b> 分享你的键盘布局。</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map(item => {
+    const payload = galleryState.payloads.get(item.id);
+    const preview = payload ? renderPresetSvg(payload.keys) : `<span class="sec-sub">加载预览中...</span>`;
+    const tags = (item.tags || []).map(t => `<span class="g-tag">${escHtml(t)}</span>`).join("");
+    return `<div class="g-card" data-pid="${escHtml(item.id)}">
+      <div class="g-preview">${preview}</div>
+      <div class="g-head">
+        <div>
+          <div class="g-title">${escHtml(item.name)}</div>
+          ${item.model ? `<div class="g-model">${escHtml(item.model)}</div>` : ""}
+        </div>
+        <span class="g-badge">${item.keysCount || (payload ? payload.keys.length : "?")} 键</span>
+      </div>
+      ${item.description ? `<div class="g-desc">${escHtml(item.description)}</div>` : ""}
+      <div class="g-meta">
+        <div style="display:flex;gap:4px;flex-wrap:wrap">${tags}</div>
+        ${item.author ? `<span class="g-author">by ${escHtml(item.author)}</span>` : ""}
+      </div>
+      <div class="g-actions">
+        <button class="btn primary" data-act="load">加载编辑</button>
+        <button class="btn" data-act="copy">复制 JSON</button>
+        <button class="btn" data-act="download">下载 .json</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  grid.querySelectorAll(".g-card").forEach(card => {
+    const pid = card.dataset.pid;
+    const item = galleryState.list.find(x => x.id === pid);
+    card.querySelectorAll("button[data-act]").forEach(btn => {
+      btn.onclick = async () => {
+        const payload = galleryState.payloads.get(pid);
+        if (!payload) { showToast("预设仍在加载中，请稍候"); return; }
+        const act = btn.dataset.act;
+        if (act === "load") {
+          const res = parseAnyJson(payload);
+          pushHistory();
+          state.keys = res.keys;
+          state.sel.clear();
+          $("layoutNameInp").value = payload.name || item.name;
+          render();
+          fitToView();
+          closeGallery();
+          showToast(`已加载预设：${item.name}`);
+        } else if (act === "copy") {
+          await copyText(JSON.stringify(payload, null, 2));
+          showToast(`已复制 ${item.name} JSON！去 Keytrace「导入配列」粘贴即可`);
+        } else if (act === "download") {
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = item.file || `${pid}.json`;
+          a.click();
+          showToast(`已下载 ${a.download}`);
+        }
+      };
+    });
+  });
+}
+
+async function loadGalleryData() {
+  if (galleryState.loaded) { renderGalleryTags(); renderGalleryGrid(); return; }
+  $("galleryGrid").innerHTML = `<div class="g-empty">正在加载社区预设库...</div>`;
+  try {
+    const res = await fetch("presets/index.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const list = await res.json();
+    galleryState.list = Array.isArray(list) ? list : [];
+    galleryState.loaded = true;
+    renderGalleryTags();
+    renderGalleryGrid();
+    await Promise.all(galleryState.list.map(async item => {
+      try {
+        const r = await fetch(`presets/${item.file}`, { cache: "no-store" });
+        if (r.ok) galleryState.payloads.set(item.id, await r.json());
+      } catch {}
+    }));
+    renderGalleryGrid();
+  } catch (err) {
+    $("galleryCount").textContent = "加载失败";
+    $("galleryGrid").innerHTML = `<div class="g-empty">无法读取 <code>presets/index.json</code>（本地 file:// 打开可能受 CORS 限制，请通过 GitHub Pages 或本地 HTTP 服务访问）。</div>`;
+  }
+}
+
+function openGallery() {
+  $("galleryModal").classList.add("show");
+  loadGalleryData();
+  setTimeout(() => $("gallerySearch").focus(), 30);
+}
+function closeGallery() { $("galleryModal").classList.remove("show"); }
+
+$("galleryBtn").onclick = openGallery;
+$("galleryCloseBtn").onclick = closeGallery;
+$("galleryModal").onclick = e => { if (e.target === $("galleryModal")) closeGallery(); };
+$("gallerySearch").oninput = e => { galleryState.q = e.target.value; renderGalleryGrid(); };
+
+$("submitPresetBtn").onclick = async () => {
+  const payload = buildExportPayload();
+  await copyText(JSON.stringify(payload, null, 2));
+  const title = encodeURIComponent(`[预设投稿] ${payload.name} (${payload.keys.length} 键)`);
+  const body = encodeURIComponent(
+    `### 键盘信息\n- **品牌 / 型号**：${payload.name}\n- **键数**：${payload.keys.length}\n- **标签**（如 人体工学 / 分体 / Alice / 客制化）：\n- **简短说明**：\n\n### 配列 JSON\n（已自动复制到剪贴板，请直接按 \`Ctrl+V\` 粘贴到下方代码块内）\n\`\`\`json\n\n\`\`\`\n`
+  );
+  showToast("已复制当前配列 JSON！正在打开 GitHub 投稿页，直接 Ctrl+V 粘贴即可");
+  window.open(`https://github.com/OpenQGIS/Keytrace/issues/new?labels=preset&title=${title}&body=${body}`, "_blank", "noopener");
 };
 
 /* ---------- Boot with standard 108-key template ---------- */
