@@ -735,6 +735,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
               <div style="min-width:0"><div class="flabel" data-i18n="set_custom_layout">自定义键盘配列（style/layouts/）</div><div class="fdesc" data-i18n="set_custom_layout_d">放入自定义 .json 配列文件后点击刷新即可生效</div></div>
               <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
                 <button class="btn primary" id="importLayoutBtn" data-i18n="btn_import_layout">导入配列</button>
+                <button class="btn" id="openStudioBtn" data-i18n="btn_open_studio">在线配列库</button>
                 <button class="btn" id="openLayoutsBtn" data-i18n="btn_open_layouts">打开配列目录</button>
                 <button class="btn" id="exportTplBtn" data-i18n="btn_export_tpl">生成模板</button>
                 <button class="btn" id="reloadLayoutsBtn" data-i18n="btn_reload">刷新</button>
@@ -805,9 +806,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
     <textarea class="modal-ta" id="impJson" placeholder='粘贴 Keytrace JSON 或 KLE Raw Data JSON...'></textarea>
     <div class="modal-err" id="impErr"></div>
     <div class="modal-foot">
-      <div>
+      <div style="display:flex;gap:6px">
         <input type="file" id="impFileInput" accept=".json,application/json" style="display:none">
         <button class="btn" id="impPickFileBtn" data-i18n="imp_file">选择 JSON 文件</button>
+        <button class="btn" id="impStudioBtn" data-i18n="btn_open_studio">在线配列库</button>
       </div>
       <div style="display:flex;gap:6px">
         <button class="btn" id="impCancelBtn" data-i18n="imp_cancel">取消</button>

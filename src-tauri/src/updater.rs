@@ -7,7 +7,10 @@ use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_updater::UpdaterExt;
 
 pub const RELEASES_LATEST_URL: &str = "https://github.com/OpenQGIS/Keytrace/releases/latest";
-const ALLOWED_URL_PREFIX: &str = "https://github.com/OpenQGIS/Keytrace/";
+const ALLOWED_URL_PREFIXES: &[&str] = &[
+    "https://github.com/OpenQGIS/Keytrace/",
+    "https://openqgis.github.io/Keytrace/",
+];
 
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateCheckResult {
@@ -156,7 +159,7 @@ pub async fn download_and_install_update(
 #[tauri::command]
 pub fn open_release_page(url: Option<String>) -> Result<(), String> {
     let target = match url {
-        Some(u) if u.starts_with(ALLOWED_URL_PREFIX) => u,
+        Some(u) if ALLOWED_URL_PREFIXES.iter().any(|p| u.starts_with(p)) => u,
         _ => RELEASES_LATEST_URL.to_string(),
     };
 
