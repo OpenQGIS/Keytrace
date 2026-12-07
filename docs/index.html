@@ -177,15 +177,19 @@ header{height:52px;padding:0 16px;background:var(--card);border-bottom:1px solid
       <input class="inp name-inp" id="layoutNameInp" value="Custom 108" placeholder="配列名称">
       <select class="sel" id="templateSel" title="加载预设模板">
         <option value="">切换模板...</option>
-        <option value="108">108 键全尺寸（默认）</option>
-        <option value="104">104 键全尺寸</option>
-        <option value="100">100 键紧凑</option>
-        <option value="98">98 键紧凑</option>
-        <option value="87">87 键 TKL</option>
-        <option value="84">84 键紧凑</option>
-        <option value="68">68 键紧凑</option>
-        <option value="61">61 键迷你</option>
-        <option value="ergo-106">人体工学 106 键（分体双 B / MK8）</option>
+        <optgroup label="标准通用配列">
+          <option value="108">108 键全尺寸（默认）</option>
+          <option value="104">104 键全尺寸</option>
+          <option value="100">100 键紧凑</option>
+          <option value="98">98 键紧凑</option>
+          <option value="87">87 键 TKL</option>
+          <option value="84">84 键紧凑</option>
+          <option value="68">68 键紧凑</option>
+          <option value="61">61 键迷你</option>
+        </optgroup>
+        <optgroup label="异形 / 人体工学预设">
+          <option value="ergo-106">山业 MK8 106 键（分体双 B）</option>
+        </optgroup>
         <option value="blank">空白画布</option>
       </select>
     </div>

@@ -122,45 +122,8 @@ const LAYOUTS = {
     "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 _:3.5 Num4 Num5 Num6",
     "LShift:2.25 Z X C V B N M , . / RShift:2.75 _:1.25 Up _:1.25 Num1 Num2 Num3 NumEnter:1:2",
     "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right _:.25 Num0:2 Num."]},
-  "ergo-106": {name:"人体工学 106", keys: (() => {
-    const keys = [];
-    const addRow = (row, y, r, rx, ry, x0 = 0) => {
-      let x = x0;
-      for (const item of row) {
-        const [id, w = 1, h = 1] = Array.isArray(item) ? item : [item];
-        if (id !== "_") keys.push({ id, x: +x.toFixed(3), y: +y.toFixed(3), w, h, r, rx, ry });
-        x += w;
-      }
-    };
-    const lr = 8, lrx = 6.0, lry = -0.25;
-    addRow(["Esc", ["_", 1], "F1", "F2", "F3", "F4"], -0.25, lr, lrx, lry, 0);
-    addRow(["`", "1", "2", "3", "4", "5"], 1.0, lr, lrx, lry, 0);
-    addRow([["Tab", 1.5], "Q", "W", "E", "R", "T"], 2.0, lr, lrx, lry, 0);
-    addRow([["Caps", 2.0], "A", "S", "D", "F", "G"], 3.0, lr, lrx, lry, 0);
-    addRow([["LShift", 2.5], "Z", "X", "C", "V", "B"], 4.0, lr, lrx, lry, 0);
-    addRow([["LCtrl", 1.25], ["LWin", 1.25], ["LAlt", 1.25], ["_", 1.5], ["Space", 2.25]], 5.0, lr, lrx, lry, 0);
-    const rr = -8, rrx = 6.55, rry = 0.0;
-    addRow([["_", 0.5], "F5", "F6", "F7", "F8", ["_", 0.5], "F9", "F10", "F11", "F12"], 0.0, rr, rrx, rry, rrx);
-    addRow(["6", "7", "8", "9", "0", "-", "=", ["Backspace", 2]], 1.25, rr, rrx, rry, rrx);
-    addRow([["_", 0.5], "Y", "U", "I", "O", "P", "[", "]", ["\\", 1.5]], 2.25, rr, rrx, rry, rrx);
-    addRow([["_", 1.0], "H", "J", "K", "L", ";", "'", ["Enter", 2.0]], 3.25, rr, rrx, rry, rrx);
-    addRow([["_", 0.5], "B", "N", "M", ",", ".", "/", ["RShift", 2.5]], 4.25, rr, rrx, rry, rrx);
-    addRow([["_", 0.5], ["Space", 2.75], ["_", 0.75], ["RAlt", 1.25], ["Fn", 1.25], ["Menu", 1.25], ["RCtrl", 1.25]], 5.25, rr, rrx, rry, rrx);
-    const navX = 16.83, navY = -1.34, numX = 20.18;
-    addRow(["PrtSc", "Scroll", "Pause"], navY, 0, 0, 0, navX);
-    addRow(["Ins", "Home", "PgUp"], navY + 1.25, 0, 0, 0, navX);
-    addRow(["Del", "End", "PgDn"], navY + 2.25, 0, 0, 0, navX);
-    addRow([["_", 1], "Up"], navY + 4.25, 0, 0, 0, navX);
-    addRow(["Left", "Down", "Right"], navY + 5.25, 0, 0, 0, navX);
-    addRow(["NumLock", "Num/", "Num*", "Num-"], navY + 1.25, 0, 0, 0, numX);
-    addRow(["Num7", "Num8", "Num9", ["Num+", 1, 2]], navY + 2.25, 0, 0, 0, numX);
-    addRow(["Num4", "Num5", "Num6"], navY + 3.25, 0, 0, 0, numX);
-    addRow(["Num1", "Num2", "Num3", ["NumEnter", 1, 2]], navY + 4.25, 0, 0, 0, numX);
-    addRow([["Num0", 2], "Num."], navY + 5.25, 0, 0, 0, numX);
-    return keys;
-  })()},
 };
-const ORDER = ["61", "64", "68", "78-mac", "82", "84", "87", "98", "100", "104", "108", "ergo-106"];
+const ORDER = ["61", "64", "68", "78-mac", "82", "84", "87", "98", "100", "104", "108"];
 const layoutTitle = id => (LAYOUTS[id] && LAYOUTS[id].name) ? LAYOUTS[id].name : (id + " 键");
 
 const KLE_MAP = {
