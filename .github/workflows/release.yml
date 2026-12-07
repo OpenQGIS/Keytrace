@@ -10,53 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  create-release:
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.meta.outputs.version }}
-      tag: ${{ steps.meta.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Read version
-        id: meta
-        run: |
-          VERSION=$(jq -r '.version' src-tauri/tauri.conf.json)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Create or update GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: "Keytrace ${{ steps.meta.outputs.tag }}"
-          draft: false
-          prerelease: false
-          body: |
-            [![Release](https://img.shields.io/github/v/release/OpenQGIS/Keytrace?label=Keytrace&color=4c1)](https://github.com/OpenQGIS/Keytrace/releases/tag/${{ steps.meta.outputs.tag }})
-            [![Downloads](https://img.shields.io/github/downloads/OpenQGIS/Keytrace/total?label=downloads&color=brightgreen)](https://github.com/OpenQGIS/Keytrace/releases)
-            [![Layout Studio](https://img.shields.io/badge/Layout%20Studio-在线配列编辑器-80cc28)](https://openqgis.github.io/Keytrace/)
-            [![Help](https://img.shields.io/badge/help-使用与权限说明-orange)](https://github.com/OpenQGIS/Keytrace#readme)
-
-            ### 一键下载
-
-            | 平台 | 直接下载 | 说明 |
-            | :--- | :--- | :--- |
-            | **[Windows](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-Windows-x64-portable.zip)** | [![Download Windows](https://img.shields.io/badge/Windows-点击下载%20.zip-0078D6?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-Windows-x64-portable.zip) | **绿色免安装便携版**：解压后双击 `Keytrace.exe` 直接运行，数据保存在同级 `data/` 目录 |
-            | **[macOS](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-macOS-universal.dmg)** | [![Download macOS](https://img.shields.io/badge/macOS-点击下载%20.dmg-333333?logo=apple&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-macOS-universal.dmg) | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
-
-            <details>
-            <summary>首次运行与常见问题帮助</summary>
-
-            - **Windows SmartScreen 提示**：由于未购买商业代码签名证书，首次运行 `Keytrace.exe` 如遇系统拦截，点击「更多信息 → 仍要运行」即可。
-            - **macOS 输入监控权限**：首次运行时，需在「系统设置 → 隐私与安全性 → 输入监控」中勾选 **Keytrace**（主界面也会自动检测并提供一键跳转按钮）。
-            - **在线自定义配列**：支持在 [Keytrace Layout Studio](https://openqgis.github.io/Keytrace/) 与 [配列预设库](https://openqgis.github.io/Keytrace/presets.html) 自由编辑并导入桌面端。
-            - **完整更新日志**：查看 [CHANGELOG.md](https://github.com/OpenQGIS/Keytrace/blob/main/CHANGELOG.md)。
-
-            </details>
-
   build-windows:
-    needs: create-release
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -82,14 +36,14 @@ jobs:
           Set-Content -Path "$stage/style/.keep" -Value "" -NoNewline
           Compress-Archive -Path "$stage" -DestinationPath "Keytrace-Windows-x64-portable.zip" -Force
 
-      - name: Upload Windows portable zip
-        uses: softprops/action-gh-release@v2
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ needs.create-release.outputs.tag }}
-          files: Keytrace-Windows-x64-portable.zip
+          name: Keytrace-Windows-x64-portable
+          path: Keytrace-Windows-x64-portable.zip
+          if-no-files-found: error
 
   build-macos:
-    needs: create-release
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -114,8 +68,69 @@ jobs:
           DMG=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -n 1)
           cp "$DMG" "Keytrace-macOS-universal.dmg"
 
-      - name: Upload macOS dmg
-        uses: softprops/action-gh-release@v2
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ needs.create-release.outputs.tag }}
-          files: Keytrace-macOS-universal.dmg
+          name: Keytrace-macOS-universal
+          path: Keytrace-macOS-universal.dmg
+          if-no-files-found: error
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: meta
+        run: |
+          VERSION=$(jq -r '.version' src-tauri/tauri.conf.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify release assets
+        run: ls -lh release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Keytrace ${{ steps.meta.outputs.tag }}"
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/Keytrace-Windows-x64-portable.zip
+            release-assets/Keytrace-macOS-universal.dmg
+          body: |
+            [![Release](https://img.shields.io/github/v/release/OpenQGIS/Keytrace?label=Keytrace&color=4c1)](https://github.com/OpenQGIS/Keytrace/releases/tag/${{ steps.meta.outputs.tag }})
+            [![Downloads](https://img.shields.io/github/downloads/OpenQGIS/Keytrace/total?label=downloads&color=brightgreen)](https://github.com/OpenQGIS/Keytrace/releases)
+            [![Layout Studio](https://img.shields.io/badge/Layout%20Studio-在线配列编辑器-80cc28)](https://openqgis.github.io/Keytrace/)
+            [![Help](https://img.shields.io/badge/help-使用与权限说明-orange)](https://github.com/OpenQGIS/Keytrace#readme)
+
+            ### 一键下载
+
+            | 平台 | 直接下载 | 说明 |
+            | :--- | :--- | :--- |
+            | **[Windows](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-Windows-x64-portable.zip)** | [![Download Windows](https://img.shields.io/badge/Windows-点击下载%20.zip-0078D6?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-Windows-x64-portable.zip) | **绿色免安装便携版**：解压后双击 `Keytrace.exe` 直接运行，数据保存在同级 `data/` 目录 |
+            | **[macOS](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-macOS-universal.dmg)** | [![Download macOS](https://img.shields.io/badge/macOS-点击下载%20.dmg-333333?logo=apple&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-macOS-universal.dmg) | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
+
+            <details>
+            <summary>首次运行与常见问题帮助</summary>
+
+            - **Windows SmartScreen 提示**：由于未购买商业代码签名证书，首次运行 `Keytrace.exe` 如遇系统拦截，点击「更多信息 → 仍要运行」即可。
+            - **macOS 输入监控权限**：首次运行时，需在「系统设置 → 隐私与安全性 → 输入监控」中勾选 **Keytrace**（主界面也会自动检测并提供一键跳转按钮）。
+            - **在线自定义配列**：支持在 [Keytrace Layout Studio](https://openqgis.github.io/Keytrace/) 与 [配列预设库](https://openqgis.github.io/Keytrace/presets.html) 自由编辑并导入桌面端。
+            - **完整更新日志**：查看 [CHANGELOG.md](https://github.com/OpenQGIS/Keytrace/blob/main/CHANGELOG.md)。
+
+            </details>
