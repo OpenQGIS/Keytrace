@@ -274,8 +274,8 @@ const state = {
   keys: [],
   sel: new Set(),
   snap: 0.25,
-  u: 50,
-  padU: 1.0,
+  u: 42,
+  padU: 0.75,
   listening: false,
   undo: [],
   redo: []
@@ -325,10 +325,24 @@ function stageSizeU() {
   let maxX = 16, maxY = 6.5;
   for (const k of state.keys) {
     const b = keyVisualBox(k);
-    if (b.maxX + 1.5 > maxX) maxX = b.maxX + 1.5;
-    if (b.maxY + 1.5 > maxY) maxY = b.maxY + 1.5;
+    if (b.maxX + 0.5 > maxX) maxX = b.maxX + 0.5;
+    if (b.maxY + 0.5 > maxY) maxY = b.maxY + 0.5;
   }
-  return { W: Math.ceil(maxX), H: Math.ceil(maxY) };
+  return { W: Math.ceil(maxX * 2) / 2, H: Math.ceil(maxY * 2) / 2 };
+}
+
+function fitToView() {
+  const wrap = $("stageWrap");
+  if (!wrap || !wrap.clientWidth || !wrap.clientHeight) return;
+  const { W, H } = stageSizeU();
+  const availW = wrap.clientWidth - 44;
+  const availH = wrap.clientHeight - 44;
+  const uW = availW / (W + state.padU * 2);
+  const uH = availH / (H + state.padU * 2);
+  const nextU = Math.max(24, Math.min(58, Math.floor(Math.min(uW, uH))));
+  state.u = nextU;
+  $("zoomRange").value = String(nextU);
+  renderStage();
 }
 
 function renderStage() {
@@ -616,6 +630,7 @@ $("snapSeg").onclick = e => {
   document.querySelectorAll("#snapSeg button").forEach(x => x.classList.toggle("on", x === b));
 };
 $("zoomRange").oninput = e => { state.u = Number(e.target.value); renderStage(); };
+$("fitBtn").onclick = fitToView;
 
 $("themeSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -633,6 +648,7 @@ $("templateSel").onchange = e => {
   $("layoutNameInp").value = tpl.name;
   e.target.value = "";
   render();
+  fitToView();
 };
 
 // Single key fields
@@ -784,6 +800,7 @@ $("impApplyBtn").onclick = () => {
   state.sel.clear();
   if (res.name) $("layoutNameInp").value = res.name;
   render();
+  fitToView();
   closeImp();
   showToast(`成功导入 ${res.keys.length} 个按键`);
 };
@@ -794,4 +811,6 @@ state.keys = init.keys;
 $("layoutNameInp").value = init.name;
 syncHistoryBtns();
 render();
+fitToView();
+window.addEventListener("resize", fitToView);
 })();
