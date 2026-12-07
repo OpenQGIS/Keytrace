@@ -101,7 +101,16 @@ function makeAliceTemplate() {
 }
 
 const TEMPLATES = {
-  alice: makeAliceTemplate,
+  "61": () => ({
+    name: "Custom 61",
+    keys: parseRows([
+      "Esc 1 2 3 4 5 6 7 8 9 0 - = Backspace:2",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.75",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 Fn:1.25 Menu:1.25 RCtrl:1.25"
+    ])
+  }),
   "68": () => ({
     name: "Custom 68",
     keys: parseRows([
@@ -112,6 +121,17 @@ const TEMPLATES = {
       "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl Left Down Right"
     ])
   }),
+  "84": () => ({
+    name: "Custom 84",
+    keys: parseRows([
+      "Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Ins Del",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 Home",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 PgUp",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 PgDn",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 Up End",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl Left Down Right"
+    ], { 1: 0.25 })
+  }),
   "87": () => ({
     name: "Custom 87",
     keys: parseRows([
@@ -121,6 +141,28 @@ const TEMPLATES = {
       "Caps:1.75 A S D F G H J K L ; ' Enter:2.25",
       "LShift:2.25 Z X C V B N M , . / RShift:2.75 _:1.25 Up",
       "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right"
+    ], { 1: 0.25 })
+  }),
+  "98": () => ({
+    name: "Custom 98",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.5 Del Home PgUp PgDn",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.5 NumLock Num/ Num* Num-",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.5 Num7 Num8 Num9 Num+:1:2",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 _:.5 Num4 Num5 Num6",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 _:.25 Up _:.25 Num1 Num2 Num3 NumEnter:1:2",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl _:.25 Left Down Right _:.25 Num0 Num."
+    ], { 1: 0.25 })
+  }),
+  "100": () => ({
+    name: "Custom 100",
+    keys: parseRows([
+      "Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PrtSc Del Home End PgUp PgDn",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 NumLock Num/ Num* Num-",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 Num7 Num8 Num9 Num+:1:2",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 Num4 Num5 Num6",
+      "LShift:2.25 Z X C V B N M , . / RShift:1.75 Up Num1 Num2 Num3 NumEnter:1:2",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl Left Down Right Num0 Num."
     ], { 1: 0.25 })
   }),
   "104": () => ({
@@ -134,6 +176,18 @@ const TEMPLATES = {
       "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right _:.25 Num0:2 Num."
     ], { 1: 0.25 })
   }),
+  "108": () => ({
+    name: "Custom 108",
+    keys: parseRows([
+      "Esc _:1 F1 F2 F3 F4 _:.5 F5 F6 F7 F8 _:.5 F9 F10 F11 F12 _:.25 PrtSc Scroll Pause _:.25 Mute VolDn VolUp Calc",
+      "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2 _:.25 Ins Home PgUp _:.25 NumLock Num/ Num* Num-",
+      "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5 _:.25 Del End PgDn _:.25 Num7 Num8 Num9 Num+:1:2",
+      "Caps:1.75 A S D F G H J K L ; ' Enter:2.25 _:3.5 Num4 Num5 Num6",
+      "LShift:2.25 Z X C V B N M , . / RShift:2.75 _:1.25 Up _:1.25 Num1 Num2 Num3 NumEnter:1:2",
+      "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right _:.25 Num0:2 Num."
+    ], { 1: 0.25 })
+  }),
+  alice: makeAliceTemplate,
   blank: () => ({ name: "我的自定义配列", keys: [] })
 };
 
@@ -776,8 +830,8 @@ $("impApplyBtn").onclick = () => {
   showToast(`成功导入 ${res.keys.length} 个按键`);
 };
 
-/* ---------- Boot with Alice dual-B template ---------- */
-const init = makeAliceTemplate();
+/* ---------- Boot with standard 87-key TKL template ---------- */
+const init = TEMPLATES["87"]();
 state.keys = init.keys;
 $("layoutNameInp").value = init.name;
 syncHistoryBtns();
