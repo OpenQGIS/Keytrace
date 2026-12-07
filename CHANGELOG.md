@@ -2,6 +2,12 @@
 
 本文档记录 **Keytrace（键痕）** 的主要功能更新、体验优化与问题修复。
 
+## [v0.1.3] - 2026-12-07
+
+### 发布规范升级
+- **带版本号的安装包命名**：Windows 与 macOS 发布产物统一带上版本号后缀（`Keytrace-v0.1.3-Windows-x64-portable.zip` / `Keytrace-v0.1.3-macOS-universal.dmg`），本地下载更易区分版本。
+- **自动同步 README 下载链接**：GitHub Actions 发版成功后自动将 `README.md` 中的双端一键下载直链更新至最新版本号。
+
 ## [v0.1.2] - 2026-12-07
 
 ### 界面与交互全面打磨
