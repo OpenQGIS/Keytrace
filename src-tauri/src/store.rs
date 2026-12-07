@@ -95,6 +95,8 @@ struct PersistedData {
     key_style: String, // "auto" | "win" | "mac-sym" | "mac-text"
     #[serde(default)]
     show_counts: bool,
+    #[serde(default = "default_true")]
+    track_mouse: bool,
     #[serde(default)]
     osd: OsdConfig,
     #[serde(default)]
@@ -130,6 +132,7 @@ impl Default for PersistedData {
             palette: default_palette(),
             key_style: default_key_style(),
             show_counts: false,
+            track_mouse: true,
             osd: OsdConfig::default(),
             days: BTreeMap::new(),
         }
@@ -144,6 +147,7 @@ pub struct Snapshot {
     pub palette: String,
     pub key_style: String,
     pub show_counts: bool,
+    pub track_mouse: bool,
     pub data_path: String,
     pub osd: OsdConfig,
     pub days: BTreeMap<String, DayBucket>,
@@ -254,6 +258,7 @@ impl Store {
         palette: Option<String>,
         key_style: Option<String>,
         show_counts: Option<bool>,
+        track_mouse: Option<bool>,
     ) {
         {
             let mut guard = self.inner.lock().unwrap();
@@ -279,8 +284,16 @@ impl Store {
                 guard.data.show_counts = sc;
                 guard.dirty = true;
             }
+            if let Some(tm) = track_mouse {
+                guard.data.track_mouse = tm;
+                guard.dirty = true;
+            }
         }
         self.flush_now();
+    }
+
+    pub fn track_mouse(&self) -> bool {
+        self.inner.lock().unwrap().data.track_mouse
     }
 
     pub fn set_osd(&self, next: OsdConfig) -> OsdConfig {
@@ -328,6 +341,7 @@ impl Store {
             palette: guard.data.palette.clone(),
             key_style: guard.data.key_style.clone(),
             show_counts: guard.data.show_counts,
+            track_mouse: guard.data.track_mouse,
             data_path: self.path.to_string_lossy().to_string(),
             osd: guard.data.osd.clone(),
             days: guard.data.days.clone(),

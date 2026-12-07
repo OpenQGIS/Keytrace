@@ -191,6 +191,7 @@ const state = {
   palette: safeGet("kt.palette", "terracotta"),
   keyStyle: safeGet("kt.keyStyle", "auto"),
   showCounts: safeGet("kt.showCounts", "false") === "true",
+  trackMouse: safeGet("kt.trackMouse", "true") !== "false",
   key: null,
   live: false,
   isMac: false,
@@ -232,8 +233,15 @@ function applyAppearance() {
   document.documentElement.dataset.palette = state.palette;
   $("countsBtn").classList.toggle("on", state.showCounts);
   $("setCountsSwitch").classList.toggle("on", state.showCounts);
+  $("trackMouseSwitch").classList.toggle("on", state.trackMouse);
   $("board").classList.toggle("show-counts", state.showCounts);
   $("mouseWrap").classList.toggle("show-counts", state.showCounts);
+  $("mouseWrap").classList.toggle("hide", !state.trackMouse);
+  $("mTotalStat").classList.toggle("hide", !state.trackMouse);
+  $("kpiMouse").classList.toggle("hide", !state.trackMouse);
+  $("kpiRow").classList.toggle("no-mouse", !state.trackMouse);
+  $("rankScopeSeg").classList.toggle("hide", !state.trackMouse);
+  if (!state.trackMouse && state.rankScope === "mouse") state.rankScope = "key";
   document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.theme));
   document.querySelectorAll("#paletteGroup button").forEach(b => b.classList.toggle("on", b.dataset.pal === state.palette));
   document.querySelectorAll("#keyStyleSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.keyStyle));
@@ -244,8 +252,10 @@ function savePrefs(patch) {
   if ("palette" in patch) safeSet("kt.palette", state.palette);
   if ("keyStyle" in patch) safeSet("kt.keyStyle", state.keyStyle);
   if ("showCounts" in patch) safeSet("kt.showCounts", state.showCounts);
+  if ("trackMouse" in patch) safeSet("kt.trackMouse", state.trackMouse);
   applyAppearance();
   if ("keyStyle" in patch) buildBoard();
+  if ("trackMouse" in patch) sizeBoard();
   paintAll();
   if (hasTauri()) {
     invoke("set_preferences", {
@@ -253,12 +263,14 @@ function savePrefs(patch) {
       palette: "palette" in patch ? state.palette : null,
       keyStyle: "keyStyle" in patch ? state.keyStyle : null,
       showCounts: "showCounts" in patch ? state.showCounts : null,
+      trackMouse: "trackMouse" in patch ? state.trackMouse : null,
     }).catch(() => {});
   }
 }
 
 $("countsBtn").onclick = () => savePrefs({ showCounts: !state.showCounts });
 $("setCountsSwitch").onclick = () => savePrefs({ showCounts: !state.showCounts });
+$("trackMouseSwitch").onclick = () => savePrefs({ trackMouse: !state.trackMouse });
 $("themeSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ theme: b.dataset.val }); };
 $("paletteGroup").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ palette: b.dataset.pal }); };
 $("keyStyleSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ keyStyle: b.dataset.val }); };
@@ -453,7 +465,8 @@ function buildCalendar() {
 }
 function valueOf(dayKey) {
   const b = state.days[dayKey]; if (!b) return 0;
-  return state.key ? Number((b.keys || {})[VK[state.key]] || 0) : Number(b.total || 0) + Number(b.mouse_total || 0);
+  if (state.key) return Number((b.keys || {})[VK[state.key]] || 0);
+  return Number(b.total || 0) + (state.trackMouse ? Number(b.mouse_total || 0) : 0);
 }
 function paintCalendar() {
   let max = 0, sum = 0, active = 0;
@@ -651,20 +664,29 @@ function paintTrends() {
   $("trendChartTitle").textContent = titles[state.trendUnit];
   let kSum = 0, mSum = 0, peak = 0, peakLbl = "—", active = 0;
   for (const s of cachedSeries) {
-    kSum += s.key; mSum += s.mouse;
-    const tot = s.key + s.mouse;
+    const ms = state.trackMouse ? s.mouse : 0;
+    kSum += s.key; mSum += ms;
+    const tot = s.key + ms;
     if (tot > 0) active++;
     if (tot > peak) { peak = tot; peakLbl = s.full; }
   }
   $("tKeySum").textContent = fmt(kSum);
   $("tMouseSum").textContent = fmt(mSum);
-  $("tKeySub").textContent = `占总操作 ${kSum + mSum ? Math.round(kSum / (kSum + mSum) * 100) : 0}%`;
+  $("tKeySub").textContent = state.trackMouse
+    ? `占总操作 ${kSum + mSum ? Math.round(kSum / (kSum + mSum) * 100) : 0}%`
+    : "仅统计键盘模式";
   $("tAvg").textContent = fmt(active ? Math.round((kSum + mSum) / active) : 0);
   $("tActiveDays").textContent = `${active} 个活跃周期`;
   $("tPeak").textContent = fmt(peak);
   $("tPeakLabel").textContent = peakLbl;
+  $("trendChartSub").textContent = state.trackMouse
+    ? "键盘 + 鼠标总操作量（虚线为周期均值）"
+    : "键盘总敲击量（虚线为周期均值）";
 
-  const chartData = cachedSeries.map(s => ({ label: s.label, full: s.full, val: s.key + s.mouse, sub: `键 ${fmt(s.key)} · 鼠 ${fmt(s.mouse)}` }));
+  const chartData = cachedSeries.map(s => {
+    const ms = state.trackMouse ? s.mouse : 0;
+    return { label: s.label, full: s.full, val: s.key + ms, sub: state.trackMouse ? `键 ${fmt(s.key)} · 鼠 ${fmt(ms)}` : "" };
+  });
   renderBarLineSvg($("trendSvgBox"), chartData, { line: true, avg: true });
   paintHours();
   paintRanking();
@@ -782,6 +804,7 @@ async function loadInitial() {
       if (data.palette) state.palette = data.palette;
       if (data.key_style) state.keyStyle = data.key_style;
       state.showCounts = !!data.show_counts;
+      state.trackMouse = data.track_mouse !== false;
       if (data.osd) state.osd = { ...state.osd, ...data.osd };
       $("permBar").classList.toggle("show", info.is_mac && !info.has_permission);
       $("autostartSwitch").classList.toggle("on", state.autostart);

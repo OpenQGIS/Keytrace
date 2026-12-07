@@ -175,6 +175,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 
 /* trends tab */
 .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;flex:none}
+.kpi-row.no-mouse{grid-template-columns:repeat(3,1fr)}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 16px}
 .kpi .kl{font-size:12px;color:var(--muted)}
 .kpi .kv{font-size:22px;font-weight:600;letter-spacing:-.02em;margin-top:4px}
@@ -300,7 +301,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
         </div>
         <div class="stats">
           <div class="stat"><b id="kTotal">0</b><span>键盘按键</span></div>
-          <div class="stat"><b id="mTotal">0</b><span>鼠标操作</span></div>
+          <div class="stat" id="mTotalStat"><b id="mTotal">0</b><span>鼠标操作</span></div>
           <div class="stat"><b id="kTop">—</b><span>最常用</span></div>
         </div>
       </div>
@@ -345,9 +346,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 
   <!-- TAB 2: TRENDS -->
   <main class="view" id="view-trend">
-    <div class="kpi-row">
+    <div class="kpi-row" id="kpiRow">
       <div class="kpi"><div class="kl">周期键盘敲击</div><div class="kv" id="tKeySum">0</div><div class="ks" id="tKeySub">—</div></div>
-      <div class="kpi"><div class="kl">周期鼠标操作</div><div class="kv" id="tMouseSum">0</div><div class="ks" id="tMouseSub">含左/右/中键与滚轮</div></div>
+      <div class="kpi" id="kpiMouse"><div class="kl">周期鼠标操作</div><div class="kv" id="tMouseSum">0</div><div class="ks" id="tMouseSub">含左/右/中键与滚轮</div></div>
       <div class="kpi"><div class="kl">活跃日均</div><div class="kv" id="tAvg">0</div><div class="ks" id="tActiveDays">0 个活跃日</div></div>
       <div class="kpi"><div class="kl">周期峰值</div><div class="kv" id="tPeak">0</div><div class="ks" id="tPeakLabel">—</div></div>
     </div>
@@ -504,6 +505,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           <div class="frow">
             <div><div class="flabel">键帽直接显示次数</div><div class="fdesc">在每个有记录的键帽上显示具体数字</div></div>
             <button class="switch" id="setCountsSwitch"></button>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">启用鼠标统计与显示</div><div class="fdesc">关闭后仅记录和展示键盘，隐藏鼠标图示与指标</div></div>
+            <button class="switch on" id="trackMouseSwitch"></button>
           </div>
         </div>
       </section>

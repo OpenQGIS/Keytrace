@@ -75,11 +75,12 @@ fn set_preferences(
     palette: Option<String>,
     key_style: Option<String>,
     show_counts: Option<bool>,
+    track_mouse: Option<bool>,
     state: State<'_, Arc<AppState>>,
 ) {
     state
         .store
-        .set_preferences(theme, palette, key_style, show_counts);
+        .set_preferences(theme, palette, key_style, show_counts, track_mouse);
 }
 
 #[tauri::command]
@@ -209,6 +210,9 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
 }
 
 fn handle_key_event(app: &AppHandle, state: &Arc<AppState>, ev: KeyPressEvent) {
+    if ev.is_mouse && !state.store.track_mouse() {
+        return;
+    }
     let added = state.store.add(ev.vk);
 
     if app.get_webview_window("main").is_some() {
