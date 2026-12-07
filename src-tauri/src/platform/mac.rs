@@ -1,4 +1,7 @@
-use crate::keys::{is_modifier_vk, vk_to_osd_label, KeyPressEvent, Modifiers};
+use crate::keys::{
+    is_modifier_vk, vk_to_osd_label, KeyPressEvent, Modifiers, MOUSE_LEFT, MOUSE_MIDDLE,
+    MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
+};
 use core_foundation::runloop::{kCFRunLoopCommonModes, CFRunLoop};
 use core_graphics::event::{
     CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
@@ -26,7 +29,6 @@ pub fn open_permission_settings() {
         .spawn();
 }
 
-/// Map macOS virtual keycodes (Carbon HIToolbox Events.h) to canonical VK codes.
 fn mac_keycode_to_vk(code: u16) -> Option<u16> {
     let vk = match code {
         0x00 => b'A' as u16,
@@ -52,52 +54,52 @@ fn mac_keycode_to_vk(code: u16) -> Option<u16> {
         0x15 => b'4' as u16,
         0x16 => b'6' as u16,
         0x17 => b'5' as u16,
-        0x18 => 0xBB, // =
+        0x18 => 0xBB,
         0x19 => b'9' as u16,
         0x1A => b'7' as u16,
-        0x1B => 0xBD, // -
+        0x1B => 0xBD,
         0x1C => b'8' as u16,
         0x1D => b'0' as u16,
-        0x1E => 0xDD, // ]
+        0x1E => 0xDD,
         0x1F => b'O' as u16,
         0x20 => b'U' as u16,
-        0x21 => 0xDB, // [
+        0x21 => 0xDB,
         0x22 => b'I' as u16,
         0x23 => b'P' as u16,
-        0x24 => 0x0D, // Return
+        0x24 => 0x0D,
         0x25 => b'L' as u16,
         0x26 => b'J' as u16,
-        0x27 => 0xDE, // '
+        0x27 => 0xDE,
         0x28 => b'K' as u16,
-        0x29 => 0xBA, // ;
-        0x2A => 0xDC, // \
-        0x2B => 0xBC, // ,
-        0x2C => 0xBF, // /
+        0x29 => 0xBA,
+        0x2A => 0xDC,
+        0x2B => 0xBC,
+        0x2C => 0xBF,
         0x2D => b'N' as u16,
         0x2E => b'M' as u16,
-        0x2F => 0xBE, // .
-        0x30 => 0x09, // Tab
-        0x31 => 0x20, // Space
-        0x32 => 0xC0, // `
-        0x33 => 0x08, // Backspace (Delete)
-        0x35 => 0x1B, // Esc
-        0x36 => 0x5C, // RCommand -> RWin
-        0x37 => 0x5B, // LCommand -> LWin
-        0x38 => 0xA0, // LShift
-        0x39 => 0x14, // CapsLock
-        0x3A => 0xA4, // LOption -> LAlt
-        0x3B => 0xA2, // LControl -> LCtrl
-        0x3C => 0xA1, // RShift
-        0x3D => 0xA5, // ROption -> RAlt
-        0x3E => 0xA3, // RControl -> RCtrl
-        0x41 => 0x6E, // Num.
-        0x43 => 0x6A, // Num*
-        0x45 => 0x6B, // Num+
-        0x47 => 0x90, // Clear / NumLock
-        0x4B => 0x6F, // Num/
-        0x4C => 0x6C, // NumEnter
-        0x4E => 0x6D, // Num-
-        0x52 => 0x60, // Num0
+        0x2F => 0xBE,
+        0x30 => 0x09,
+        0x31 => 0x20,
+        0x32 => 0xC0,
+        0x33 => 0x08,
+        0x35 => 0x1B,
+        0x36 => 0x5C,
+        0x37 => 0x5B,
+        0x38 => 0xA0,
+        0x39 => 0x14,
+        0x3A => 0xA4,
+        0x3B => 0xA2,
+        0x3C => 0xA1,
+        0x3D => 0xA5,
+        0x3E => 0xA3,
+        0x41 => 0x6E,
+        0x43 => 0x6A,
+        0x45 => 0x6B,
+        0x47 => 0x90,
+        0x4B => 0x6F,
+        0x4C => 0x6C,
+        0x4E => 0x6D,
+        0x52 => 0x60,
         0x53 => 0x61,
         0x54 => 0x62,
         0x55 => 0x63,
@@ -107,28 +109,28 @@ fn mac_keycode_to_vk(code: u16) -> Option<u16> {
         0x59 => 0x67,
         0x5B => 0x68,
         0x5C => 0x69,
-        0x60 => 0x74, // F5
-        0x61 => 0x75, // F6
-        0x62 => 0x76, // F7
-        0x63 => 0x72, // F3
-        0x64 => 0x77, // F8
-        0x65 => 0x78, // F9
-        0x67 => 0x7A, // F11
-        0x6D => 0x79, // F10
-        0x6F => 0x7B, // F12
-        0x72 => 0x2D, // Ins / Help
-        0x73 => 0x24, // Home
-        0x74 => 0x21, // PgUp
-        0x75 => 0x2E, // Forward Delete
-        0x76 => 0x73, // F4
-        0x77 => 0x23, // End
-        0x78 => 0x71, // F2
-        0x79 => 0x22, // PgDn
-        0x7A => 0x70, // F1
-        0x7B => 0x25, // Left
-        0x7C => 0x27, // Right
-        0x7D => 0x28, // Down
-        0x7E => 0x26, // Up
+        0x60 => 0x74,
+        0x61 => 0x75,
+        0x62 => 0x76,
+        0x63 => 0x72,
+        0x64 => 0x77,
+        0x65 => 0x78,
+        0x67 => 0x7A,
+        0x6D => 0x79,
+        0x6F => 0x7B,
+        0x72 => 0x2D,
+        0x73 => 0x24,
+        0x74 => 0x21,
+        0x75 => 0x2E,
+        0x76 => 0x73,
+        0x77 => 0x23,
+        0x78 => 0x71,
+        0x79 => 0x22,
+        0x7A => 0x70,
+        0x7B => 0x25,
+        0x7C => 0x27,
+        0x7D => 0x28,
+        0x7E => 0x26,
         _ => return None,
     };
     Some(vk)
@@ -173,31 +175,93 @@ where
                 CGEventType::KeyDown,
                 CGEventType::KeyUp,
                 CGEventType::FlagsChanged,
+                CGEventType::LeftMouseDown,
+                CGEventType::RightMouseDown,
+                CGEventType::OtherMouseDown,
+                CGEventType::ScrollWheel,
             ],
             move |_proxy, etype, event| {
-                let code = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) as u16;
-                let Some(vk) = mac_keycode_to_vk(code) else {
-                    return None;
-                };
                 let flags = event.get_flags();
                 let mods = flags_to_modifiers(flags);
 
                 match etype {
+                    CGEventType::LeftMouseDown => {
+                        cb_clone(KeyPressEvent {
+                            vk: MOUSE_LEFT,
+                            label: vk_to_osd_label(MOUSE_LEFT, true),
+                            is_modifier: false,
+                            is_mouse: true,
+                            modifiers: mods,
+                            is_mac: true,
+                        });
+                    }
+                    CGEventType::RightMouseDown => {
+                        cb_clone(KeyPressEvent {
+                            vk: MOUSE_RIGHT,
+                            label: vk_to_osd_label(MOUSE_RIGHT, true),
+                            is_modifier: false,
+                            is_mouse: true,
+                            modifiers: mods,
+                            is_mac: true,
+                        });
+                    }
+                    CGEventType::OtherMouseDown => {
+                        let btn = event.get_integer_value_field(EventField::MOUSE_EVENT_BUTTON_NUMBER);
+                        let vk = match btn {
+                            2 => MOUSE_MIDDLE,
+                            3 => MOUSE_X1,
+                            4 => MOUSE_X2,
+                            _ => return None,
+                        };
+                        cb_clone(KeyPressEvent {
+                            vk,
+                            label: vk_to_osd_label(vk, true),
+                            is_modifier: false,
+                            is_mouse: true,
+                            modifiers: mods,
+                            is_mac: true,
+                        });
+                    }
+                    CGEventType::ScrollWheel => {
+                        let delta = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_DELTA_AXIS_1);
+                        let vk = if delta > 0 {
+                            MOUSE_WHEEL_UP
+                        } else if delta < 0 {
+                            MOUSE_WHEEL_DOWN
+                        } else {
+                            return None;
+                        };
+                        cb_clone(KeyPressEvent {
+                            vk,
+                            label: vk_to_osd_label(vk, true),
+                            is_modifier: false,
+                            is_mouse: true,
+                            modifiers: mods,
+                            is_mac: true,
+                        });
+                    }
                     CGEventType::KeyDown => {
-                        let is_repeat =
-                            event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0;
-                        if !is_repeat {
-                            cb_clone(KeyPressEvent {
-                                vk,
-                                label: vk_to_osd_label(vk, true),
-                                is_modifier: is_modifier_vk(vk),
-                                modifiers: mods,
-                                is_mac: true,
-                            });
+                        let code = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) as u16;
+                        if let Some(vk) = mac_keycode_to_vk(code) {
+                            let is_repeat =
+                                event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0;
+                            if !is_repeat {
+                                cb_clone(KeyPressEvent {
+                                    vk,
+                                    label: vk_to_osd_label(vk, true),
+                                    is_modifier: is_modifier_vk(vk),
+                                    is_mouse: false,
+                                    modifiers: mods,
+                                    is_mac: true,
+                                });
+                            }
                         }
                     }
                     CGEventType::FlagsChanged => {
-                        if let Some(flag) = modifier_flag_for_mac_code(code) {
+                        let code = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) as u16;
+                        if let (Some(vk), Some(flag)) =
+                            (mac_keycode_to_vk(code), modifier_flag_for_mac_code(code))
+                        {
                             let is_down = flags.contains(flag);
                             let mut set = pressed_clone.lock().unwrap();
                             if is_down {
@@ -207,6 +271,7 @@ where
                                         vk,
                                         label: vk_to_osd_label(vk, true),
                                         is_modifier: is_modifier_vk(vk),
+                                        is_mouse: false,
                                         modifiers: mods,
                                         is_mac: true,
                                     });

@@ -7,19 +7,23 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;overflow:hidden;background:transparent;user-select:none;pointer-events:none;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;-webkit-font-smoothing:antialiased}
-.stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px}
-.pill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;
-  background:rgba(20,20,22,.88);color:#F4F4F5;
-  border:1px solid rgba(255,255,255,.12);
-  box-shadow:0 6px 18px rgba(0,0,0,.32);
-  font-size:15px;font-weight:600;letter-spacing:-.01em;
+.stage{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:12px}
+.stage.pos-bottom-left{align-items:flex-start}
+.stage.pos-bottom-right{align-items:flex-end}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:8px;font-weight:600;letter-spacing:-.01em;
   animation:pop .14s ease-out forwards;transition:opacity .22s ease, transform .22s ease}
+.pill.st-dark{background:rgba(20,20,22,.88);color:#F4F4F5;border:1px solid rgba(255,255,255,.12);box-shadow:0 6px 18px rgba(0,0,0,.32)}
+.pill.st-light{background:rgba(255,255,255,.94);color:#18181B;border:1px solid rgba(0,0,0,.12);box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.pill.st-contrast{background:#000;color:#FFF;border:1px solid rgba(255,255,255,.35);box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.pill.sz-sm{padding:5px 9px;font-size:12.5px}
+.pill.sz-md{padding:7px 12px;font-size:15px}
+.pill.sz-lg{padding:9px 15px;font-size:18px}
 .pill.fade{opacity:0;transform:translateY(-4px)}
-.cap{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;
-  border-radius:5px;background:rgba(255,255,255,.10);color:#FAFAFA;font-size:14px;font-weight:600}
-.cap.mod{background:rgba(224,122,85,.22);color:#F4B094}
-.plus{color:rgba(244,244,245,.40);font-size:12px;font-weight:500}
-.repeat{margin-left:3px;font-size:12px;font-weight:600;color:#E07A55;font-variant-numeric:tabular-nums}
+.cap{display:inline-flex;align-items:center;justify-content:center;min-width:22px;padding:2px 6px;border-radius:5px;background:rgba(128,128,128,.2)}
+.cap.mod{background:rgba(224,122,85,.24);color:#F4B094}
+.pill.st-light .cap.mod{background:rgba(200,90,50,.12);color:#A34321}
+.plus{opacity:.45;font-size:.82em;font-weight:500}
+.repeat{margin-left:3px;font-size:.8em;font-weight:600;color:#E07A55;font-variant-numeric:tabular-nums}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 </style>
 </head>

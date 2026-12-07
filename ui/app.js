@@ -1,28 +1,12 @@
 "use strict";
 (() => {
-/* ---------- native window chrome integration ---------- */
 const hasTauri = () => !!(window.__TAURI__ && window.__TAURI__.core);
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+const $ = id => document.getElementById(id);
+const safeGet = (k, fb) => { try { return localStorage.getItem(k) ?? fb; } catch { return fb; } };
+const safeSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
 
-function initNativeChrome() {
-  try {
-    if (hasTauri()) {
-      document.body.classList.add("native");
-      $("btnMin").onclick = () => invoke("minimize_window").catch(() => {});
-      $("btnClose").onclick = () => invoke("close_window").catch(() => {});
-      return;
-    }
-    if (!window.pywebview) return;
-    document.body.classList.add("native");
-    $("btnMin").onclick = () => window.pywebview.api.minimize();
-    $("btnClose").onclick = () => window.pywebview.api.close();
-  } catch (e) {
-    console.error("initNativeChrome:", e);
-  }
-}
-window.addEventListener("pywebviewready", initNativeChrome);
-
-/* ---------- key codes ---------- */
+/* ---------- key & mouse codes ---------- */
 const VK = {Esc:27,"`":192,"-":189,"=":187,"[":219,"]":221,"\\":220,";":186,"'":222,",":188,".":190,"/":191,
   Tab:9,Caps:20,Enter:13,Backspace:8,LShift:160,RShift:161,LCtrl:162,RCtrl:163,LAlt:164,RAlt:165,LWin:91,RWin:92,
   Space:32,Menu:93,Del:46,Ins:45,Home:36,End:35,PgUp:33,PgDn:34,PrtSc:44,Scroll:145,Pause:19,
@@ -31,22 +15,38 @@ const VK = {Esc:27,"`":192,"-":189,"=":187,"[":219,"]":221,"\\":220,";":186,"'":
 for (const c of "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ") VK[c] = c.charCodeAt(0);
 for (let i = 1; i <= 12; i++) VK["F" + i] = 111 + i;
 for (let i = 0; i <= 9; i++) VK["Num" + i] = 96 + i;
+const VK_TO_ID = {};
+for (const [k, v] of Object.entries(VK)) VK_TO_ID[v] = k;
+
+const MOUSE_NAMES = {1001:"鼠标左键",1002:"鼠标右键",1003:"鼠标中键",1004:"后退侧键",1005:"前进侧键",1006:"滚轮向上",1007:"滚轮向下"};
 
 const LABEL_WIN = {LShift:"Shift",RShift:"Shift",LCtrl:"Ctrl",RCtrl:"Ctrl",LAlt:"Alt",RAlt:"Alt",LWin:"Win",RWin:"Win",
-  Space:"",Left:"←",Right:"→",Up:"↑",Down:"↓",NumLock:"Num",NumEnter:"Enter",Scroll:"ScrLk",
-  Mute:"Mute",VolDn:"Vol-",VolUp:"Vol+",Calc:"Calc"};
-const LABEL_MAC = {LShift:"⇧",RShift:"⇧",LCtrl:"⌃",RCtrl:"⌃",LAlt:"⌥",RAlt:"⌥",LWin:"⌘",RWin:"⌘",
+  Space:"",Left:"←",Right:"→",Up:"↑",Down:"↓",NumLock:"Num",NumEnter:"Enter",Scroll:"ScrLk",Mute:"Mute",VolDn:"Vol-",VolUp:"Vol+",Calc:"Calc",TouchID:"◎"};
+const LABEL_MAC_SYM = {LShift:"⇧",RShift:"⇧",LCtrl:"⌃",RCtrl:"⌃",LAlt:"⌥",RAlt:"⌥",LWin:"⌘",RWin:"⌘",
   Backspace:"⌫",Enter:"↩",Tab:"⇥",Caps:"⇪",Del:"⌦",Space:"",Left:"←",Right:"→",Up:"↑",Down:"↓",
   NumLock:"Clear",NumEnter:"↩",Scroll:"ScrLk",Mute:"Mute",VolDn:"Vol-",VolUp:"Vol+",Calc:"Calc",TouchID:"◎"};
+const LABEL_MAC_TEXT = {...LABEL_WIN, LAlt:"Opt", RAlt:"Opt", LWin:"Cmd", RWin:"Cmd", Backspace:"Del", Enter:"Return"};
+
 const NAME_WIN = {LShift:"左 Shift",RShift:"右 Shift",LCtrl:"左 Ctrl",RCtrl:"右 Ctrl",LAlt:"左 Alt",RAlt:"右 Alt",
   LWin:"左 Win",RWin:"右 Win",Space:"空格",Left:"←",Right:"→",Up:"↑",Down:"↓",NumEnter:"小键盘 Enter",Fn:"Fn",
   Mute:"静音",VolDn:"音量 -",VolUp:"音量 +",Calc:"计算器",TouchID:"Touch ID"};
 const NAME_MAC = {...NAME_WIN, LAlt:"左 Option", RAlt:"右 Option", LWin:"左 Command", RWin:"右 Command", LCtrl:"左 Control", RCtrl:"右 Control"};
-const useMacLabels = () => state.layout === "78-mac" || state.isMac;
-const label = k => { const map = useMacLabels() ? LABEL_MAC : LABEL_WIN; return k in map ? map[k] : k.startsWith("Num") && k.length === 4 ? k.slice(3) : k; };
-const nameOf = k => { const map = useMacLabels() ? NAME_MAC : NAME_WIN; return map[k] || (k.startsWith("Num") && k !== "NumLock" ? "小键盘 " + label(k) : label(k)); };
 
-/* ---------- layouts: every row has the same width, so every board is a clean rectangle ---------- */
+function effectiveKeyStyle() {
+  if (state.keyStyle !== "auto") return state.keyStyle;
+  return (state.layout === "78-mac" || state.isMac) ? "mac-sym" : "win";
+}
+const label = k => {
+  const st = effectiveKeyStyle();
+  const map = st === "mac-sym" ? LABEL_MAC_SYM : st === "mac-text" ? LABEL_MAC_TEXT : LABEL_WIN;
+  return k in map ? map[k] : k.startsWith("Num") && k.length === 4 ? k.slice(3) : k;
+};
+const nameOf = k => {
+  const map = effectiveKeyStyle().startsWith("mac") ? NAME_MAC : NAME_WIN;
+  return map[k] || (k.startsWith("Num") && k !== "NumLock" ? "小键盘 " + label(k) : label(k));
+};
+
+/* ---------- keyboard layouts ---------- */
 const LAYOUTS = {
   "61": {rows:[
     "Esc 1 2 3 4 5 6 7 8 9 0 - = Backspace:2",
@@ -146,20 +146,30 @@ function parseLayout(def) {
   return {keys, W, H};
 }
 
-/* ---------- colour ---------- */
-const STOPS = [[0, [246,239,234]], [.3, [243,204,182]], [.68, [224,132,92]], [1, [168,69,30]]];
+/* ---------- palettes ---------- */
+const PALETTE_STOPS = {
+  terracotta: [[0,[246,239,234]], [.3,[243,204,182]], [.68,[224,132,92]], [1,[168,69,30]]],
+  forest:     [[0,[234,244,239]], [.3,[181,222,201]], [.68,[82,168,128]], [1,[27,96,65]]],
+  slate:      [[0,[236,241,248]], [.3,[186,208,234]], [.68,[98,144,198]], [1,[38,76,125]]],
+  mono:       [[0,[238,238,240]], [.3,[196,196,202]], [.68,[118,118,126]], [1,[36,36,42]]],
+};
 function heat(t) {
+  const stops = PALETTE_STOPS[state.palette] || PALETTE_STOPS.terracotta;
   t = Math.max(0, Math.min(1, t));
-  for (let i = 1; i < STOPS.length; i++) {
-    const [t1, c1] = STOPS[i], [t0, c0] = STOPS[i - 1];
-    if (t <= t1) { const f = (t - t0) / (t1 - t0); return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * f)).join(",")})`; }
+  for (let i = 1; i < stops.length; i++) {
+    const [t1, c1] = stops[i], [t0, c0] = stops[i - 1];
+    if (t <= t1) {
+      const f = (t - t0) / (t1 - t0);
+      return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * f)).join(",")})`;
+    }
   }
+  return `rgb(${stops[stops.length - 1][1].join(",")})`;
 }
-const LEVELS = ["var(--empty)", heat(.08), heat(.4), heat(.7), heat(1)];
+const calLevelColor = lvl => lvl === 0 ? "var(--empty)" : heat([0, .14, .42, .72, 1][lvl]);
 
 /* ---------- helpers ---------- */
-const $ = id => document.getElementById(id);
-const fmt = n => n.toLocaleString("en-US");
+const fmt = n => Number(n || 0).toLocaleString("en-US");
+const shortFmt = n => n >= 10000 ? (n / 1000).toFixed(0) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n);
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parseIso = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const WD = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -167,32 +177,29 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const dayText = d => `${d.getMonth() + 1}月${d.getDate()}日 ${WD[d.getDay()]}`;
 
 /* ---------- state ---------- */
-const safeGet = (k, fb) => { try { return localStorage.getItem(k) || fb; } catch { return fb; } };
-const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-const state = {days: {}, today: iso(new Date()), layout: safeGet("kt.layout", "68"), theme: safeGet("kt.theme", "auto"), key: null, live: false, isMac: false, osdEnabled: false};
+const state = {
+  tab: "heat",
+  days: {},
+  today: iso(new Date()),
+  selectedDay: null,
+  heatRange: "day", // "day" | "7d" | "30d" | "all"
+  trendUnit: "day", // "day" | "week" | "month" | "year"
+  hourScope: "today", // "today" | "all"
+  rankScope: "key", // "key" | "mouse"
+  layout: safeGet("kt.layout", "68"),
+  theme: safeGet("kt.theme", "auto"),
+  palette: safeGet("kt.palette", "terracotta"),
+  keyStyle: safeGet("kt.keyStyle", "auto"),
+  showCounts: safeGet("kt.showCounts", "false") === "true",
+  key: null,
+  live: false,
+  isMac: false,
+  autostart: false,
+  dataPath: "",
+  osdEnabled: false,
+  osd: { mode: "shortcuts", show_mouse: true, position: "bottom-center", style: "dark", size: "md", duration_ms: 1500, queue_mode: "single" }
+};
 let layout = null, keyEls = new Map(), cells = [];
-const THEME_NAMES = {auto:"自动", light:"浅色", dark:"深色"};
-function applyTheme(t) {
-  state.theme = t;
-  document.documentElement.dataset.theme = t;
-  safeSet("kt.theme", t);
-  $("themeBtn").textContent = THEME_NAMES[t] || "自动";
-}
-$("themeBtn").onclick = () => {
-  const seq = ["auto", "light", "dark"];
-  const next = seq[(seq.indexOf(state.theme) + 1) % seq.length];
-  applyTheme(next);
-  if (hasTauri()) invoke("set_theme", {theme: next}).catch(() => {});
-};
-function syncOsdBtn(on) {
-  state.osdEnabled = !!on;
-  $("osdBtn").classList.toggle("on", state.osdEnabled);
-}
-$("osdBtn").onclick = () => {
-  if (!hasTauri()) return;
-  invoke("toggle_osd", {enabled: !state.osdEnabled}).then(syncOsdBtn).catch(() => {});
-};
-$("permBtn").onclick = () => { if (hasTauri()) invoke("open_mac_permission_settings").catch(() => {}); };
 
 /* ---------- tooltip ---------- */
 const tip = $("tip");
@@ -201,6 +208,76 @@ function showTip(el, html) {
   tip.innerHTML = html; tip.style.left = r.left + r.width / 2 + "px"; tip.style.top = r.top + "px"; tip.classList.add("show");
 }
 const hideTip = () => tip.classList.remove("show");
+
+/* ---------- navigation tabs ---------- */
+function switchTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll("#navTabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + tab));
+  $("heatRangeSeg").classList.toggle("hide", tab !== "heat");
+  $("countsBtn").classList.toggle("hide", tab !== "heat");
+  $("picker").classList.toggle("hide", tab !== "heat");
+  $("trendUnitSeg").classList.toggle("hide", tab !== "trend");
+  $("osdHeaderBtn").classList.toggle("hide", tab !== "osd");
+  hideTip();
+  if (tab === "heat") { sizeBoard(); paintHeat(); }
+  if (tab === "trend") paintTrends();
+  if (tab === "osd") renderOsdPreview();
+}
+$("navTabs").onclick = e => { const b = e.target.closest("button"); if (b) switchTab(b.dataset.tab); };
+
+/* ---------- preferences sync ---------- */
+function applyAppearance() {
+  document.documentElement.dataset.theme = state.theme;
+  document.documentElement.dataset.palette = state.palette;
+  $("countsBtn").classList.toggle("on", state.showCounts);
+  $("setCountsSwitch").classList.toggle("on", state.showCounts);
+  $("board").classList.toggle("show-counts", state.showCounts);
+  $("mouseWrap").classList.toggle("show-counts", state.showCounts);
+  document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.theme));
+  document.querySelectorAll("#paletteGroup button").forEach(b => b.classList.toggle("on", b.dataset.pal === state.palette));
+  document.querySelectorAll("#keyStyleSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.keyStyle));
+}
+function savePrefs(patch) {
+  Object.assign(state, patch);
+  if ("theme" in patch) safeSet("kt.theme", state.theme);
+  if ("palette" in patch) safeSet("kt.palette", state.palette);
+  if ("keyStyle" in patch) safeSet("kt.keyStyle", state.keyStyle);
+  if ("showCounts" in patch) safeSet("kt.showCounts", state.showCounts);
+  applyAppearance();
+  if ("keyStyle" in patch) buildBoard();
+  paintAll();
+  if (hasTauri()) {
+    invoke("set_preferences", {
+      theme: "theme" in patch ? state.theme : null,
+      palette: "palette" in patch ? state.palette : null,
+      keyStyle: "keyStyle" in patch ? state.keyStyle : null,
+      showCounts: "showCounts" in patch ? state.showCounts : null,
+    }).catch(() => {});
+  }
+}
+
+$("countsBtn").onclick = () => savePrefs({ showCounts: !state.showCounts });
+$("setCountsSwitch").onclick = () => savePrefs({ showCounts: !state.showCounts });
+$("themeSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ theme: b.dataset.val }); };
+$("paletteGroup").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ palette: b.dataset.pal }); };
+$("keyStyleSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ keyStyle: b.dataset.val }); };
+$("permBtn").onclick = () => { if (hasTauri()) invoke("open_mac_permission_settings").catch(() => {}); };
+$("autostartSwitch").onclick = () => {
+  if (!hasTauri()) return;
+  invoke("set_autostart", { enabled: !state.autostart }).then(on => {
+    state.autostart = !!on;
+    $("autostartSwitch").classList.toggle("on", state.autostart);
+  }).catch(() => {});
+};
+$("openDirBtn").onclick = () => { if (hasTauri()) invoke("open_data_folder").catch(() => {}); };
+$("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify({ version: 2, days: state.days }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `keytrace-backup-${state.today}.json`;
+  a.click();
+};
 
 /* ---------- layout picker ---------- */
 const picker = $("picker");
@@ -212,14 +289,46 @@ function renderMenu() {
 }
 $("menu").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  state.layout = b.dataset.id; localStorage.setItem("kt.layout", state.layout);
-  if (hasTauri()) invoke("set_layout", {layout: state.layout}).catch(() => {});
-  else if (state.live) fetch("/api/layout", {method: "POST", body: JSON.stringify({layout: state.layout})}).catch(() => {});
+  state.layout = b.dataset.id; safeSet("kt.layout", state.layout);
+  if (hasTauri()) invoke("set_layout", { layout: state.layout }).catch(() => {});
   if (state.key && !parseLayout(LAYOUTS[state.layout]).keys.some(k => k.id === state.key)) state.key = null;
-  renderMenu(); buildBoard(); paint();
+  renderMenu(); buildBoard(); paintHeat();
+};
+$("heatRangeSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.heatRange = b.dataset.range;
+  if (state.heatRange !== "day") state.selectedDay = null;
+  document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === state.heatRange));
+  paintHeat();
 };
 
-/* ---------- keyboard ---------- */
+/* ---------- aggregate counts for heat tab ---------- */
+function activeHeatBuckets() {
+  if (state.heatRange === "day") {
+    const d = state.selectedDay || state.today;
+    return state.days[d] ? [[d, state.days[d]]] : [];
+  }
+  const entries = Object.entries(state.days);
+  if (state.heatRange === "all") return entries;
+  const daysBack = state.heatRange === "7d" ? 7 : 30;
+  const cut = parseIso(state.today);
+  cut.setDate(cut.getDate() - (daysBack - 1));
+  const cutIso = iso(cut);
+  return entries.filter(([d]) => d >= cutIso && d <= state.today);
+}
+function aggregatedHeat() {
+  const keys = {}, mouse = {};
+  let kTotal = 0, mTotal = 0;
+  for (const [, b] of activeHeatBuckets()) {
+    kTotal += Number(b.total || 0);
+    mTotal += Number(b.mouse_total || 0);
+    for (const [k, v] of Object.entries(b.keys || {})) keys[k] = (keys[k] || 0) + Number(v || 0);
+    for (const [k, v] of Object.entries(b.mouse || {})) mouse[k] = (mouse[k] || 0) + Number(v || 0);
+  }
+  return { keys, mouse, kTotal, mTotal };
+}
+
+/* ---------- keyboard & mouse board ---------- */
 function buildBoard() {
   layout = parseLayout(LAYOUTS[state.layout]);
   const board = $("board"); board.innerHTML = ""; keyEls.clear();
@@ -232,73 +341,99 @@ function buildBoard() {
     el.style.cssText = `left:calc(var(--u)*${k.x + P});top:calc(var(--u)*${k.y + P});width:calc(var(--u)*${k.w - 2 * P});height:calc(var(--u)*${k.h - 2 * P})`;
     el.innerHTML = `<span>${txt}</span><span class="n"></span>`;
     el.dataset.id = k.id;
-    keyEls.set(k.id, {el, k});
+    keyEls.set(k.id, { el, k });
     board.appendChild(el);
   }
+  board.classList.toggle("show-counts", state.showCounts);
   sizeBoard();
 }
 function sizeBoard() {
   if (!layout) return;
   const wrap = $("boardWrap");
-  const availW = wrap.clientWidth;
-  const availH = wrap.clientHeight;
+  const availW = wrap.clientWidth, availH = wrap.clientHeight;
+  if (!availW || !availH) return;
   const uW = availW / (layout.W + .42);
-  const uH = availH > 0 ? availH / (layout.H + .42) : 60;
-  const u = Math.max(24, Math.min(58, uW, uH));
+  const uH = availH / (layout.H + .42);
+  const u = Math.max(20, Math.min(54, uW, uH));
   wrap.style.setProperty("--u", u.toFixed(2) + "px");
 }
 $("board").addEventListener("click", e => {
   const el = e.target.closest(".key"); if (!el || el.classList.contains("fn")) return;
   e.stopPropagation();
   state.key = state.key === el.dataset.id ? null : el.dataset.id;
-  paint();
+  paintHeat();
 });
 $("board").addEventListener("mouseover", e => {
   const el = e.target.closest(".key"); if (!el) return;
-  const {k} = keyEls.get(el.dataset.id);
+  const { k } = keyEls.get(el.dataset.id);
   if (!k.vk) return showTip(el, `<span class="cap">${nameOf(k.id)}</span><span class="dim">由键盘固件处理，系统无法统计</span>`);
-  const c = dayCounts()[k.vk] || 0;
-  showTip(el, `<span class="cap">${nameOf(k.id)}</span><span class="num">${fmt(c)} 次</span><span class="dim">今天</span>`);
+  const { keys } = aggregatedHeat();
+  const c = keys[k.vk] || 0;
+  showTip(el, `<span class="cap">${nameOf(k.id)}</span><span class="num">${fmt(c)} 次</span>`);
 });
 $("board").addEventListener("mouseleave", hideTip);
-$("kbCard").addEventListener("click", e => { if (state.key && !e.target.closest(".key")) { state.key = null; paint(); } });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && state.key) { state.key = null; paint(); } });
-
-const selDay = () => state.today;
-const dayCounts = () => (state.days[selDay()] || {}).keys || {};
+$("mouseBody").addEventListener("mouseover", e => {
+  const el = e.target.closest(".mbtn"); if (!el) return;
+  const mvk = el.dataset.mvk;
+  const { mouse } = aggregatedHeat();
+  showTip(el, `<span class="cap">${MOUSE_NAMES[mvk]}</span><span class="num">${fmt(mouse[mvk] || 0)} 次</span>`);
+});
+$("mouseBody").addEventListener("mouseleave", hideTip);
+$("kbCard").addEventListener("click", e => { if (state.key && !e.target.closest(".key")) { state.key = null; paintHeat(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && state.key) { state.key = null; paintHeat(); } });
 
 function paintBoard() {
-  const counts = dayCounts();
-  let max = 0, top = null, total = 0;
-  for (const {k} of keyEls.values()) { const c = k.vk ? counts[k.vk] || 0 : 0; if (c > max) { max = c; top = k; } }
-  for (const v of Object.values(counts)) total += Number(v) || 0;
-  const scale = Math.max(max, 100);
-  for (const {el, k} of keyEls.values()) {
-    const c = k.vk ? counts[k.vk] || 0 : 0;
+  const { keys, mouse, kTotal, mTotal } = aggregatedHeat();
+  let max = 0, top = null;
+  for (const { k } of keyEls.values()) { const c = k.vk ? keys[k.vk] || 0 : 0; if (c > max) { max = c; top = k; } }
+  const scale = Math.max(max, state.heatRange === "day" ? 100 : 300);
+  for (const { el, k } of keyEls.values()) {
+    const c = k.vk ? keys[k.vk] || 0 : 0;
     const t = c ? Math.pow(c / scale, 0.75) : 0;
     el.style.setProperty("--c", c ? heat(t) : "var(--empty)");
-    el.style.setProperty("--tc", !c ? "var(--muted)" : t > .58 ? "#FFF8F2" : t > .18 ? "#7A4127" : "var(--ink-2)");
-    el.querySelector(".n").textContent = fmt(c);
+    el.style.setProperty("--tc", !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : t > .18 ? "var(--ink)" : "var(--ink-2)");
+    el.querySelector(".n").textContent = c ? shortFmt(c) : "";
+    el.classList.toggle("has-c", c > 0);
     el.classList.toggle("sel", k.id === state.key);
   }
   $("board").classList.toggle("has-sel", !!state.key);
-  const d = parseIso(selDay());
+
+  // Paint mouse widget
+  let mMax = 0;
+  for (const v of Object.values(mouse)) mMax = Math.max(mMax, v);
+  const mScale = Math.max(mMax, 60);
+  document.querySelectorAll("#mouseBody .mbtn").forEach(btn => {
+    const c = mouse[btn.dataset.mvk] || 0;
+    const t = c ? Math.pow(c / mScale, 0.75) : 0;
+    btn.style.setProperty("--c", c ? heat(t) : "var(--empty)");
+    btn.style.setProperty("--tc", !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : "var(--ink)");
+    btn.querySelector(".mn").textContent = c ? shortFmt(c) : "";
+    btn.classList.toggle("has-c", c > 0);
+  });
+
+  // Subtitle & hidden extra keys
   const visibleVks = new Set([...keyEls.values()].map(v => v.k.vk).filter(Boolean));
   let hiddenKinds = 0, hiddenSum = 0;
-  for (const [vkStr, cnt] of Object.entries(counts)) {
-    const n = Number(cnt) || 0;
-    if (n > 0 && !visibleVks.has(Number(vkStr))) { hiddenKinds++; hiddenSum += n; }
+  for (const [vkStr, cnt] of Object.entries(keys)) {
+    if (cnt > 0 && !visibleVks.has(Number(vkStr))) { hiddenKinds++; hiddenSum += cnt; }
   }
-  const extraHtml = hiddenKinds ? `<span class="extra-keys" title="当前配列未绘制的扩展键/小键盘等按键统计">· 另有 ${hiddenKinds} 个其他键 (${fmt(hiddenSum)} 次)</span>` : "";
-  $("kbSub").innerHTML = `${dayText(d)} · 今天${extraHtml}`;
-  $("kTotal").textContent = fmt(total);
+  const extraHtml = hiddenKinds ? `<span class="extra-keys" title="当前配列未绘制的扩展键/小键盘统计">· 另有 ${hiddenKinds} 个其他键 (${fmt(hiddenSum)} 次)</span>` : "";
+  const rangeLabel = state.heatRange === "day"
+    ? (state.selectedDay && state.selectedDay !== state.today ? dayText(parseIso(state.selectedDay)) : dayText(parseIso(state.today)) + " · 今天")
+    : state.heatRange === "7d" ? "近 7 天累计" : state.heatRange === "30d" ? "近 30 天累计" : "历史全部累计";
+  $("kbSub").innerHTML = `${rangeLabel}${extraHtml}`;
+  $("dayResetChip").innerHTML = (state.heatRange === "day" && state.selectedDay && state.selectedDay !== state.today)
+    ? `<button class="chip" id="resetDayBtn">${state.selectedDay} × 回到今天</button>` : "";
+  if ($("resetDayBtn")) $("resetDayBtn").onclick = () => { state.selectedDay = null; paintHeat(); };
+  $("kTotal").textContent = fmt(kTotal);
+  $("mTotal").textContent = fmt(mTotal);
   $("kTop").textContent = top ? (label(top.id) || "空格") : "—";
 }
 
 /* ---------- calendar ---------- */
 function buildCalendar() {
   const today = parseIso(state.today);
-  const dow = (today.getDay() + 6) % 7;            // Monday = 0
+  const dow = (today.getDay() + 6) % 7;
   const start = new Date(today); start.setDate(today.getDate() - dow - 52 * 7);
   const grid = $("grid"); grid.innerHTML = ""; cells = [];
   let months = "", lastMonth = -1;
@@ -318,30 +453,39 @@ function buildCalendar() {
 }
 function valueOf(dayKey) {
   const b = state.days[dayKey]; if (!b) return 0;
-  return state.key ? Number((b.keys || {})[VK[state.key]] || 0) : Number(b.total || 0);
+  return state.key ? Number((b.keys || {})[VK[state.key]] || 0) : Number(b.total || 0) + Number(b.mouse_total || 0);
 }
 function paintCalendar() {
   let max = 0, sum = 0, active = 0;
   const vals = cells.map(el => { const v = el.classList.contains("future") ? 0 : valueOf(el.dataset.d); if (v) { max = Math.max(max, v); sum += v; active++; } return v; });
   const sorted = vals.filter(Boolean).sort((a, b) => a - b);
   const q = [.25, .5, .75].map(p => sorted[Math.floor(p * (sorted.length - 1))] || 0);
+  const activeDay = state.heatRange === "day" ? (state.selectedDay || state.today) : null;
   cells.forEach((el, i) => {
     const v = vals[i];
     const lvl = !v ? 0 : v <= q[0] ? 1 : v <= q[1] ? 2 : v <= q[2] ? 3 : 4;
-    el.style.background = LEVELS[lvl];
+    el.style.background = calLevelColor(lvl);
+    el.classList.toggle("sel-day", !!activeDay && el.dataset.d === activeDay && !el.classList.contains("future"));
   });
   $("sTotal").textContent = fmt(sum);
   $("sAvg").textContent = fmt(active ? Math.round(sum / active) : 0);
   $("sMax").textContent = fmt(max);
   if (state.key) {
-    $("keyChip").innerHTML = `<button class="chip" id="clearKey">${nameOf(state.key)}<svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2 2 8"/></svg></button>`;
-    $("clearKey").onclick = e => { e.stopPropagation(); state.key = null; paint(); };
-    $("ovSub").textContent = "过去一年 · 单键每日次数";
+    $("keyChip").innerHTML = `<button class="chip" id="clearKey">${nameOf(state.key)} ×</button>`;
+    $("clearKey").onclick = e => { e.stopPropagation(); state.key = null; paintHeat(); };
+    $("ovSub").textContent = "过去一年 · 单键每日敲击次数";
   } else {
     $("keyChip").innerHTML = "";
-    $("ovSub").textContent = "过去一年 · 每日按键总次数";
+    $("ovSub").textContent = "点击任意日期切换当天热力 · 点击上方键帽查看单键趋势";
   }
 }
+$("grid").addEventListener("click", e => {
+  const el = e.target.closest(".day"); if (!el || el.classList.contains("future")) return;
+  state.heatRange = "day";
+  state.selectedDay = el.dataset.d;
+  document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === "day"));
+  paintHeat();
+});
 $("grid").addEventListener("mouseover", e => {
   const el = e.target.closest(".day"); if (!el || el.classList.contains("future")) return hideTip();
   const who = state.key ? `<span class="cap">${nameOf(state.key)}</span>` : "";
@@ -349,75 +493,336 @@ $("grid").addEventListener("mouseover", e => {
 });
 $("grid").addEventListener("mouseleave", hideTip);
 
-function paint() { paintCalendar(); paintBoard(); }
+function paintHeat() { paintCalendar(); paintBoard(); }
 
-/* ---------- data ---------- */
+/* ---------- TAB 2: TRENDS (Native SVG Charts) ---------- */
+$("trendUnitSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.trendUnit = b.dataset.unit;
+  document.querySelectorAll("#trendUnitSeg button").forEach(x => x.classList.toggle("on", x.dataset.unit === state.trendUnit));
+  paintTrends();
+};
+$("hourScopeSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.hourScope = b.dataset.hscope;
+  document.querySelectorAll("#hourScopeSeg button").forEach(x => x.classList.toggle("on", x.dataset.hscope === state.hourScope));
+  paintHours();
+};
+$("rankScopeSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.rankScope = b.dataset.rscope;
+  document.querySelectorAll("#rankScopeSeg button").forEach(x => x.classList.toggle("on", x.dataset.rscope === state.rankScope));
+  paintRanking();
+};
+
+function buildSeries() {
+  const today = parseIso(state.today);
+  const series = [];
+  if (state.trendUnit === "day") {
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(today); d.setDate(today.getDate() - i);
+      const k = iso(d), b = state.days[k] || {};
+      series.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, full: k, key: Number(b.total || 0), mouse: Number(b.mouse_total || 0), keys: b.keys || {}, mice: b.mouse || {} });
+    }
+  } else if (state.trendUnit === "week") {
+    const dow = (today.getDay() + 6) % 7;
+    const thisMon = new Date(today); thisMon.setDate(today.getDate() - dow);
+    for (let w = 15; w >= 0; w--) {
+      const mon = new Date(thisMon); mon.setDate(thisMon.getDate() - w * 7);
+      let kSum = 0, mSum = 0; const keys = {}, mice = {};
+      for (let j = 0; j < 7; j++) {
+        const d = new Date(mon); d.setDate(mon.getDate() + j);
+        const b = state.days[iso(d)];
+        if (b) {
+          kSum += Number(b.total || 0); mSum += Number(b.mouse_total || 0);
+          for (const [kk, vv] of Object.entries(b.keys || {})) keys[kk] = (keys[kk] || 0) + Number(vv || 0);
+          for (const [kk, vv] of Object.entries(b.mouse || {})) mice[kk] = (mice[kk] || 0) + Number(vv || 0);
+        }
+      }
+      series.push({ label: `${mon.getMonth() + 1}/${mon.getDate()}`, full: `${iso(mon)} 起当周`, key: kSum, mouse: mSum, keys, mice });
+    }
+  } else if (state.trendUnit === "month") {
+    for (let m = 11; m >= 0; m--) {
+      const d = new Date(today.getFullYear(), today.getMonth() - m, 1);
+      const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      let kSum = 0, mSum = 0; const keys = {}, mice = {};
+      for (const [dk, b] of Object.entries(state.days)) {
+        if (dk.startsWith(prefix)) {
+          kSum += Number(b.total || 0); mSum += Number(b.mouse_total || 0);
+          for (const [kk, vv] of Object.entries(b.keys || {})) keys[kk] = (keys[kk] || 0) + Number(vv || 0);
+          for (const [kk, vv] of Object.entries(b.mouse || {})) mice[kk] = (mice[kk] || 0) + Number(vv || 0);
+        }
+      }
+      series.push({ label: `${d.getMonth() + 1}月`, full: prefix, key: kSum, mouse: mSum, keys, mice });
+    }
+  } else {
+    const years = new Set([today.getFullYear()]);
+    for (const dk of Object.keys(state.days)) years.add(Number(dk.slice(0, 4)));
+    for (const y of [...years].sort((a, b) => a - b)) {
+      const prefix = String(y) + "-";
+      let kSum = 0, mSum = 0; const keys = {}, mice = {};
+      for (const [dk, b] of Object.entries(state.days)) {
+        if (dk.startsWith(prefix)) {
+          kSum += Number(b.total || 0); mSum += Number(b.mouse_total || 0);
+          for (const [kk, vv] of Object.entries(b.keys || {})) keys[kk] = (keys[kk] || 0) + Number(vv || 0);
+          for (const [kk, vv] of Object.entries(b.mouse || {})) mice[kk] = (mice[kk] || 0) + Number(vv || 0);
+        }
+      }
+      series.push({ label: String(y), full: `${y} 年`, key: kSum, mouse: mSum, keys, mice });
+    }
+  }
+  return series;
+}
+
+function renderBarLineSvg(box, data, opts = {}) {
+  const W = 900, H = 190, padL = 42, padR = 14, padT = 14, padB = 26;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const vals = data.map(d => d.val);
+  const max = Math.max(10, ...vals);
+  const nonZero = vals.filter(v => v > 0);
+  const avg = nonZero.length ? nonZero.reduce((a, b) => a + b, 0) / nonZero.length : 0;
+  const step = cw / Math.max(1, data.length);
+  const barW = Math.max(4, Math.min(28, step * 0.62));
+  const yOf = v => padT + ch - (v / max) * ch;
+
+  let bars = "", labels = "", pts = [];
+  const labelEvery = data.length > 20 ? 4 : data.length > 12 ? 2 : 1;
+  data.forEach((d, i) => {
+    const cx = padL + i * step + step / 2;
+    const y = yOf(d.val), bh = Math.max(d.val ? 2 : 0, padT + ch - y);
+    pts.push(`${cx.toFixed(1)},${y.toFixed(1)}`);
+    bars += `<rect class="sbar" data-idx="${i}" x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--accent)" opacity="0.28"/>`;
+    if (i % labelEvery === 0 || i === data.length - 1) {
+      labels += `<text x="${cx.toFixed(1)}" y="${H - 7}" text-anchor="middle" fill="var(--muted)" font-size="11">${d.label}</text>`;
+    }
+  });
+  const avgY = yOf(avg).toFixed(1);
+  const line = opts.line && pts.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>` : "";
+  const avgLine = avg > 0 && opts.avg ? `<line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="var(--accent)" stroke-dasharray="4 4" opacity="0.55"/>` : "";
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <line x1="${padL}" y1="${padT + ch}" x2="${W - padR}" y2="${padT + ch}" stroke="var(--border)"/>
+    <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" fill="var(--muted)" font-size="10.5">${shortFmt(max)}</text>
+    <text x="${padL - 6}" y="${padT + ch}" text-anchor="end" fill="var(--muted)" font-size="10.5">0</text>
+    ${avgLine}${bars}${line}${labels}
+  </svg>`;
+  box.onmousemove = e => {
+    const r = e.target.closest(".sbar");
+    if (!r) return hideTip();
+    const d = data[Number(r.dataset.idx)];
+    showTip(r, `<span class="cap">${d.full}</span><span class="num">${fmt(d.val)} 次</span>${d.sub ? `<span class="dim">${d.sub}</span>` : ""}`);
+  };
+  box.onmouseleave = hideTip;
+}
+
+function paintHours() {
+  const hrs = new Array(24).fill(0);
+  if (state.hourScope === "today") {
+    const b = state.days[state.today];
+    if (b && Array.isArray(b.hours)) b.hours.forEach((v, i) => hrs[i] = Number(v || 0));
+  } else {
+    for (const b of Object.values(state.days)) {
+      if (Array.isArray(b.hours)) b.hours.forEach((v, i) => hrs[i] += Number(v || 0));
+    }
+  }
+  const data = hrs.map((v, i) => ({ label: String(i).padStart(2, "0"), full: `${String(i).padStart(2, "0")}:00 – ${String(i).padStart(2, "0")}:59`, val: v }));
+  renderBarLineSvg($("hourSvgBox"), data, { line: false, avg: false });
+}
+
+let cachedSeries = [];
+function paintRanking() {
+  const agg = {};
+  for (const s of cachedSeries) {
+    const src = state.rankScope === "key" ? s.keys : s.mice;
+    for (const [k, v] of Object.entries(src)) agg[k] = (agg[k] || 0) + v;
+  }
+  const list = Object.entries(agg).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const max = list.length ? list[0][1] : 1;
+  $("rankList").innerHTML = list.length
+    ? list.map(([vk, cnt]) => {
+        const nm = state.rankScope === "key" ? (VK_TO_ID[vk] ? nameOf(VK_TO_ID[vk]) : `Key(${vk})`) : (MOUSE_NAMES[vk] || `Mouse(${vk})`);
+        return `<div class="rank-row"><span class="rank-k">${nm}</span><div class="rank-bar"><div class="rank-fill" style="width:${(cnt / max * 100).toFixed(1)}%"></div></div><span class="rank-v">${fmt(cnt)}</span></div>`;
+      }).join("")
+    : `<div class="sub" style="padding:12px 0">当前周期暂无记录</div>`;
+}
+
+function paintTrends() {
+  cachedSeries = buildSeries();
+  const titles = { day: "近 30 天每日趋势", week: "近 16 周活跃趋势", month: "近 12 个月活跃趋势", year: "历年活跃对比" };
+  $("trendChartTitle").textContent = titles[state.trendUnit];
+  let kSum = 0, mSum = 0, peak = 0, peakLbl = "—", active = 0;
+  for (const s of cachedSeries) {
+    kSum += s.key; mSum += s.mouse;
+    const tot = s.key + s.mouse;
+    if (tot > 0) active++;
+    if (tot > peak) { peak = tot; peakLbl = s.full; }
+  }
+  $("tKeySum").textContent = fmt(kSum);
+  $("tMouseSum").textContent = fmt(mSum);
+  $("tKeySub").textContent = `占总操作 ${kSum + mSum ? Math.round(kSum / (kSum + mSum) * 100) : 0}%`;
+  $("tAvg").textContent = fmt(active ? Math.round((kSum + mSum) / active) : 0);
+  $("tActiveDays").textContent = `${active} 个活跃周期`;
+  $("tPeak").textContent = fmt(peak);
+  $("tPeakLabel").textContent = peakLbl;
+
+  const chartData = cachedSeries.map(s => ({ label: s.label, full: s.full, val: s.key + s.mouse, sub: `键 ${fmt(s.key)} · 鼠 ${fmt(s.mouse)}` }));
+  renderBarLineSvg($("trendSvgBox"), chartData, { line: true, avg: true });
+  paintHours();
+  paintRanking();
+}
+
+/* ---------- TAB 3: OSD PANEL ---------- */
+let mockSamples = [{ caps: [{ t: "Ctrl", mod: true }, { t: "C" }], rep: 2 }];
+function syncOsdUI() {
+  const on = state.osdEnabled;
+  $("osdSwitch").classList.toggle("on", on);
+  $("osdHeaderBtn").classList.toggle("on", on);
+  $("osdHeaderBtn").textContent = on ? "关闭录屏浮层" : "开启录屏浮层";
+  $("osdMouseSwitch").classList.toggle("on", !!state.osd.show_mouse);
+  document.querySelectorAll("#osdModeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.mode));
+  document.querySelectorAll("#osdPosSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.position));
+  document.querySelectorAll("#osdStyleSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.style));
+  document.querySelectorAll("#osdSizeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.size));
+  document.querySelectorAll("#osdQueueSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.queue_mode));
+  $("osdDurRange").value = state.osd.duration_ms;
+  $("osdDurText").textContent = `${(state.osd.duration_ms / 1000).toFixed(1)} 秒后自动淡出`;
+  renderOsdPreview();
+}
+function renderOsdPreview() {
+  const m = $("desktopMock");
+  m.className = "desktop-mock pos-" + state.osd.position;
+  const list = state.osd.queue_mode === "stack" ? mockSamples.slice(-3) : mockSamples.slice(-1);
+  $("mockStack").innerHTML = list.map(it =>
+    `<div class="mock-pill st-${state.osd.style} sz-${state.osd.size}">` +
+    it.caps.map((c, i) => (i > 0 ? '<span style="opacity:.45">+</span>' : "") + `<span class="mock-cap${c.mod ? " mod" : ""}">${c.t}</span>`).join("") +
+    (it.rep > 1 ? `<span style="color:var(--accent);font-size:.82em;margin-left:3px">×${it.rep}</span>` : "") +
+    `</div>`
+  ).join("");
+}
+function updateOsd(patch) {
+  state.osd = { ...state.osd, ...patch };
+  syncOsdUI();
+  if (hasTauri()) invoke("set_osd_config", { config: state.osd }).catch(() => {});
+}
+function toggleOsdNow() {
+  if (!hasTauri()) { state.osdEnabled = !state.osdEnabled; syncOsdUI(); return; }
+  invoke("toggle_osd", { enabled: !state.osdEnabled }).then(on => { state.osdEnabled = !!on; syncOsdUI(); }).catch(() => {});
+}
+$("osdSwitch").onclick = toggleOsdNow;
+$("osdHeaderBtn").onclick = toggleOsdNow;
+$("osdModeSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ mode: b.dataset.val }); };
+$("osdMouseSwitch").onclick = () => updateOsd({ show_mouse: !state.osd.show_mouse });
+$("osdPosSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ position: b.dataset.val }); };
+$("osdStyleSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ style: b.dataset.val }); };
+$("osdSizeSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ size: b.dataset.val }); };
+$("osdQueueSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ queue_mode: b.dataset.val }); };
+$("osdDurRange").oninput = e => updateOsd({ duration_ms: Number(e.target.value) });
+$("mockKeyBtn").onclick = () => {
+  const presets = [
+    { caps: [{ t: state.isMac ? "⌘" : "Ctrl", mod: true }, { t: "S" }], rep: 1 },
+    { caps: [{ t: state.isMac ? "⌘" : "Ctrl", mod: true }, { t: state.isMac ? "⇧" : "Shift", mod: true }, { t: "P" }], rep: 1 },
+    { caps: [{ t: "Esc" }], rep: 2 }
+  ];
+  mockSamples.push(presets[Math.floor(Math.random() * presets.length)]);
+  if (mockSamples.length > 5) mockSamples.shift();
+  renderOsdPreview();
+};
+$("mockMouseBtn").onclick = () => {
+  const presets = [
+    { caps: [{ t: state.isMac ? "⌘" : "Ctrl", mod: true }, { t: "滚轮↑" }], rep: 3 },
+    { caps: [{ t: "右键" }], rep: 1 },
+    { caps: [{ t: "左键" }], rep: 2 }
+  ];
+  mockSamples.push(presets[Math.floor(Math.random() * presets.length)]);
+  if (mockSamples.length > 5) mockSamples.shift();
+  renderOsdPreview();
+};
+
+/* ---------- data loading & demo ---------- */
 function demoData() {
-  let s = 20261205;
+  let s = 20261207;
   const rnd = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const w = {E:12.7,T:9.1,A:8.2,O:7.5,I:7,N:6.7,S:6.3,H:6.1,R:6,D:4.3,L:4,C:2.8,U:2.8,M:2.4,W:2.4,F:2.2,G:2,Y:2,P:1.9,B:1.5,V:1,K:.8,J:.2,X:.2,Q:.1,Z:.1,
-    Space:18,Backspace:6,Enter:3,LShift:3.5,RShift:.6,LCtrl:2.4,RCtrl:.2,LAlt:.5,Tab:.9,",":1.2,".":1.3,"/":.3,";":.4,"'":.3,"-":.3,"=":.2,
-    1:.5,2:.4,3:.3,4:.2,5:.2,6:.1,7:.1,8:.2,9:.3,0:.4,Esc:.6,Left:.6,Right:.6,Up:.5,Down:.5,Del:.4,LWin:.2,Caps:.05,"[":.15,"]":.15,PgUp:.08,PgDn:.08,Ins:.02};
+  const w = {E:12.7,T:9.1,A:8.2,O:7.5,I:7,N:6.7,S:6.3,H:6.1,R:6,D:4.3,L:4,C:2.8,U:2.8,M:2.4,W:2.4,F:2.2,G:2,Y:2,P:1.9,B:1.5,V:1,K:.8,
+    Space:18,Backspace:6,Enter:3,LShift:3.5,LCtrl:2.4,LAlt:.6,Tab:.9,",":1.2,".":1.3,Esc:.6,Left:.6,Right:.6,Up:.5,Down:.5};
   const tw = Object.values(w).reduce((a, b) => a + b, 0);
   const days = {}, today = new Date();
   for (let i = 0; i < 370; i++) {
     const d = new Date(today); d.setDate(today.getDate() - i);
     const weekend = d.getDay() === 0 || d.getDay() === 6;
-    if (i > 0 && rnd() < (weekend ? .45 : .1)) continue;
-    const total = Math.round((weekend ? 1800 : 5200) * (.35 + rnd() * 1.3));
+    if (i > 0 && rnd() < (weekend ? .42 : .08)) continue;
+    const total = Math.round((weekend ? 1600 : 4800) * (.4 + rnd() * 1.2));
     const keys = {};
     for (const [k, v] of Object.entries(w)) { const n = Math.round(total * v / tw * (.75 + rnd() * .5)); if (n) keys[VK[k]] = n; }
-    days[iso(d)] = {total: Object.values(keys).reduce((a, b) => a + b, 0), keys};
+    const mouse = { 1001: Math.round(total * .18), 1002: Math.round(total * .04), 1003: Math.round(total * .01), 1006: Math.round(total * .06), 1007: Math.round(total * .07) };
+    const hours = new Array(24).fill(0);
+    for (let h = 9; h <= 22; h++) hours[h] = Math.round((total / 14) * (h === 10 || h === 15 || h === 21 ? 1.6 : .6 + rnd() * .8));
+    days[iso(d)] = { total: Object.values(keys).reduce((a, b) => a + b, 0), mouse_total: Object.values(mouse).reduce((a, b) => a + b, 0), hours, keys, mouse };
   }
   return days;
 }
-async function load(first) {
+
+function paintAll() {
+  paintHeat();
+  if (state.tab === "trend") paintTrends();
+  if (state.tab === "osd") renderOsdPreview();
+}
+
+async function loadInitial() {
   if (hasTauri()) {
     try {
       const [data, info] = await Promise.all([invoke("get_snapshot"), invoke("get_platform_info")]);
-      state.live = true; state.days = data.days || {}; state.isMac = !!info.is_mac;
-      syncOsdBtn(info.osd_enabled);
+      state.live = true;
+      state.days = data.days || {};
+      state.today = data.today || state.today;
+      state.isMac = !!info.is_mac;
+      state.osdEnabled = !!info.osd_enabled;
+      state.autostart = !!info.autostart;
+      state.dataPath = data.data_path || "";
+      if (data.layout && LAYOUTS[data.layout]) state.layout = data.layout;
+      if (data.theme) state.theme = data.theme;
+      if (data.palette) state.palette = data.palette;
+      if (data.key_style) state.keyStyle = data.key_style;
+      state.showCounts = !!data.show_counts;
+      if (data.osd) state.osd = { ...state.osd, ...data.osd };
       $("permBar").classList.toggle("show", info.is_mac && !info.has_permission);
-      if (first && data.layout && LAYOUTS[data.layout]) state.layout = data.layout;
-      if (first && data.theme) applyTheme(data.theme);
-      if (data.today && data.today !== state.today) { state.today = data.today; buildCalendar(); }
+      $("autostartSwitch").classList.toggle("on", state.autostart);
+      $("dataPathBox").textContent = state.dataPath || "默认本地目录";
       return;
     } catch {}
   }
-  try {
-    const r = await fetch("/api/stats", {cache: "no-store"});
-    if (!r.ok) throw 0;
-    const data = await r.json();
-    state.live = true; state.days = data.days || {};
-    if (first && data.layout && LAYOUTS[data.layout]) state.layout = data.layout;
-    if (data.today && data.today !== state.today) { state.today = data.today; buildCalendar(); }
-  } catch {
-    if (!first) return;
-    state.live = false; state.days = demoData();
-    $("live").classList.add("demo"); $("live").lastChild.textContent = "预览数据";
-  }
+  state.live = false;
+  state.days = demoData();
+  $("live").classList.add("demo");
+  $("live").lastChild.textContent = "预览数据";
 }
 
 (async () => {
-  applyTheme(state.theme);
-  renderMenu(); buildCalendar(); buildBoard(); paint();
+  applyAppearance();
+  renderMenu(); buildCalendar(); buildBoard(); paintHeat(); syncOsdUI();
   new ResizeObserver(sizeBoard).observe($("boardWrap"));
-  await load(true);
-  const h = new URLSearchParams(location.hash.slice(1));   // preview helpers: #layout=78-mac&key=E
-  if (LAYOUTS[h.get("layout")]) state.layout = h.get("layout");
-  if (h.get("key")) state.key = h.get("key");
-  renderMenu(); buildCalendar(); buildBoard(); paint();
+  await loadInitial();
+  applyAppearance();
+  renderMenu(); buildCalendar(); buildBoard(); paintAll(); syncOsdUI();
   if (hasTauri() && window.__TAURI__.event) {
-    window.__TAURI__.event.listen("keytrace://tick", ({payload}) => {
+    window.__TAURI__.event.listen("keytrace://tick", ({ payload }) => {
       if (payload.day !== state.today) { state.today = payload.day; buildCalendar(); }
-      const b = state.days[payload.day] || (state.days[payload.day] = {total: 0, keys: {}});
+      const b = state.days[payload.day] || (state.days[payload.day] = { total: 0, mouse_total: 0, hours: new Array(24).fill(0), keys: {}, mouse: {} });
+      if (!Array.isArray(b.hours) || b.hours.length !== 24) b.hours = new Array(24).fill(0);
+      b.hours[payload.hour] = payload.hour_count;
       b.total = payload.total;
-      b.keys[String(payload.vk)] = payload.key_count;
-      paint();
+      b.mouse_total = payload.mouse_total;
+      if (payload.is_mouse) {
+        b.mouse = b.mouse || {};
+        b.mouse[String(payload.vk)] = payload.key_count;
+      } else {
+        b.keys = b.keys || {};
+        b.keys[String(payload.vk)] = payload.key_count;
+      }
+      paintAll();
     }).catch(() => {});
-    window.__TAURI__.event.listen("keytrace://osd-state", ({payload}) => syncOsdBtn(payload)).catch(() => {});
-  } else if (state.live) {
-    setInterval(async () => { if (!document.hidden) { await load(false); paint(); } }, 2000);
+    window.__TAURI__.event.listen("keytrace://osd-state", ({ payload }) => {
+      state.osdEnabled = !!payload;
+      syncOsdUI();
+    }).catch(() => {});
   }
 })();
 })();

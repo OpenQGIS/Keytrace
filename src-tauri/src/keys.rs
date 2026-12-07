@@ -1,5 +1,13 @@
 use serde::{Deserialize, Serialize};
 
+pub const MOUSE_LEFT: u16 = 1001;
+pub const MOUSE_RIGHT: u16 = 1002;
+pub const MOUSE_MIDDLE: u16 = 1003;
+pub const MOUSE_X1: u16 = 1004;
+pub const MOUSE_X2: u16 = 1005;
+pub const MOUSE_WHEEL_UP: u16 = 1006;
+pub const MOUSE_WHEEL_DOWN: u16 = 1007;
+
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Modifiers {
     pub ctrl: bool,
@@ -19,8 +27,13 @@ pub struct KeyPressEvent {
     pub vk: u16,
     pub label: String,
     pub is_modifier: bool,
+    pub is_mouse: bool,
     pub modifiers: Modifiers,
     pub is_mac: bool,
+}
+
+pub fn is_mouse_vk(vk: u16) -> bool {
+    (MOUSE_LEFT..=MOUSE_WHEEL_DOWN).contains(&vk)
 }
 
 pub fn is_modifier_vk(vk: u16) -> bool {
@@ -33,6 +46,13 @@ pub fn is_standalone_action_vk(vk: u16) -> bool {
 
 pub fn vk_to_osd_label(vk: u16, is_mac: bool) -> String {
     match vk {
+        MOUSE_LEFT => "左键".into(),
+        MOUSE_RIGHT => "右键".into(),
+        MOUSE_MIDDLE => "中键".into(),
+        MOUSE_X1 => "侧键1".into(),
+        MOUSE_X2 => "侧键2".into(),
+        MOUSE_WHEEL_UP => "滚轮↑".into(),
+        MOUSE_WHEEL_DOWN => "滚轮↓".into(),
         0x08 => if is_mac { "⌫" } else { "Backspace" }.into(),
         0x09 => if is_mac { "⇥" } else { "Tab" }.into(),
         0x0D | 0x6C => if is_mac { "↩" } else { "Enter" }.into(),

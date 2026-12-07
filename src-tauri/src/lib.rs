@@ -4,6 +4,7 @@ mod store;
 
 use keys::{is_standalone_action_vk, KeyPressEvent};
 use serde::Serialize;
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use store::{OsdConfig, Snapshot, Store};
@@ -24,8 +25,12 @@ struct AppState {
 #[derive(Debug, Clone, Serialize)]
 struct TickPayload {
     day: String,
+    hour: usize,
+    hour_count: u64,
     vk: u16,
+    is_mouse: bool,
     total: u64,
+    mouse_total: u64,
     key_count: u64,
 }
 
@@ -35,6 +40,7 @@ struct PlatformInfo {
     is_mac: bool,
     has_permission: bool,
     osd_enabled: bool,
+    autostart: bool,
 }
 
 #[tauri::command]
@@ -43,12 +49,18 @@ fn get_snapshot(state: State<'_, Arc<AppState>>) -> Snapshot {
 }
 
 #[tauri::command]
-fn get_platform_info(state: State<'_, Arc<AppState>>) -> PlatformInfo {
+fn get_osd_config(state: State<'_, Arc<AppState>>) -> OsdConfig {
+    state.store.osd_config()
+}
+
+#[tauri::command]
+fn get_platform_info(app: AppHandle, state: State<'_, Arc<AppState>>) -> PlatformInfo {
     PlatformInfo {
         os: std::env::consts::OS.to_string(),
         is_mac: cfg!(target_os = "macos"),
         has_permission: platform::has_input_permission(),
         osd_enabled: state.osd_enabled.load(Ordering::SeqCst),
+        autostart: app.autolaunch().is_enabled().unwrap_or(false),
     }
 }
 
@@ -58,18 +70,21 @@ fn set_layout(layout: String, state: State<'_, Arc<AppState>>) -> bool {
 }
 
 #[tauri::command]
-fn set_theme(theme: String, state: State<'_, Arc<AppState>>) -> bool {
-    state.store.set_theme(&theme)
+fn set_preferences(
+    theme: Option<String>,
+    palette: Option<String>,
+    key_style: Option<String>,
+    show_counts: Option<bool>,
+    state: State<'_, Arc<AppState>>,
+) {
+    state
+        .store
+        .set_preferences(theme, palette, key_style, show_counts);
 }
 
 #[tauri::command]
-fn set_osd_config(
-    mode: Option<String>,
-    position: Option<String>,
-    app: AppHandle,
-    state: State<'_, Arc<AppState>>,
-) -> OsdConfig {
-    let cfg = state.store.set_osd(mode, position);
+fn set_osd_config(config: OsdConfig, app: AppHandle, state: State<'_, Arc<AppState>>) -> OsdConfig {
+    let cfg = state.store.set_osd(config);
     if state.osd_enabled.load(Ordering::SeqCst) {
         reposition_overlay(&app, &cfg.position);
         let _ = app.emit_to("overlay", "keytrace://osd-config", &cfg);
@@ -84,18 +99,33 @@ fn toggle_osd(enabled: bool, app: AppHandle, state: State<'_, Arc<AppState>>) ->
 }
 
 #[tauri::command]
+fn set_autostart(enabled: bool, app: AppHandle) -> bool {
+    let manager = app.autolaunch();
+    let res = if enabled {
+        manager.enable()
+    } else {
+        manager.disable()
+    };
+    if res.is_ok() {
+        enabled
+    } else {
+        manager.is_enabled().unwrap_or(false)
+    }
+}
+
+#[tauri::command]
+fn open_data_folder(state: State<'_, Arc<AppState>>) {
+    let dir = state.store.data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    #[cfg(windows)]
+    let _ = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = Command::new("open").arg(&dir).spawn();
+}
+
+#[tauri::command]
 fn open_mac_permission_settings() {
     platform::open_permission_settings();
-}
-
-#[tauri::command]
-fn minimize_window(window: tauri::WebviewWindow) {
-    let _ = window.minimize();
-}
-
-#[tauri::command]
-fn close_window(window: tauri::WebviewWindow) {
-    let _ = window.close();
 }
 
 fn open_main_window(app: &AppHandle) {
@@ -108,8 +138,8 @@ fn open_main_window(app: &AppHandle) {
 
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Keytrace")
-        .inner_size(1160.0, 740.0)
-        .min_inner_size(860.0, 560.0)
+        .inner_size(1160.0, 750.0)
+        .min_inner_size(880.0, 580.0)
         .center()
         .decorations(true)
         .resizable(true);
@@ -144,7 +174,7 @@ fn reposition_overlay(app: &AppHandle, position: &str) {
     if let Some(win) = app.get_webview_window("overlay") {
         let scale = win.scale_factor().unwrap_or(1.0);
         let w = (540.0 * scale) as i32;
-        let h = (130.0 * scale) as i32;
+        let h = (180.0 * scale) as i32;
         let (x, y) = calc_overlay_pos(app, position, w, h);
         let _ = win.set_position(PhysicalPosition::new(x, y));
     }
@@ -158,7 +188,7 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
             if let Ok(win) =
                 WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
                     .title("Keytrace OSD")
-                    .inner_size(540.0, 130.0)
+                    .inner_size(540.0, 180.0)
                     .transparent(true)
                     .decorations(false)
                     .always_on_top(true)
@@ -179,24 +209,30 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
 }
 
 fn handle_key_event(app: &AppHandle, state: &Arc<AppState>, ev: KeyPressEvent) {
-    let (day, total, key_count) = state.store.add(ev.vk);
+    let added = state.store.add(ev.vk);
 
     if app.get_webview_window("main").is_some() {
         let _ = app.emit_to(
             "main",
             "keytrace://tick",
             TickPayload {
-                day,
+                day: added.day,
+                hour: added.hour,
+                hour_count: added.hour_count,
                 vk: ev.vk,
-                total,
-                key_count,
+                is_mouse: added.is_mouse,
+                total: added.total,
+                mouse_total: added.mouse_total,
+                key_count: added.key_count,
             },
         );
     }
 
     if state.osd_enabled.load(Ordering::SeqCst) && app.get_webview_window("overlay").is_some() {
         let cfg = state.store.osd_config();
-        let should_show = if cfg.mode == "all" {
+        let should_show = if ev.is_mouse {
+            cfg.show_mouse
+        } else if cfg.mode == "all" {
             !ev.is_modifier
         } else {
             !ev.is_modifier
@@ -231,30 +267,22 @@ pub fn run() {
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
+            get_osd_config,
             get_platform_info,
             set_layout,
-            set_theme,
+            set_preferences,
             set_osd_config,
             toggle_osd,
+            set_autostart,
+            open_data_folder,
             open_mac_permission_settings,
-            minimize_window,
-            close_window,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
 
-            // Build system tray / macOS menu bar
             let open_item = MenuItem::with_id(app, "open", "打开 Keytrace", true, None::<&str>)?;
             let osd_item =
                 CheckMenuItem::with_id(app, "osd", "录屏按键显示 (OSD)", true, false, None::<&str>)?;
-            let osd_shortcut_only = CheckMenuItem::with_id(
-                app,
-                "osd_shortcuts",
-                "仅显示快捷键（防泄密）",
-                true,
-                state_for_setup.store.osd_config().mode == "shortcuts",
-                None::<&str>,
-            )?;
             let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
             let autostart_item = CheckMenuItem::with_id(
                 app,
@@ -274,7 +302,6 @@ pub fn run() {
                     &open_item,
                     &sep1,
                     &osd_item,
-                    &osd_shortcut_only,
                     &sep2,
                     &autostart_item,
                     &quit_item,
@@ -282,13 +309,12 @@ pub fn run() {
             )?;
 
             let osd_item_clone = osd_item.clone();
-            let osd_mode_clone = osd_shortcut_only.clone();
             let autostart_clone = autostart_item.clone();
             let state_menu = Arc::clone(&state_for_setup);
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Keytrace — 极简离线键盘热力统计")
+                .tooltip("Keytrace — 离线键鼠热力统计与录屏浮层")
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click {
@@ -306,18 +332,6 @@ pub fn run() {
                         let next = !state_menu.osd_enabled.load(Ordering::SeqCst);
                         set_overlay_enabled(app, &state_menu, next);
                         let _ = osd_item_clone.set_checked(next);
-                    }
-                    "osd_shortcuts" => {
-                        let cur = state_menu.store.osd_config().mode;
-                        let next_mode = if cur == "shortcuts" {
-                            "all"
-                        } else {
-                            "shortcuts"
-                        };
-                        state_menu
-                            .store
-                            .set_osd(Some(next_mode.into()), None);
-                        let _ = osd_mode_clone.set_checked(next_mode == "shortcuts");
                     }
                     "autostart" => {
                         let manager = app.autolaunch();
@@ -344,14 +358,12 @@ pub fn run() {
             }
             tray_builder.build(app)?;
 
-            // Start global OS-native keyboard listener
             let handle_listener = handle.clone();
             let state_listener = Arc::clone(&state_for_setup);
             platform::start_listener(move |ev| {
                 handle_key_event(&handle_listener, &state_listener, ev);
             });
 
-            // Open main window unless started with --background
             if !background_only {
                 open_main_window(&handle);
             }
@@ -364,7 +376,6 @@ pub fn run() {
     app.run(move |_app, event| match event {
         RunEvent::ExitRequested { api, .. } => {
             if !state_for_run.quitting.load(Ordering::SeqCst) {
-                // Keep daemon alive with zero windows (0% CPU, minimal RAM)
                 api.prevent_exit();
             } else {
                 state_for_run.store.flush_now();

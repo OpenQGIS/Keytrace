@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="auto" data-palette="terracotta">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -10,7 +10,7 @@
   --bg:#F6F6F5;
   --card:#FFFFFF;
   --border:rgba(0,0,0,.08);
-  --border-strong:rgba(0,0,0,.14);
+  --border-strong:rgba(0,0,0,.15);
   --ink:#18181B;
   --ink-2:#52525B;
   --muted:#8A8A93;
@@ -23,223 +23,517 @@
   --tip-fg:#FAFAFA;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;
 }
+:root[data-palette="forest"]{--accent:#2E7D5B;--accent-deep:#1F5C41;--accent-soft:rgba(46,125,91,.11)}
+:root[data-palette="slate"]{--accent:#3B669C;--accent-deep:#294B75;--accent-soft:rgba(59,102,156,.11)}
+:root[data-palette="mono"]{--accent:#3F3F46;--accent-deep:#18181B;--accent-soft:rgba(63,63,70,.10)}
+
 :root[data-theme="dark"]{
-  --bg:#111112;
-  --card:#171719;
-  --border:rgba(255,255,255,.08);
-  --border-strong:rgba(255,255,255,.16);
-  --ink:#F4F4F5;
-  --ink-2:#A1A1AA;
-  --muted:#71717A;
-  --accent:#E07A55;
-  --accent-deep:#F09A7B;
-  --accent-soft:rgba(224,122,85,.14);
-  --empty:#232326;
-  --plate:#131315;
-  --tip-bg:#F4F4F5;
-  --tip-fg:#111112;
+  --bg:#111112;--card:#171719;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.16);
+  --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--empty:#232326;--plate:#131315;--tip-bg:#F4F4F5;--tip-fg:#111112;
 }
+:root[data-theme="dark"][data-palette="terracotta"]{--accent:#E07A55;--accent-deep:#F2A282;--accent-soft:rgba(224,122,85,.15)}
+:root[data-theme="dark"][data-palette="forest"]{--accent:#4AA97D;--accent-deep:#73C99F;--accent-soft:rgba(74,169,125,.15)}
+:root[data-theme="dark"][data-palette="slate"]{--accent:#6694CC;--accent-deep:#8FB6E6;--accent-soft:rgba(102,148,204,.16)}
+:root[data-theme="dark"][data-palette="mono"]{--accent:#A1A1AA;--accent-deep:#E4E4E7;--accent-soft:rgba(161,161,170,.16)}
+
 @media (prefers-color-scheme:dark){
   :root[data-theme="auto"]{
-    --bg:#111112;
-    --card:#171719;
-    --border:rgba(255,255,255,.08);
-    --border-strong:rgba(255,255,255,.16);
-    --ink:#F4F4F5;
-    --ink-2:#A1A1AA;
-    --muted:#71717A;
-    --accent:#E07A55;
-    --accent-deep:#F09A7B;
-    --accent-soft:rgba(224,122,85,.14);
-    --empty:#232326;
-    --plate:#131315;
-    --tip-bg:#F4F4F5;
-    --tip-fg:#111112;
+    --bg:#111112;--card:#171719;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.16);
+    --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--empty:#232326;--plate:#131315;--tip-bg:#F4F4F5;--tip-fg:#111112;
   }
+  :root[data-theme="auto"][data-palette="terracotta"]{--accent:#E07A55;--accent-deep:#F2A282;--accent-soft:rgba(224,122,85,.15)}
+  :root[data-theme="auto"][data-palette="forest"]{--accent:#4AA97D;--accent-deep:#73C99F;--accent-soft:rgba(74,169,125,.15)}
+  :root[data-theme="auto"][data-palette="slate"]{--accent:#6694CC;--accent-deep:#8FB6E6;--accent-soft:rgba(102,148,204,.16)}
+  :root[data-theme="auto"][data-palette="mono"]{--accent:#A1A1AA;--accent-deep:#E4E4E7;--accent-soft:rgba(161,161,170,.16)}
 }
+
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13.5px/1.4 var(--sans);
   letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-.app{height:100vh;max-width:1200px;margin:0 auto;padding:clamp(8px,1.5vh,14px) clamp(14px,2vw,20px) clamp(10px,2vh,18px);display:flex;flex-direction:column;gap:clamp(8px,1.4vh,12px)}
+button,input{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer}
 
-/* header: flat, native desktop toolbar */
-header{display:flex;align-items:center;gap:10px;height:34px;flex:none}
+.app{height:100vh;max-width:1240px;margin:0 auto;padding:clamp(8px,1.4vh,14px) clamp(14px,2vw,20px) clamp(10px,1.8vh,16px);display:flex;flex-direction:column;gap:clamp(8px,1.3vh,12px)}
+
+/* top bar */
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;height:36px;flex:none}
+.h-left{display:flex;align-items:center;gap:14px;min-width:0}
 .brand{display:flex;align-items:center;gap:8px;flex:none}
-.logo{width:22px;height:22px;display:block;flex:none;opacity:.92}
+.logo{width:22px;height:22px;display:block;flex:none}
 .logo img{width:100%;height:100%;display:block;-webkit-user-drag:none}
 .brand h1{font-size:15px;font-weight:600;letter-spacing:-.02em}
-.drag-fill{flex:1;align-self:stretch}
-.right{display:flex;align-items:center;gap:6px;flex:none}
-.live{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;font-weight:500;margin-right:6px}
+.live{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;font-weight:500}
 .live i{width:6px;height:6px;border-radius:50%;background:#3D9970}
 .live.demo i{background:var(--muted)}
 
-.picker{position:relative}
-.pill,.icon-btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:6px;
-  font-size:12.5px;font-weight:500;color:var(--ink-2);border:1px solid transparent;transition:background .12s,color .12s,border-color .12s}
-.pill:hover,.icon-btn:hover{background:var(--card);color:var(--ink);border-color:var(--border)}
-.pill{background:var(--card);border-color:var(--border);color:var(--ink)}
-.pill:hover{border-color:var(--border-strong)}
-.pill svg{transition:transform .16s;opacity:.65}
-.picker.open .pill svg{transform:rotate(180deg)}
-.icon-btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:rgba(200,90,50,.28)}
-.icon-btn .dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.45}
-.icon-btn.on .dot{opacity:1}
+/* segmented tabs */
+.tabs{display:inline-flex;align-items:center;padding:3px;border-radius:8px;background:var(--plate);border:1px solid var(--border)}
+.tabs button{height:26px;padding:0 12px;border-radius:6px;font-size:12.5px;font-weight:500;color:var(--ink-2);transition:all .12s}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 
-.menu{position:absolute;right:0;top:34px;min-width:204px;padding:5px;border-radius:8px;background:var(--card);z-index:20;
-  display:grid;grid-template-columns:1fr 1fr;gap:2px;border:1px solid var(--border-strong);
-  box-shadow:0 8px 24px rgba(0,0,0,.10);
+.h-right{display:flex;align-items:center;gap:6px;flex:none}
+.seg{display:inline-flex;align-items:center;padding:2px;border-radius:6px;background:var(--plate);border:1px solid var(--border)}
+.seg button{height:24px;padding:0 9px;border-radius:4px;font-size:12px;font-weight:500;color:var(--ink-2);transition:all .12s}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+
+.btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:6px;
+  font-size:12.5px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);transition:all .12s}
+.btn:hover{color:var(--ink);border-color:var(--border-strong)}
+.btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:#fff;border-color:transparent}
+.btn.primary:hover{opacity:.92;color:#fff}
+
+.picker{position:relative}
+.picker svg{transition:transform .16s;opacity:.65}
+.picker.open svg{transform:rotate(180deg)}
+.menu{position:absolute;right:0;top:34px;min-width:206px;padding:5px;border-radius:8px;background:var(--card);z-index:30;
+  display:grid;grid-template-columns:1fr 1fr;gap:2px;border:1px solid var(--border-strong);box-shadow:0 8px 24px rgba(0,0,0,.12);
   opacity:0;transform:translateY(-3px);pointer-events:none;transition:opacity .12s,transform .12s}
 .picker.open .menu{opacity:1;transform:none;pointer-events:auto}
 .menu button{display:flex;width:100%;align-items:center;justify-content:space-between;padding:6px 9px;border-radius:5px;font-size:12.5px;font-weight:500;color:var(--ink-2);white-space:nowrap}
 .menu button:hover{background:var(--bg);color:var(--ink)}
 .menu button.on{color:var(--accent-deep);font-weight:600;background:var(--accent-soft)}
 
-/* native frameless window controls */
-.win-ctrl{display:none;align-items:center;gap:2px;margin-left:6px;padding-left:8px;border-left:1px solid var(--border)}
-body.native .win-ctrl{display:flex}
-.wbtn{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--ink-2);transition:background .12s,color .12s}
-.wbtn:hover{background:var(--border);color:var(--ink)}
-.wbtn.close:hover{background:#D9483B;color:#fff}
-
 .perm-bar{display:none;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:8px;
-  border:1px solid rgba(200,90,50,.25);background:var(--accent-soft);color:var(--accent-deep);font-size:12.5px;font-weight:500;flex:none}
+  border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-deep);font-size:12.5px;font-weight:500;flex:none}
 .perm-bar.show{display:flex}
-.perm-bar button{padding:4px 10px;border-radius:5px;background:var(--accent);color:#fff;font-size:12px;font-weight:500}
-.extra-keys{margin-left:8px;color:var(--accent-deep);cursor:help;border-bottom:1px dashed rgba(200,90,50,.45)}
 
-/* flat crisp surfaces */
-.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:clamp(10px,1.8vh,16px) clamp(14px,2vw,20px) clamp(12px,2vh,18px)}
+/* views */
+.view{display:none;flex:1 1 auto;min-height:0;flex-direction:column;gap:clamp(8px,1.3vh,12px)}
+.view.on{display:flex}
+.view.scroll{overflow-y:auto;padding-right:2px}
+.hide{display:none!important}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:clamp(10px,1.7vh,16px) clamp(14px,1.8vw,20px)}
 .card.kb{flex:1 1 56%;min-height:0;display:flex;flex-direction:column}
 .card.ov{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:clamp(6px,1.2vh,12px);flex:none}
-.title{font-size:clamp(13px,1.9vh,15px);font-weight:600;letter-spacing:-.015em;display:flex;align-items:center;gap:8px;height:20px}
-.sub{color:var(--muted);font-size:clamp(11px,1.5vh,12.5px);font-weight:400;margin-top:2px}
-.stats{display:flex;gap:clamp(18px,2.8vw,32px)}
+.title{font-size:clamp(13px,1.8vh,15px);font-weight:600;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
+.sub{color:var(--muted);font-size:clamp(11px,1.45vh,12.5px);margin-top:2px}
+.stats{display:flex;gap:clamp(16px,2.5vw,30px)}
 .stat{text-align:right}
-.stat b{display:block;font-size:clamp(16px,2.8vh,22px);line-height:1.15;font-weight:600;letter-spacing:-.02em}
-.stat span{color:var(--muted);font-size:clamp(10.5px,1.4vh,12px);font-weight:400}
+.stat b{display:block;font-size:clamp(16px,2.7vh,22px);line-height:1.15;font-weight:600;letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:clamp(10.5px,1.35vh,12px)}
 
 .chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:5px;
   background:var(--accent-soft);color:var(--accent-deep);font-size:12px;font-weight:600}
-.chip svg{opacity:.7}
-.chip:hover svg{opacity:1}
+.extra-keys{margin-left:8px;color:var(--accent-deep);cursor:help;border-bottom:1px dashed var(--accent)}
 
-/* keyboard */
-.board-wrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
+/* keyboard + mouse row */
+.kb-stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.6vw,22px)}
+.board-wrap{flex:1 1 auto;min-width:0;height:100%;display:flex;align-items:center;justify-content:center}
 .plate{background:var(--plate);border:1px solid var(--border);border-radius:calc(var(--u)*.22);padding:calc(var(--u)*.18)}
 .board{position:relative;width:calc(var(--u)*var(--w));height:calc(var(--u)*var(--h))}
-.key{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*.03);
+.key{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*.02);
   border-radius:calc(var(--u)*.11);background:var(--c,var(--empty));color:var(--tc,var(--muted));
-  font-size:clamp(9px,calc(var(--u)*.29),16px);font-weight:600;line-height:1;padding:0 1px calc(var(--u)*.02);
-  overflow:hidden;white-space:nowrap;
-  border:1px solid rgba(0,0,0,.05);
-  box-shadow:inset 0 calc(var(--u)*-.04) 0 rgba(0,0,0,.06);
-  transition:opacity .15s,transform .12s}
-.key.word{font-size:clamp(7px,calc(var(--u)*.20),12px)}
+  font-size:clamp(9px,calc(var(--u)*.28),15px);font-weight:600;line-height:1;padding:0 1px calc(var(--u)*.02);
+  overflow:hidden;white-space:nowrap;border:1px solid rgba(0,0,0,.05);
+  box-shadow:inset 0 calc(var(--u)*-.04) 0 rgba(0,0,0,.06);transition:opacity .15s,transform .12s}
+.key.word{font-size:clamp(7px,calc(var(--u)*.19),11.5px)}
 .key:hover{transform:translateY(-1px)}
-.key span{font-variant-emoji:text}
-.key .n{display:none;font-size:max(10.5px,calc(var(--u)*.19));font-weight:600;opacity:.9}
+.key .n{display:none;font-size:clamp(7.5px,calc(var(--u)*.18),10.5px);font-weight:600;opacity:.88}
+.board.show-counts .key.has-c .n{display:block}
 .key.fn{cursor:default;opacity:.55}
 .key.fn:hover{transform:none}
-.board.has-sel .key:not(.sel){opacity:.48}
+.board.has-sel .key:not(.sel){opacity:.45}
 .key.sel{z-index:2;transform:translateY(calc(var(--u)*-.06)) scale(1.04);box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .key.sel .n{display:block}
 
-/* calendar: scales proportionally with both width AND height */
-.cal{--cell:clamp(6px,min(calc((100vw - 120px)/65),2.1vh),15px);--cgap:clamp(2px,0.35vh,3.5px);
+/* minimalist 2D mouse widget */
+.mouse-wrap{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+.mouse-body{width:clamp(74px,7.5vw,96px);padding:6px;border-radius:26px 26px 32px 32px;background:var(--plate);border:1px solid var(--border);
+  display:grid;grid-template-columns:1fr 20px 1fr;grid-template-rows:46px 22px 22px;gap:4px}
+.mbtn{border-radius:6px;background:var(--c,var(--empty));color:var(--tc,var(--muted));border:1px solid rgba(0,0,0,.05);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:600;line-height:1.1;transition:transform .12s}
+.mbtn:hover{transform:translateY(-1px)}
+.mbtn.ml{grid-column:1;grid-row:1/3;border-radius:20px 5px 5px 5px}
+.mbtn.mr{grid-column:3;grid-row:1/3;border-radius:5px 20px 5px 5px}
+.mbtn.mw-u{grid-column:2;grid-row:1;border-radius:8px 8px 3px 3px;font-size:9px}
+.mbtn.mm{grid-column:2;grid-row:2;border-radius:4px;font-size:9px}
+.mbtn.mw-d{grid-column:2;grid-row:3;border-radius:3px 3px 8px 8px;font-size:9px}
+.mbtn.mx1{grid-column:1;grid-row:3;border-radius:5px 5px 5px 14px;font-size:9px}
+.mbtn.mx2{grid-column:3;grid-row:3;border-radius:5px 5px 14px 5px;font-size:9px}
+.mbtn .mn{font-size:9px;opacity:.85;display:none}
+.mouse-wrap.show-counts .mbtn.has-c .mn{display:block}
+.mouse-lbl{font-size:11px;color:var(--muted)}
+
+/* calendar */
+.cal{--cell:clamp(6px,min(calc((100vw - 120px)/65),2.1vh),14.5px);--cgap:clamp(2px,0.35vh,3.5px);
   display:grid;grid-template-columns:30px auto;column-gap:8px;justify-content:center}
 .months{grid-column:2;display:grid;grid-template-columns:repeat(53,var(--cell));gap:var(--cgap);height:clamp(14px,2.2vh,18px);font-size:clamp(10px,1.4vh,11.5px);font-weight:500;color:var(--muted)}
 .months span{white-space:nowrap}
 .wdays{display:grid;grid-template-rows:repeat(7,var(--cell));gap:var(--cgap);font-size:clamp(9.5px,1.35vh,11px);font-weight:500;color:var(--muted)}
 .wdays span{display:flex;align-items:center;line-height:1}
 .grid{display:grid;grid-template-rows:repeat(7,var(--cell));grid-auto-flow:column;grid-auto-columns:var(--cell);gap:var(--cgap)}
-.day{width:var(--cell);height:var(--cell);border-radius:clamp(2px,0.3vh,3px);background:var(--empty);transition:transform .1s}
-.day.future{visibility:hidden}
-.day:not(.future):hover{transform:scale(1.25)}
+.day{width:var(--cell);height:var(--cell);border-radius:clamp(2px,0.3vh,3px);background:var(--empty);cursor:pointer;transition:transform .1s}
+.day.future{visibility:hidden;cursor:default}
+.day.sel-day{outline:2px solid var(--ink);outline-offset:1px}
+.day:not(.future):hover{transform:scale(1.28)}
 
-.tip{position:fixed;z-index:50;pointer-events:none;display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:7px;
-  background:var(--tip-bg);color:var(--tip-fg);font-size:13px;font-weight:500;white-space:nowrap;line-height:1.2;
-  box-shadow:0 6px 16px rgba(0,0,0,.22);
-  transform:translate(-50%,calc(-100% - 8px));opacity:0;transition:opacity .1s}
+/* trends tab */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;flex:none}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 16px}
+.kpi .kl{font-size:12px;color:var(--muted)}
+.kpi .kv{font-size:22px;font-weight:600;letter-spacing:-.02em;margin-top:4px}
+.kpi .ks{font-size:11.5px;color:var(--ink-2);margin-top:2px}
+.chart-main{flex:1 1 42%;min-height:170px;display:flex;flex-direction:column}
+.svg-box{flex:1 1 auto;min-height:0;width:100%;position:relative}
+.svg-box svg{width:100%;height:100%;display:block}
+.trend-bottom{flex:1 1 38%;min-height:170px;display:grid;grid-template-columns:1.15fr 1fr;gap:10px}
+.trend-bottom .card{display:flex;flex-direction:column;min-height:0}
+.rank-list{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+.rank-row{display:grid;grid-template-columns:64px 1fr 56px;align-items:center;gap:10px;font-size:12.5px}
+.rank-k{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-bar{height:8px;border-radius:4px;background:var(--plate);overflow:hidden}
+.rank-fill{height:100%;border-radius:4px;background:var(--accent)}
+.rank-v{text-align:right;color:var(--ink-2);font-weight:500}
+
+/* osd tab */
+.osd-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
+.osd-preview-card{display:flex;flex-direction:column;gap:12px}
+.desktop-mock{flex:1 1 auto;min-height:220px;border-radius:8px;background:var(--plate);border:1px solid var(--border);
+  position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:24px}
+.desktop-mock.pos-bottom-left{justify-content:flex-start}
+.desktop-mock.pos-bottom-center{justify-content:center}
+.desktop-mock.pos-bottom-right{justify-content:flex-end}
+.mock-stack{display:flex;flex-direction:column;gap:6px;align-items:inherit}
+.mock-pill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;font-weight:600;border:1px solid rgba(255,255,255,.12)}
+.mock-pill.st-dark{background:rgba(20,20,22,.9);color:#F4F4F5}
+.mock-pill.st-light{background:rgba(255,255,255,.94);color:#18181B;border-color:rgba(0,0,0,.12);box-shadow:0 6px 18px rgba(0,0,0,.1)}
+.mock-pill.st-contrast{background:#000;color:#FFF;border-color:rgba(255,255,255,.35)}
+.mock-pill.sz-sm{font-size:12px;padding:5px 9px}
+.mock-pill.sz-md{font-size:15px;padding:7px 12px}
+.mock-pill.sz-lg{font-size:18px;padding:9px 15px}
+.mock-cap{padding:2px 6px;border-radius:4px;background:rgba(128,128,128,.22)}
+.mock-cap.mod{background:var(--accent-soft);color:var(--accent-deep)}
+.mock-pill.st-dark .mock-cap.mod,.mock-pill.st-contrast .mock-cap.mod{background:rgba(224,122,85,.25);color:#F4B094}
+
+.form-list{display:flex;flex-direction:column;gap:14px}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.frow:last-child{border-bottom:0;padding-bottom:0}
+.flabel{font-size:13px;font-weight:500}
+.fdesc{font-size:11.5px;color:var(--muted);margin-top:2px}
+.switch{width:36px;height:20px;border-radius:999px;background:var(--empty);border:1px solid var(--border-strong);position:relative;transition:background .15s;flex:none}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.switch.on{background:var(--accent);border-color:var(--accent)}
+.switch.on::after{transform:translateX(16px)}
+
+/* settings tab */
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.palettes{display:flex;gap:8px}
+.pal-btn{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);font-size:12px;font-weight:500;color:var(--ink-2)}
+.pal-btn i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.pal-btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
+.path-box{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--ink-2);background:var(--plate);padding:6px 10px;border-radius:6px;border:1px solid var(--border);word-break:break-all;margin-top:6px}
+
+/* tooltip */
+.tip{position:fixed;z-index:60;pointer-events:none;display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:7px;
+  background:var(--tip-bg);color:var(--tip-fg);font-size:12.5px;font-weight:500;white-space:nowrap;line-height:1.2;
+  box-shadow:0 6px 16px rgba(0,0,0,.22);transform:translate(-50%,calc(-100% - 8px));opacity:0;transition:opacity .1s}
 .tip.show{opacity:1}
 .tip .cap{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:4px;
   background:var(--accent);color:#fff;font-size:12px;font-weight:600}
-.tip .dim{opacity:.65;font-weight:400;font-size:12px}
+.tip .dim{opacity:.68;font-weight:400;font-size:11.5px}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <div class="brand pywebview-drag-region" data-tauri-drag-region>
-      <div class="logo"><img src="icon.png" alt=""></div>
-      <h1 data-tauri-drag-region>Keytrace</h1>
-    </div>
-    <div class="drag-fill pywebview-drag-region" data-tauri-drag-region></div>
-    <div class="right">
+    <div class="h-left">
+      <div class="brand">
+        <div class="logo"><img src="icon.png" alt=""></div>
+        <h1>Keytrace</h1>
+      </div>
+      <div class="tabs" id="navTabs">
+        <button data-tab="heat" class="on">热力</button>
+        <button data-tab="trend">趋势</button>
+        <button data-tab="osd">浮层</button>
+        <button data-tab="settings">设置</button>
+      </div>
       <div class="live" id="live"><i></i><span>记录中</span></div>
-      <button class="icon-btn" id="osdBtn" title="开启/关闭录屏按键悬浮显示（关闭即销毁，不占后台功耗）"><span class="dot"></span><span>录屏浮层</span></button>
-      <button class="icon-btn" id="themeBtn" title="切换浅色 / 深色 / 跟随系统">自动</button>
+    </div>
+
+    <div class="h-right">
+      <!-- Heat tab controls -->
+      <div class="seg" id="heatRangeSeg">
+        <button data-range="day" class="on">单日</button>
+        <button data-range="7d">7天</button>
+        <button data-range="30d">30天</button>
+        <button data-range="all">全部</button>
+      </div>
+      <button class="btn" id="countsBtn" title="在键帽和鼠标上直接显示具体次数">显数</button>
       <div class="picker" id="picker">
-        <button class="pill" id="pickerBtn"><span id="layoutName">68 键</span>
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+        <button class="btn" id="pickerBtn"><span id="layoutName">68 键</span>
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
         </button>
         <div class="menu" id="menu"></div>
       </div>
-      <div class="win-ctrl">
-        <button class="wbtn" id="btnMin" title="最小化">
-          <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6h8"/></svg>
-        </button>
-        <button class="wbtn close" id="btnClose" title="关闭窗口（后台继续统计）">
-          <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>
-        </button>
+
+      <!-- Trend tab controls -->
+      <div class="seg hide" id="trendUnitSeg">
+        <button data-unit="day" class="on">按天</button>
+        <button data-unit="week">按周</button>
+        <button data-unit="month">按月</button>
+        <button data-unit="year">按年</button>
       </div>
+
+      <!-- OSD tab controls -->
+      <button class="btn hide" id="osdHeaderBtn">开启录屏浮层</button>
     </div>
   </header>
 
   <div class="perm-bar" id="permBar">
-    <span>macOS 需要授予「输入监控」权限才能统计全局按键与显示录屏浮层。</span>
-    <button id="permBtn">前往系统设置授权</button>
+    <span>macOS 需要授予「输入监控」权限才能统计全局键鼠与显示录屏浮层。</span>
+    <button class="btn primary" id="permBtn">前往系统设置授权</button>
   </div>
 
-  <section class="card kb" id="kbCard">
-    <div class="head">
-      <div>
-        <div class="title">键盘热力</div>
-        <div class="sub" id="kbSub"></div>
+  <!-- TAB 1: HEATMAP -->
+  <main class="view on" id="view-heat">
+    <section class="card kb" id="kbCard">
+      <div class="head">
+        <div>
+          <div class="title">键鼠热力 <span id="dayResetChip"></span></div>
+          <div class="sub" id="kbSub"></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="kTotal">0</b><span>键盘按键</span></div>
+          <div class="stat"><b id="mTotal">0</b><span>鼠标操作</span></div>
+          <div class="stat"><b id="kTop">—</b><span>最常用</span></div>
+        </div>
       </div>
-      <div class="stats">
-        <div class="stat"><b id="kTotal">0</b><span>当日按键</span></div>
-        <div class="stat"><b id="kTop">—</b><span>最常用</span></div>
+      <div class="kb-stage">
+        <div class="board-wrap" id="boardWrap">
+          <div class="plate"><div class="board" id="board"></div></div>
+        </div>
+        <div class="mouse-wrap" id="mouseWrap">
+          <div class="mouse-body" id="mouseBody">
+            <button class="mbtn ml" data-mvk="1001"><span>左</span><span class="mn"></span></button>
+            <button class="mbtn mw-u" data-mvk="1006"><span>↑</span><span class="mn"></span></button>
+            <button class="mbtn mr" data-mvk="1002"><span>右</span><span class="mn"></span></button>
+            <button class="mbtn mm" data-mvk="1003"><span>中</span><span class="mn"></span></button>
+            <button class="mbtn mx1" data-mvk="1004"><span>侧1</span><span class="mn"></span></button>
+            <button class="mbtn mw-d" data-mvk="1007"><span>↓</span><span class="mn"></span></button>
+            <button class="mbtn mx2" data-mvk="1005"><span>侧2</span><span class="mn"></span></button>
+          </div>
+          <span class="mouse-lbl">鼠标</span>
+        </div>
       </div>
-    </div>
-    <div class="board-wrap" id="boardWrap">
-      <div class="plate"><div class="board" id="board"></div></div>
-    </div>
-  </section>
+    </section>
 
-  <section class="card ov">
-    <div class="head">
-      <div>
-        <div class="title">总览 <span id="keyChip"></span></div>
-        <div class="sub" id="ovSub">过去一年 · 每日按键总次数</div>
+    <section class="card ov">
+      <div class="head">
+        <div>
+          <div class="title">过去一年活跃度 <span id="keyChip"></span></div>
+          <div class="sub" id="ovSub">点击日期可查看当天热力 · 点击键帽可查看单键全年趋势</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="sTotal">0</b><span>累计</span></div>
+          <div class="stat"><b id="sAvg">0</b><span>日均</span></div>
+          <div class="stat"><b id="sMax">0</b><span>最高单日</span></div>
+        </div>
       </div>
-      <div class="stats">
-        <div class="stat"><b id="sTotal">0</b><span>累计</span></div>
-        <div class="stat"><b id="sAvg">0</b><span>日均</span></div>
-        <div class="stat"><b id="sMax">0</b><span>最高单日</span></div>
+      <div class="cal">
+        <div class="months" id="months"></div>
+        <div class="wdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        <div class="grid" id="grid"></div>
       </div>
+    </section>
+  </main>
+
+  <!-- TAB 2: TRENDS -->
+  <main class="view" id="view-trend">
+    <div class="kpi-row">
+      <div class="kpi"><div class="kl">周期键盘敲击</div><div class="kv" id="tKeySum">0</div><div class="ks" id="tKeySub">—</div></div>
+      <div class="kpi"><div class="kl">周期鼠标操作</div><div class="kv" id="tMouseSum">0</div><div class="ks" id="tMouseSub">含左/右/中键与滚轮</div></div>
+      <div class="kpi"><div class="kl">活跃日均</div><div class="kv" id="tAvg">0</div><div class="ks" id="tActiveDays">0 个活跃日</div></div>
+      <div class="kpi"><div class="kl">周期峰值</div><div class="kv" id="tPeak">0</div><div class="ks" id="tPeakLabel">—</div></div>
     </div>
-    <div class="cal">
-      <div class="months" id="months"></div>
-      <div class="wdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-      <div class="grid" id="grid"></div>
+
+    <section class="card chart-main">
+      <div class="head">
+        <div>
+          <div class="title" id="trendChartTitle">每日活跃趋势</div>
+          <div class="sub" id="trendChartSub">键盘 + 鼠标总操作量（虚线为周期均值）</div>
+        </div>
+      </div>
+      <div class="svg-box" id="trendSvgBox"></div>
+    </section>
+
+    <div class="trend-bottom">
+      <section class="card">
+        <div class="head">
+          <div>
+            <div class="title">24 小时活跃节律</div>
+            <div class="sub" id="hourSub">00:00 – 23:00 各时段分布</div>
+          </div>
+          <div class="seg" id="hourScopeSeg">
+            <button data-hscope="today" class="on">今天</button>
+            <button data-hscope="all">累计</button>
+          </div>
+        </div>
+        <div class="svg-box" id="hourSvgBox"></div>
+      </section>
+
+      <section class="card">
+        <div class="head">
+          <div>
+            <div class="title">高频按键排行</div>
+            <div class="sub">当前统计周期 Top 10</div>
+          </div>
+          <div class="seg" id="rankScopeSeg">
+            <button data-rscope="key" class="on">键盘</button>
+            <button data-rscope="mouse">鼠标</button>
+          </div>
+        </div>
+        <div class="rank-list" id="rankList"></div>
+      </section>
     </div>
-  </section>
+  </main>
+
+  <!-- TAB 3: OSD OVERLAY -->
+  <main class="view" id="view-osd">
+    <div class="osd-grid">
+      <section class="card osd-preview-card">
+        <div class="head" style="margin-bottom:0">
+          <div>
+            <div class="title">实时预览</div>
+            <div class="sub">模拟屏幕停靠位置与键帽样式（关闭浮层即销毁窗口，0 后台功耗）</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn" id="mockKeyBtn">模拟快捷键</button>
+            <button class="btn" id="mockMouseBtn">模拟鼠标</button>
+          </div>
+        </div>
+        <div class="desktop-mock pos-bottom-center" id="desktopMock">
+          <div class="mock-stack" id="mockStack"></div>
+        </div>
+      </section>
+
+      <section class="card scroll">
+        <div class="form-list">
+          <div class="frow">
+            <div><div class="flabel">开启录屏按键浮层</div><div class="fdesc">透明置顶、鼠标穿透、不抢焦点</div></div>
+            <button class="switch" id="osdSwitch"></button>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">键盘显示范围</div><div class="fdesc">“仅快捷键”可防止录屏暴露密码或普通打字</div></div>
+            <div class="seg" id="osdModeSeg">
+              <button data-val="shortcuts" class="on">仅快捷键</button>
+              <button data-val="all">全按键</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">显示鼠标操作</div><div class="fdesc">包含左键、右键、中键、侧键与滚轮方向</div></div>
+            <button class="switch on" id="osdMouseSwitch"></button>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">屏幕停靠位置</div><div class="fdesc">主显示器底部安全区</div></div>
+            <div class="seg" id="osdPosSeg">
+              <button data-val="bottom-left">左下</button>
+              <button data-val="bottom-center" class="on">中下</button>
+              <button data-val="bottom-right">右下</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">浮层配色风格</div><div class="fdesc">适配浅色/深色演示画面</div></div>
+            <div class="seg" id="osdStyleSeg">
+              <button data-val="dark" class="on">深色</button>
+              <button data-val="light">浅色</button>
+              <button data-val="contrast">高对比</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">键帽字号</div><div class="fdesc">根据录屏分辨率选择</div></div>
+            <div class="seg" id="osdSizeSeg">
+              <button data-val="sm">小</button>
+              <button data-val="md" class="on">中</button>
+              <button data-val="lg">大</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">停留时长</div><div class="fdesc" id="osdDurText">1.5 秒后自动淡出</div></div>
+            <input type="range" id="osdDurRange" min="600" max="4000" step="100" value="1500" style="width:130px;accent-color:var(--accent)">
+          </div>
+          <div class="frow">
+            <div><div class="flabel">队列模式</div><div class="fdesc">单条干净不挡画面，多条可保留最近 3 次操作</div></div>
+            <div class="seg" id="osdQueueSeg">
+              <button data-val="single" class="on">单条覆盖</button>
+              <button data-val="stack">多条队列</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- TAB 4: SETTINGS -->
+  <main class="view scroll" id="view-settings">
+    <div class="settings-grid">
+      <section class="card">
+        <div class="head"><div class="title">外观与标注</div></div>
+        <div class="form-list">
+          <div class="frow">
+            <div><div class="flabel">明暗模式</div><div class="fdesc">支持跟随系统自动切换</div></div>
+            <div class="seg" id="themeSeg">
+              <button data-val="auto" class="on">自动</button>
+              <button data-val="light">浅色</button>
+              <button data-val="dark">深色</button>
+            </div>
+          </div>
+          <div class="frow" style="flex-direction:column;align-items:stretch">
+            <div><div class="flabel">主题色板</div><div class="fdesc">热力图、贡献格与趋势图全局同步</div></div>
+            <div class="palettes" id="paletteGroup" style="margin-top:8px">
+              <button class="pal-btn on" data-pal="terracotta"><i style="background:#C85A32"></i>陶土</button>
+              <button class="pal-btn" data-pal="forest"><i style="background:#2E7D5B"></i>松墨</button>
+              <button class="pal-btn" data-pal="slate"><i style="background:#3B669C"></i>石板</button>
+              <button class="pal-btn" data-pal="mono"><i style="background:#3F3F46"></i>纯墨</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">键帽标注风格</div><div class="fdesc">自定义修饰键显示方式</div></div>
+            <div class="seg" id="keyStyleSeg">
+              <button data-val="auto" class="on">自动</button>
+              <button data-val="win">Win</button>
+              <button data-val="mac-sym">⌘⌥</button>
+              <button data-val="mac-text">Cmd</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">键帽直接显示次数</div><div class="fdesc">在每个有记录的键帽上显示具体数字</div></div>
+            <button class="switch" id="setCountsSwitch"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="head"><div class="title">系统与离线隐私</div></div>
+        <div class="form-list">
+          <div class="frow">
+            <div><div class="flabel">开机自动启动</div><div class="fdesc">开机后静默后台统计，不弹主窗口</div></div>
+            <button class="switch" id="autostartSwitch"></button>
+          </div>
+          <div class="frow" style="flex-direction:column;align-items:stretch">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div><div class="flabel">本地数据存储（100% 离线）</div><div class="fdesc">仅存每日键鼠次数与小时汇总，不记内容与顺序</div></div>
+              <div style="display:flex;gap:6px">
+                <button class="btn" id="openDirBtn">打开目录</button>
+                <button class="btn" id="exportBtn">导出 JSON</button>
+              </div>
+            </div>
+            <div class="path-box" id="dataPathBox">便携预览模式（未连接后台）</div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">安全与功耗声明</div><div class="fdesc">零网络请求 · 零本地端口 · 不监听鼠标移动 · 关窗即销毁 WebView</div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
 </div>
 <div class="tip" id="tip"></div>
-
 <script src="app.js"></script>
 </body>
 </html>
