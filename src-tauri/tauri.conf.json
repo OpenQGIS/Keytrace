@@ -17,11 +17,23 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/icon.ico",
       "icons/icon.png"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEwNjY2ODQ1NjA5QzdDMTgKUldRWWZKeGdSV2htRU1SRUIwb2JUMmNKaytQM0IrbnJQUndWMzNOOENPUk4vQ2N3SE1pcGlPamwK",
+      "endpoints": [
+        "https://github.com/OpenQGIS/Keytrace/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

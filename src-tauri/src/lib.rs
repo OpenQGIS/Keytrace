@@ -1,6 +1,7 @@
 mod keys;
 mod platform;
 mod store;
+mod updater;
 
 use keys::{is_standalone_action_vk, KeyPressEvent};
 use serde::Serialize;
@@ -16,10 +17,10 @@ use tauri::{
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
-struct AppState {
-    store: Arc<Store>,
+pub(crate) struct AppState {
+    pub(crate) store: Arc<Store>,
     osd_enabled: AtomicBool,
-    quitting: AtomicBool,
+    pub(crate) quitting: AtomicBool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -41,6 +42,7 @@ struct PlatformInfo {
     has_permission: bool,
     osd_enabled: bool,
     autostart: bool,
+    version: String,
 }
 
 #[tauri::command]
@@ -61,6 +63,7 @@ fn get_platform_info(app: AppHandle, state: State<'_, Arc<AppState>>) -> Platfor
         has_permission: platform::has_input_permission(),
         osd_enabled: state.osd_enabled.load(Ordering::SeqCst),
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
+        version: app.package_info().version.to_string(),
     }
 }
 
@@ -80,6 +83,7 @@ fn set_preferences(
     key_style: Option<String>,
     show_counts: Option<bool>,
     track_mouse: Option<bool>,
+    auto_check_update: Option<bool>,
     state: State<'_, Arc<AppState>>,
 ) {
     state.store.set_preferences(
@@ -91,6 +95,7 @@ fn set_preferences(
         key_style,
         show_counts,
         track_mouse,
+        auto_check_update,
     );
 }
 
@@ -308,6 +313,7 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec!["--background"]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
@@ -321,6 +327,9 @@ pub fn run() {
             open_data_folder,
             open_style_folder,
             open_mac_permission_settings,
+            updater::check_update,
+            updater::download_and_install_update,
+            updater::open_release_page,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

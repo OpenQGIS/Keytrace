@@ -1,4 +1,4 @@
-# Keytrace（键迹）
+# Keytrace（键痕）
 
 极简、100% 离线、后台零功耗的跨平台键盘热力统计与录屏按键显示工具（Windows / macOS）。
 
@@ -32,3 +32,7 @@ cargo tauri build
 ## macOS 权限说明
 
 首次在 macOS 上运行时，需在「系统设置 → 隐私与安全性 → 输入监控」中勾选 **Keytrace**，主界面会自动检测并提供一键跳转按钮。
+
+## 产品路线图
+
+查看完整开发排期与甘特图请见 [ROADMAP.md](./ROADMAP.md)。
