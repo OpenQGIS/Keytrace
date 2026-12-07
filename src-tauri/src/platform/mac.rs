@@ -1,0 +1,238 @@
+use crate::keys::{is_modifier_vk, vk_to_osd_label, KeyPressEvent, Modifiers};
+use core_foundation::runloop::{kCFRunLoopCommonModes, CFRunLoop};
+use core_graphics::event::{
+    CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
+    CGEventType, EventField,
+};
+use std::collections::HashSet;
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+
+extern "C" {
+    fn CGPreflightListenEventAccess() -> bool;
+    fn CGRequestListenEventAccess() -> bool;
+}
+
+pub fn has_input_permission() -> bool {
+    unsafe { CGPreflightListenEventAccess() }
+}
+
+pub fn open_permission_settings() {
+    unsafe {
+        let _ = CGRequestListenEventAccess();
+    }
+    let _ = Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+        .spawn();
+}
+
+/// Map macOS virtual keycodes (Carbon HIToolbox Events.h) to canonical VK codes.
+fn mac_keycode_to_vk(code: u16) -> Option<u16> {
+    let vk = match code {
+        0x00 => b'A' as u16,
+        0x01 => b'S' as u16,
+        0x02 => b'D' as u16,
+        0x03 => b'F' as u16,
+        0x04 => b'H' as u16,
+        0x05 => b'G' as u16,
+        0x06 => b'Z' as u16,
+        0x07 => b'X' as u16,
+        0x08 => b'C' as u16,
+        0x09 => b'V' as u16,
+        0x0B => b'B' as u16,
+        0x0C => b'Q' as u16,
+        0x0D => b'W' as u16,
+        0x0E => b'E' as u16,
+        0x0F => b'R' as u16,
+        0x10 => b'Y' as u16,
+        0x11 => b'T' as u16,
+        0x12 => b'1' as u16,
+        0x13 => b'2' as u16,
+        0x14 => b'3' as u16,
+        0x15 => b'4' as u16,
+        0x16 => b'6' as u16,
+        0x17 => b'5' as u16,
+        0x18 => 0xBB, // =
+        0x19 => b'9' as u16,
+        0x1A => b'7' as u16,
+        0x1B => 0xBD, // -
+        0x1C => b'8' as u16,
+        0x1D => b'0' as u16,
+        0x1E => 0xDD, // ]
+        0x1F => b'O' as u16,
+        0x20 => b'U' as u16,
+        0x21 => 0xDB, // [
+        0x22 => b'I' as u16,
+        0x23 => b'P' as u16,
+        0x24 => 0x0D, // Return
+        0x25 => b'L' as u16,
+        0x26 => b'J' as u16,
+        0x27 => 0xDE, // '
+        0x28 => b'K' as u16,
+        0x29 => 0xBA, // ;
+        0x2A => 0xDC, // \
+        0x2B => 0xBC, // ,
+        0x2C => 0xBF, // /
+        0x2D => b'N' as u16,
+        0x2E => b'M' as u16,
+        0x2F => 0xBE, // .
+        0x30 => 0x09, // Tab
+        0x31 => 0x20, // Space
+        0x32 => 0xC0, // `
+        0x33 => 0x08, // Backspace (Delete)
+        0x35 => 0x1B, // Esc
+        0x36 => 0x5C, // RCommand -> RWin
+        0x37 => 0x5B, // LCommand -> LWin
+        0x38 => 0xA0, // LShift
+        0x39 => 0x14, // CapsLock
+        0x3A => 0xA4, // LOption -> LAlt
+        0x3B => 0xA2, // LControl -> LCtrl
+        0x3C => 0xA1, // RShift
+        0x3D => 0xA5, // ROption -> RAlt
+        0x3E => 0xA3, // RControl -> RCtrl
+        0x41 => 0x6E, // Num.
+        0x43 => 0x6A, // Num*
+        0x45 => 0x6B, // Num+
+        0x47 => 0x90, // Clear / NumLock
+        0x4B => 0x6F, // Num/
+        0x4C => 0x6C, // NumEnter
+        0x4E => 0x6D, // Num-
+        0x52 => 0x60, // Num0
+        0x53 => 0x61,
+        0x54 => 0x62,
+        0x55 => 0x63,
+        0x56 => 0x64,
+        0x57 => 0x65,
+        0x58 => 0x66,
+        0x59 => 0x67,
+        0x5B => 0x68,
+        0x5C => 0x69,
+        0x60 => 0x74, // F5
+        0x61 => 0x75, // F6
+        0x62 => 0x76, // F7
+        0x63 => 0x72, // F3
+        0x64 => 0x77, // F8
+        0x65 => 0x78, // F9
+        0x67 => 0x7A, // F11
+        0x6D => 0x79, // F10
+        0x6F => 0x7B, // F12
+        0x72 => 0x2D, // Ins / Help
+        0x73 => 0x24, // Home
+        0x74 => 0x21, // PgUp
+        0x75 => 0x2E, // Forward Delete
+        0x76 => 0x73, // F4
+        0x77 => 0x23, // End
+        0x78 => 0x71, // F2
+        0x79 => 0x22, // PgDn
+        0x7A => 0x70, // F1
+        0x7B => 0x25, // Left
+        0x7C => 0x27, // Right
+        0x7D => 0x28, // Down
+        0x7E => 0x26, // Up
+        _ => return None,
+    };
+    Some(vk)
+}
+
+fn flags_to_modifiers(flags: CGEventFlags) -> Modifiers {
+    Modifiers {
+        ctrl: flags.contains(CGEventFlags::CGEventFlagControl),
+        alt: flags.contains(CGEventFlags::CGEventFlagAlternate),
+        shift: flags.contains(CGEventFlags::CGEventFlagShift),
+        meta: flags.contains(CGEventFlags::CGEventFlagCommand),
+    }
+}
+
+fn modifier_flag_for_mac_code(code: u16) -> Option<CGEventFlags> {
+    match code {
+        0x36 | 0x37 => Some(CGEventFlags::CGEventFlagCommand),
+        0x38 | 0x3C => Some(CGEventFlags::CGEventFlagShift),
+        0x3A | 0x3D => Some(CGEventFlags::CGEventFlagAlternate),
+        0x3B | 0x3E => Some(CGEventFlags::CGEventFlagControl),
+        0x39 => Some(CGEventFlags::CGEventFlagAlphaShift),
+        _ => None,
+    }
+}
+
+pub fn start_listener<F>(on_key: F)
+where
+    F: Fn(KeyPressEvent) + Send + Sync + 'static,
+{
+    let cb = Arc::new(on_key);
+    let pressed = Arc::new(Mutex::new(HashSet::<u16>::new()));
+
+    std::thread::spawn(move || {
+        let cb_clone = Arc::clone(&cb);
+        let pressed_clone = Arc::clone(&pressed);
+
+        let tap = CGEventTap::new(
+            CGEventTapLocation::HID,
+            CGEventTapPlacement::HeadInsertEventTap,
+            CGEventTapOptions::ListenOnly,
+            vec![
+                CGEventType::KeyDown,
+                CGEventType::KeyUp,
+                CGEventType::FlagsChanged,
+            ],
+            move |_proxy, etype, event| {
+                let code = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) as u16;
+                let Some(vk) = mac_keycode_to_vk(code) else {
+                    return None;
+                };
+                let flags = event.get_flags();
+                let mods = flags_to_modifiers(flags);
+
+                match etype {
+                    CGEventType::KeyDown => {
+                        let is_repeat =
+                            event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0;
+                        if !is_repeat {
+                            cb_clone(KeyPressEvent {
+                                vk,
+                                label: vk_to_osd_label(vk, true),
+                                is_modifier: is_modifier_vk(vk),
+                                modifiers: mods,
+                                is_mac: true,
+                            });
+                        }
+                    }
+                    CGEventType::FlagsChanged => {
+                        if let Some(flag) = modifier_flag_for_mac_code(code) {
+                            let is_down = flags.contains(flag);
+                            let mut set = pressed_clone.lock().unwrap();
+                            if is_down {
+                                if set.insert(vk) {
+                                    drop(set);
+                                    cb_clone(KeyPressEvent {
+                                        vk,
+                                        label: vk_to_osd_label(vk, true),
+                                        is_modifier: is_modifier_vk(vk),
+                                        modifiers: mods,
+                                        is_mac: true,
+                                    });
+                                }
+                            } else {
+                                set.remove(&vk);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                None
+            },
+        );
+
+        if let Ok(tap) = tap {
+            unsafe {
+                let loop_source = tap
+                    .mach_port
+                    .create_runloop_source(0)
+                    .expect("runloop source");
+                let current_loop = CFRunLoop::get_current();
+                current_loop.add_source(&loop_source, kCFRunLoopCommonModes);
+                tap.enable();
+                CFRunLoop::run_current();
+            }
+        }
+    });
+}
