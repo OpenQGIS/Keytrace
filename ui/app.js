@@ -193,6 +193,7 @@ const state = {
   today: iso(new Date()),
   selectedDay: null,
   heatRange: "day", // "day" | "7d" | "30d" | "all"
+  heatView: safeGet("kt.heatView", "kb"), // "kb" | "mouse" | "both"
   ovStyle: safeGet("kt.ovStyle", "grid"), // "grid" | "bar" | "line"
   ovPeriod: safeGet("kt.ovPeriod", "1y"), // "24h" | "7d" | "30d" | "1y"
   trendUnit: "day", // "day" | "week" | "month" | "year"
@@ -278,7 +279,13 @@ function applyAppearance() {
   $("autoUpdateSwitch").classList.toggle("on", state.autoCheckUpdate);
   $("board").classList.toggle("show-counts", state.showCounts);
   $("mouseWrap").classList.toggle("show-counts", state.showCounts);
-  $("mouseWrap").classList.toggle("hide", !state.trackMouse);
+  const effView = state.trackMouse ? state.heatView : "kb";
+  $("heatViewSeg").classList.toggle("hide", !state.trackMouse);
+  document.querySelectorAll("#heatViewSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === effView));
+  $("kbTitle").textContent = effView === "mouse" ? "鼠标热力" : effView === "both" ? "键鼠热力" : "键盘热力";
+  $("boardWrap").classList.toggle("hide", effView === "mouse");
+  $("mouseWrap").classList.toggle("hide", effView === "kb");
+  $("mouseWrap").classList.toggle("solo", effView === "mouse");
   $("mTotalStat").classList.toggle("hide", !state.trackMouse);
   $("kpiMouse").classList.toggle("hide", !state.trackMouse);
   $("kpiRow").classList.toggle("no-mouse", !state.trackMouse);
@@ -494,6 +501,13 @@ $("heatRangeSeg").onclick = e => {
   document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === state.heatRange));
   paintHeat();
 };
+$("heatViewSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.heatView = b.dataset.val; safeSet("kt.heatView", state.heatView);
+  applyAppearance();
+  sizeBoard();
+  paintHeat();
+};
 
 /* ---------- aggregate counts for heat tab ---------- */
 function activeHeatBuckets() {
@@ -612,6 +626,14 @@ function paintBoard() {
       val.classList.toggle("has-c", c > 0);
     }
   });
+  // Dedicated mouse breakdown bars when in solo mouse view
+  const mOrder = [1001, 1002, 1003, 1006, 1007, 1005, 1004];
+  const mDenom = Math.max(1, mMax);
+  $("mouseDetail").innerHTML = mOrder.map(vk => {
+    const c = mouse[vk] || 0;
+    const pct = mTotal ? Math.round(c / mTotal * 100) : 0;
+    return `<div class="md-row"><span class="md-name">${MOUSE_NAMES[vk]}</span><div class="md-bar"><div class="md-fill" style="width:${(c / mDenom * 100).toFixed(1)}%"></div></div><span class="md-val">${fmt(c)} <small style="opacity:.6">(${pct}%)</small></span></div>`;
+  }).join("");
 
   // Subtitle & hidden extra keys
   const visibleVks = new Set([...keyEls.values()].map(v => v.k.vk).filter(Boolean));

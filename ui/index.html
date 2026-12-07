@@ -161,6 +161,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .mouse-svg .mval{fill:var(--tc,var(--muted));font-size:8px;font-weight:600;text-anchor:middle;pointer-events:none;opacity:0;transition:opacity .12s;font-family:var(--sans)}
 .mouse-wrap.show-counts .mval.has-c{opacity:.9}
 .mouse-lbl{font-size:11px;color:var(--muted)}
+.mouse-wrap.solo{flex-direction:row;gap:clamp(24px,4vw,52px);align-items:center;justify-content:center;width:100%;max-width:680px;padding:4px 12px}
+.mouse-wrap.solo .mouse-svg{width:clamp(112px,11.5vw,148px)}
+.mouse-wrap.solo .mouse-lbl{display:none}
+.mouse-detail{display:none;flex:1 1 auto;min-width:220px;max-width:380px;flex-direction:column;gap:8px}
+.mouse-wrap.solo .mouse-detail{display:flex}
+.md-row{display:grid;grid-template-columns:68px 1fr 78px;align-items:center;gap:10px;font-size:12.5px}
+.md-name{font-weight:500;color:var(--ink)}
+.md-bar{height:8px;border-radius:4px;background:var(--plate);overflow:hidden}
+.md-fill{height:100%;border-radius:4px;background:var(--accent);transition:width .2s}
+.md-val{text-align:right;color:var(--ink-2);font-weight:500;font-variant-numeric:tabular-nums}
 
 /* calendar */
 .cal{--cell:clamp(6px,min(calc((100vw - 120px)/65),2.1vh),14.5px);--cgap:clamp(2px,0.35vh,3.5px);
@@ -320,7 +330,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
     <section class="card kb" id="kbCard">
       <div class="head">
         <div>
-          <div class="title">键鼠热力 <span id="dayResetChip"></span></div>
+          <div class="title">
+            <span id="kbTitle">键盘热力</span>
+            <div class="seg" id="heatViewSeg">
+              <button data-val="kb" class="on">键盘</button>
+              <button data-val="mouse">鼠标</button>
+              <button data-val="both">键鼠</button>
+            </div>
+            <span id="dayResetChip"></span>
+          </div>
           <div class="sub" id="kbSub"></div>
         </div>
         <div class="stats">
@@ -360,6 +378,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <path d="M58,25 L55.5,29 L60.5,29 Z" fill="var(--muted)" style="pointer-events:none"/>
             <path d="M58,59 L55.5,55 L60.5,55 Z" fill="var(--muted)" style="pointer-events:none"/>
           </svg>
+          <div class="mouse-detail" id="mouseDetail"></div>
           <span class="mouse-lbl">鼠标</span>
         </div>
       </div>
