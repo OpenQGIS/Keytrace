@@ -608,7 +608,7 @@ function renderSettingsPreview() {
     const lblHtml = txt
       ? `<text x="${(x + w / 2).toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${tc}" font-size="${fs}" font-weight="600" font-family="var(--sans)">${escXml(txt)}</text>`
       : "";
-    return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${keyRx}" fill="${fill}" stroke="rgba(0,0,0,.07)" stroke-width="1"/>${cntHtml}${lblHtml}</g>`;
+    return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${keyRx}" fill="${fill}" stroke="${c ? "rgba(0,0,0,.08)" : "var(--border-strong)"}" stroke-width="1"/>${cntHtml}${lblHtml}</g>`;
   }).join("");
 
   const vw = (lay.W * U).toFixed(1), vh = (lay.H * U).toFixed(1);
