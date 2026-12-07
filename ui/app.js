@@ -350,9 +350,9 @@ const state = {
   sensitivity: safeGet("kt.sensitivity", "normal"),
   keyStyle: safeGet("kt.keyStyle", "auto"),
   showCounts: safeGet("kt.showCounts", "false") === "true",
-  trackMouse: safeGet("kt.trackMouse", "false") === "true",
+  trackMouse: safeGet("kt.trackMouse", "true") === "true",
   autoCheckUpdate: safeGet("kt.autoCheckUpdate", "false") === "true",
-  appVersion: "0.1.0",
+  appVersion: "0.1.1",
   update: {
     phase: "idle", // "idle" | "checking" | "uptodate" | "available" | "downloading" | "installing" | "error"
     latestVersion: null,
@@ -392,6 +392,7 @@ function switchTab(tab) {
   $("trendUnitSeg").classList.toggle("hide", tab !== "trend");
   $("trendViewSeg").classList.toggle("hide", tab !== "trend" || !state.trackMouse);
   $("osdHeaderBtn").classList.toggle("hide", tab !== "osd");
+  $("quickPal").classList.toggle("hide", tab === "settings");
   hideTip();
   if (tab === "heat") { sizeBoard(); paintHeat(); }
   if (tab === "trend") paintTrends();
@@ -626,6 +627,14 @@ $("radiusSeg").onclick = e => { const b = e.target.closest("button"); if (b) sav
 $("sensSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ sensitivity: b.dataset.val }); };
 $("keyStyleSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ keyStyle: b.dataset.val }); };
 $("permBtn").onclick = () => { if (hasTauri()) invoke("open_mac_permission_settings").catch(() => {}); };
+if ($("mousePalmHit")) {
+  $("mousePalmHit").onclick = () => {
+    const isSolo = state.trackMouse && state.heatView === "mouse";
+    const curPct = state.mouseValMode ? state.mouseValMode === "pct" : isSolo;
+    state.mouseValMode = curPct ? "count" : "pct";
+    renderAll();
+  };
+}
 $("autostartSwitch").onclick = () => {
   if (!hasTauri()) return;
   invoke("set_autostart", { enabled: !state.autostart }).then(on => {
@@ -845,7 +854,7 @@ $("impSaveBtn").onclick = async () => {
 $("heatRangeSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   state.heatRange = b.dataset.range; safeSet("kt.heatRange", state.heatRange);
-  if (state.heatRange !== "day") state.selectedDay = null;
+  state.selectedDay = null;
   document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === state.heatRange));
   paintHeat();
 };
@@ -855,6 +864,7 @@ $("heatViewSeg").onclick = e => {
   applyAppearance();
   sizeBoard();
   paintHeat();
+  paintCalendar();
 };
 
 /* ---------- aggregate counts for heat tab ---------- */
@@ -973,6 +983,7 @@ function paintBoard() {
   for (const v of Object.values(mouse)) mMax = Math.max(mMax, v);
   const mScale = Math.max(mMax, floorBase * 0.6);
   const isSoloMouse = state.trackMouse && state.heatView === "mouse";
+  const showMousePct = state.mouseValMode ? state.mouseValMode === "pct" : isSoloMouse;
   document.querySelectorAll("#mouseBody [data-mvk]").forEach(part => {
     const mvk = part.dataset.mvk;
     const c = mouse[mvk] || 0;
@@ -985,8 +996,8 @@ function paintBoard() {
     if (lbl) lbl.style.setProperty("--tc", tc);
     if (val) {
       val.style.setProperty("--tc", tc);
-      val.textContent = c ? (isSoloMouse ? `${pct}%` : shortFmt(c)) : "";
-      val.classList.toggle("has-c", c > 0 && (state.showCounts || isSoloMouse));
+      val.textContent = c ? (showMousePct ? `${pct}%` : shortFmt(c)) : "";
+      val.classList.toggle("has-c", c > 0 && (state.showCounts || isSoloMouse || !!state.mouseValMode));
     }
   });
   const clicks = (mouse[1001] || 0) + (mouse[1002] || 0) + (mouse[1003] || 0) + (mouse[1004] || 0) + (mouse[1005] || 0);
@@ -994,7 +1005,7 @@ function paintBoard() {
   const clickPct = mTotal ? Math.round(clicks / mTotal * 100) : 0;
   const scrollPct = mTotal ? 100 - clickPct : 0;
   const leftPct = clicks ? Math.round((mouse[1001] || 0) / clicks * 100) : 0;
-  $("mousePalmPct").textContent = mTotal ? `点击 ${clickPct}%` : "";
+  $("mousePalmPct").textContent = mTotal ? shortFmt(mTotal) : "";
 
   // Structured mouse breakdown panel (summary KPIs + 2-column grouped bars)
   const mOrder = [1001, 1006, 1002, 1007, 1003, 1005, 1004];
@@ -1036,7 +1047,15 @@ function paintBoard() {
   if ($("resetDayBtn")) $("resetDayBtn").onclick = () => { state.selectedDay = null; paintHeat(); };
   $("kTotal").textContent = fmt(kTotal);
   $("mTotal").textContent = fmt(mTotal);
-  $("kTop").textContent = top ? (label(top.id) || "空格") : "—";
+  if (isSoloMouse) {
+    let topMvk = null, topMc = 0;
+    for (const [mvk, mc] of Object.entries(mouse)) {
+      if (mc > topMc) { topMc = mc; topMvk = Number(mvk); }
+    }
+    $("kTop").textContent = topMvk ? (MOUSE_NAMES[topMvk] || "—") : "—";
+  } else {
+    $("kTop").textContent = top ? (label(top.id) || "空格") : "—";
+  }
 }
 
 /* ---------- calendar ---------- */
@@ -1065,7 +1084,10 @@ function buildCalendar() {
 function valueOf(dayKey) {
   const b = state.days[dayKey]; if (!b) return 0;
   if (state.key) return Number((b.keys || {})[VK[state.key]] || 0);
-  return Number(b.total || 0) + (state.trackMouse ? Number(b.mouse_total || 0) : 0);
+  const effView = state.trackMouse ? state.heatView : "kb";
+  if (effView === "mouse") return Number(b.mouse_total || 0);
+  if (effView === "kb") return Number(b.total || 0);
+  return Number(b.total || 0) + Number(b.mouse_total || 0);
 }
 $("ovStyleSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -1156,7 +1178,20 @@ function paintCalendar() {
         const bg = s.val ? heat(t) : "var(--empty)";
         const tc = !s.val ? "var(--muted)" : t > .55 ? "#FFF8F2" : "var(--ink)";
         const sel = s.dayKey && s.dayKey === activeDay ? " sel-day" : "";
-        return `<div class="ov-cell${sel}" data-idx="${idx}" data-day="${s.dayKey || ""}" style="background:${bg};color:${tc}"><span>${s.label}</span><small>${s.val ? shortFmt(s.val) : ""}</small></div>`;
+        const emptyCls = s.val ? "" : " is-empty";
+        let cellLabel = s.label;
+        if (period === "30d" && s.dayKey) {
+          const [, mStr, dStr] = s.dayKey.split("-");
+          const dNum = Number(dStr);
+          if (s.dayKey === state.today) {
+            cellLabel = `${Number(mStr)}/${dNum}`;
+          } else if (idx === 0 || dNum === 1) {
+            cellLabel = `${Number(mStr)}月${dNum}日`;
+          } else {
+            cellLabel = String(dNum);
+          }
+        }
+        return `<div class="ov-cell${sel}${emptyCls}" data-idx="${idx}" data-day="${s.dayKey || ""}" style="background:${bg};color:${tc}"><span>${cellLabel}</span>${s.val ? `<small>${shortFmt(s.val)}</small>` : ""}</div>`;
       }).join("");
       strip.onclick = e => {
         const c = e.target.closest(".ov-cell");
@@ -1188,9 +1223,11 @@ function paintCalendar() {
     $("keyChip").innerHTML = `<button class="chip" id="clearKey">${nameOf(state.key)} ×</button>`;
     $("clearKey").onclick = e => { e.stopPropagation(); state.key = null; paintHeat(); };
     $("ovSub").textContent = period === "24h" ? "单键按每日汇总，24小时为全时段分布" : "单键统计趋势";
+    $("ovSub").style.display = "";
   } else {
     $("keyChip").innerHTML = "";
-    $("ovSub").textContent = "与顶部时间范围联动 · 可切换贡献格 / 柱状 / 折线";
+    $("ovSub").textContent = "";
+    $("ovSub").style.display = "none";
   }
 }
 $("grid").addEventListener("click", e => {
@@ -1575,7 +1612,9 @@ async function loadInitial() {
       $("permBar").classList.toggle("show", info.is_mac && !info.has_permission);
       $("autostartSwitch").classList.toggle("on", state.autostart);
       $("dataPathBox").textContent = state.dataPath || "默认数据目录";
+      $("dataPathBox").title = state.dataPath || "";
       $("stylePathBox").textContent = state.stylePath || "默认样式目录";
+      $("stylePathBox").title = state.stylePath || "";
       return;
     } catch {}
   }

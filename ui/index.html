@@ -77,13 +77,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .live i{width:6px;height:6px;border-radius:50%;background:#3D9970}
 .live.demo i{background:var(--muted)}
 
-/* segmented tabs */
-.tabs{display:inline-flex;align-items:center;padding:3px;border-radius:8px;background:var(--plate);border:1px solid var(--border)}
-.tabs button{position:relative;height:26px;padding:0 12px;border-radius:6px;font-size:12.5px;font-weight:500;color:var(--ink-2);transition:all .12s}
-.tabs button .tab-dot{display:none;position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+/* primary navigation tabs */
+.tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:var(--plate);border:1px solid var(--border-strong)}
+.tabs button{position:relative;height:28px;padding:0 15px;border-radius:7px;font-size:13px;font-weight:500;color:var(--ink-2);transition:all .15s ease}
+.tabs button .tab-dot{display:none;position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.tabs button.on .tab-dot{background:#fff}
 .tabs button.has-dot .tab-dot{display:block}
-.tabs button:hover{color:var(--ink)}
-.tabs button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.tabs button:hover{color:var(--ink);background:rgba(128,128,128,.08)}
+.tabs button.on{background:var(--accent);color:#fff;font-weight:600;box-shadow:0 2px 8px color-mix(in srgb, var(--accent) 32%, transparent)}
 
 .h-right{display:flex;align-items:center;gap:6px;flex:none}
 .seg{display:inline-flex;align-items:center;padding:2px;border-radius:6px;background:var(--plate);border:1px solid var(--border)}
@@ -239,8 +240,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .ov-svg{width:100%;height:100%;position:relative}
 .ov-svg svg{width:100%;height:100%;display:block}
 .ov-strip{display:grid;gap:5px;align-items:center;width:100%}
-.ov-cell{height:clamp(32px,5.6vh,46px);border-radius:6px;background:var(--empty);display:flex;flex-direction:column;align-items:center;justify-content:center;
-  font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:transform .1s;border:1px solid rgba(0,0,0,.04)}
+.ov-cell{height:clamp(32px,5.6vh,46px);border-radius:6px;background:var(--empty);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:transform .1s,opacity .12s;border:1px solid rgba(0,0,0,.04)}
+.ov-cell.is-empty span{opacity:.32;font-weight:500;font-size:10px}
+.ov-cell.is-empty:hover span{opacity:.8}
 .ov-cell:hover{transform:translateY(-1px)}
 .ov-cell.sel-day{outline:2px solid var(--ink);outline-offset:1px}
 .ov-cell small{font-size:9px;opacity:.8;font-weight:500}
@@ -310,7 +313,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .pal-btn{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);font-size:12px;font-weight:500;color:var(--ink-2)}
 .pal-btn i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .pal-btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
-.path-box{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--ink-2);background:var(--plate);padding:6px 10px;border-radius:6px;border:1px solid var(--border);word-break:break-all;margin-top:6px}
+.path-box{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink-2);background:var(--plate);padding:6px 10px;border-radius:6px;border:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px}
 .update-box{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:8px;background:var(--plate);border:1px solid var(--border)}
 .update-left{display:flex;align-items:center;gap:11px;min-width:0;flex:1 1 auto}
 .update-icon{width:36px;height:36px;border-radius:8px;flex:none;display:block;-webkit-user-drag:none}
@@ -360,7 +363,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
     <div class="h-right">
       <!-- Heat tab controls -->
       <div class="seg" id="heatRangeSeg">
-        <button data-range="day" class="on" data-i18n="range_day">单日</button>
+        <button data-range="day" class="on" data-i18n="range_day">今日</button>
         <button data-range="7d" data-i18n="range_7d">7天</button>
         <button data-range="30d" data-i18n="range_30d">30天</button>
         <button data-range="1y" data-i18n="range_1y">1年</button>
@@ -472,7 +475,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <text class="mval" data-mval="1001" x="39" y="53"></text>
             <text class="mlbl" data-mlbl="1002" x="77" y="40">R</text>
             <text class="mval" data-mval="1002" x="77" y="53"></text>
-            <text class="mlbl" id="mousePalmPct" x="58" y="122" style="font-size:8.5px;opacity:.7"></text>
+            <text class="mlbl" id="mousePalmPct" x="58" y="122" style="font-size:8.5px;opacity:.72"></text>
+            <rect id="mousePalmHit" x="24" y="72" width="68" height="78" rx="28" fill="transparent" style="cursor:pointer"><title>点击切换：总次数 / 百分比</title></rect>
             <path d="M58,25 L55.5,29 L60.5,29 Z" fill="var(--muted)" style="pointer-events:none"/>
             <path d="M58,59 L55.5,55 L60.5,55 Z" fill="var(--muted)" style="pointer-events:none"/>
           </svg>
@@ -486,7 +490,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
       <div class="head">
         <div>
           <div class="title"><span id="ovTitle">活跃统计</span> <span id="keyChip"></span></div>
-          <div class="sub" id="ovSub">点击日期可查看当天热力 · 点击键帽可查看单键趋势</div>
+          <div class="sub" id="ovSub" style="display:none"></div>
         </div>
         <div style="display:flex;align-items:center;gap:14px">
           <div class="ov-tools">
@@ -671,7 +675,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             </div>
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch">
-            <div><div class="flabel" data-i18n="set_palette">主题色板与自定义配色</div><div class="fdesc" data-i18n="set_palette_d">热力图、贡献格与趋势图全局同步</div></div>
+            <div><div class="flabel" data-i18n="set_palette">主题色板与自定义配色</div></div>
             <div class="palettes" id="paletteGroup" style="margin-top:8px">
               <button class="pal-btn on" data-pal="lime"><i style="background:#80CC28"></i><span data-i18n="pal_lime">青柠</span></button>
               <button class="pal-btn" data-pal="terracotta"><i style="background:#C85A32"></i><span data-i18n="pal_terracotta">陶土</span></button>
@@ -685,7 +689,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch;gap:8px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div style="min-width:0"><div class="flabel" data-i18n="set_font">界面字体</div><div class="fdesc" data-i18n="set_font_d">支持内置双字体，或将 .ttf / .woff2 放入 style/fonts/</div></div>
+              <div style="min-width:0"><div class="flabel" data-i18n="set_font">界面字体</div></div>
               <select class="sel-box" id="fontSelect"></select>
             </div>
             <div style="display:flex;gap:6px;justify-content:flex-end">
@@ -723,7 +727,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <button class="switch" id="setCountsSwitch"></button>
           </div>
           <div class="frow">
-            <div><div class="flabel" data-i18n="set_mouse">鼠标统计与热力（开发预览）</div><div class="fdesc" data-i18n="set_mouse_d">实验性功能，默认关闭；接口已预留</div></div>
+            <div><div class="flabel" data-i18n="set_mouse">鼠标统计与热力</div><div class="fdesc" data-i18n="set_mouse_d">统计左/右/中键、侧键点击与滚轮操作</div></div>
             <button class="switch" id="trackMouseSwitch"></button>
           </div>
         </div>
@@ -749,36 +753,35 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             </div>
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch;gap:10px">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-              <div>
-                <div class="flabel">启动时自动检查更新</div>
-                <div class="fdesc">默认关闭 —— 检查更新是 Keytrace 唯一可选的对外网络请求。</div>
-              </div>
-              <button class="switch" id="autoUpdateSwitch"></button>
-            </div>
-            <div class="update-box">
-              <div class="update-left">
-                <svg class="update-icon" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                  <rect width="36" height="36" rx="8" fill="var(--accent)"/>
-                  <rect x="7" y="7" width="22" height="17.5" rx="4" fill="rgba(255,255,255,.22)"/>
-                  <rect x="10" y="10" width="16" height="11.5" rx="2.5" fill="#FFF"/>
-                  <rect x="13.5" y="27.5" width="9" height="2.2" rx="1.1" fill="rgba(255,255,255,.55)"/>
-                </svg>
-                <div class="update-info">
-                  <div class="update-ver">Keytrace <span id="appVersionText">0.1.0</span></div>
-                  <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
-                  <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
+            <div class="update-box" style="flex-direction:column;align-items:stretch;gap:10px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div class="update-left">
+                  <svg class="update-icon" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                    <rect width="36" height="36" rx="8" fill="var(--accent)"/>
+                    <rect x="7" y="7" width="22" height="17.5" rx="4" fill="rgba(255,255,255,.22)"/>
+                    <rect x="10" y="10" width="16" height="11.5" rx="2.5" fill="#FFF"/>
+                    <rect x="13.5" y="27.5" width="9" height="2.2" rx="1.1" fill="rgba(255,255,255,.55)"/>
+                  </svg>
+                  <div class="update-info">
+                    <div class="update-ver">Keytrace <span id="appVersionText">0.1.1</span></div>
+                    <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
+                    <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
+                  </div>
+                </div>
+                <div class="update-actions">
+                  <button class="btn" id="updateManualBtn" title="在浏览器打开 GitHub Releases 页面">前往下载</button>
+                  <button class="btn" id="updateActionBtn">检查更新</button>
                 </div>
               </div>
-              <div class="update-actions">
-                <button class="btn" id="updateManualBtn" title="在浏览器打开 GitHub Releases 页面">前往下载</button>
-                <button class="btn" id="updateActionBtn">检查更新</button>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border)">
+                <div class="flabel" style="font-size:12.5px;color:var(--ink-2)">启动时自动检查更新</div>
+                <button class="switch" id="autoUpdateSwitch"></button>
               </div>
             </div>
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div style="min-width:0"><div class="flabel">统计数据目录（data/）</div><div class="fdesc">纯统计记录 stats.json，与样式完全分离</div></div>
+              <div style="min-width:0"><div class="flabel">统计数据目录（data/）</div></div>
               <div style="display:flex;gap:6px;flex-shrink:0">
                 <button class="btn" id="openDirBtn">打开 data</button>
                 <button class="btn" id="exportBtn">导出</button>
@@ -788,13 +791,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div style="min-width:0"><div class="flabel">样式配置目录（style/）</div><div class="fdesc">存放外观主题、配列与浮层 config.json</div></div>
+              <div style="min-width:0"><div class="flabel">样式配置目录（style/）</div></div>
               <button class="btn" id="openStyleBtn" style="flex-shrink:0">打开 style</button>
             </div>
             <div class="path-box" id="stylePathBox">便携预览模式（未连接后台）</div>
-          </div>
-          <div class="frow">
-            <div><div class="flabel">安全与功耗声明</div><div class="fdesc">默认零网络请求（仅检查更新可选联网） · 零本地端口 · 不监听鼠标移动 · 关窗即销毁 WebView</div></div>
           </div>
         </div>
       </section>

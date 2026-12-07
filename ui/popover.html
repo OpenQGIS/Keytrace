@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Keytrace Quick</title>
+<style>
+  :root {
+    --arrow-x: 164px;
+    --accent: #34d399;
+    --accent-soft: rgba(52, 211, 153, 0.16);
+    --bg: rgba(24, 29, 36, 0.90);
+    --bg-card: rgba(255, 255, 255, 0.055);
+    --border: rgba(255, 255, 255, 0.13);
+    --text: #f3f6fa;
+    --text-muted: rgba(226, 232, 240, 0.60);
+    --text-dim: rgba(226, 232, 240, 0.38);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Segoe UI", sans-serif;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 9px 8px 8px;
+    display: flex;
+    flex-direction: column;
+  }
+  .wrap.edge-bottom {
+    padding: 8px 8px 9px;
+  }
+
+  .arrow {
+    position: absolute;
+    left: var(--arrow-x);
+    top: 2px;
+    width: 18px;
+    height: 9px;
+    transform: translateX(-50%);
+    z-index: 2;
+    pointer-events: none;
+    display: block;
+  }
+  .wrap.edge-bottom .arrow {
+    top: auto;
+    bottom: 2px;
+    transform: translateX(-50%) rotate(180deg);
+  }
+
+  .panel {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 13px 11px;
+    border-radius: 14px;
+    background: linear-gradient(160deg, rgba(31, 38, 46, 0.93), rgba(20, 24, 30, 0.95));
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid var(--border);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+    flex-shrink: 0;
+  }
+  .status-dot.warn {
+    background: #fbbf24;
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.75);
+  }
+  .title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .perm-chip {
+    display: none;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 99px;
+    background: rgba(251, 191, 36, 0.16);
+    color: #fcd34d;
+    border: 1px solid rgba(251, 191, 36, 0.32);
+    cursor: pointer;
+  }
+  .perm-chip.show { display: inline-flex; align-items: center; }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .icon-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--text);
+  }
+  .icon-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: rgba(52, 211, 153, 0.34);
+  }
+  .icon-btn.danger:hover {
+    background: rgba(248, 113, 113, 0.16);
+    color: #fca5a5;
+  }
+  .icon-btn svg { width: 14px; height: 14px; stroke-width: 1.9; }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    padding: 3px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .tab {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 4px 0;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .stat-card {
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .stat-label {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .stat-val {
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: #fff;
+    line-height: 1.15;
+  }
+  .stat-val.muted {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-dim);
+    padding-top: 5px;
+  }
+
+  .spark-box {
+    padding: 8px 10px 7px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .spark-bars {
+    height: 34px;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .spark-bar {
+    flex: 1;
+    min-height: 2px;
+    border-radius: 2px 2px 1px 1px;
+    background: rgba(52, 211, 153, 0.28);
+    transition: height 0.2s ease, background 0.2s ease;
+  }
+  .spark-bar.hi {
+    background: linear-gradient(180deg, #6ee7b7, #10b981);
+  }
+  .spark-bar.empty {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .top-box {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+  }
+  .top-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    justify-content: flex-start;
+  }
+  .top-row {
+    display: grid;
+    grid-template-columns: 46px 1fr 44px;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+    font-size: 10.5px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar-track {
+    height: 6px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #10b981, #6ee7b7);
+    transition: width 0.2s ease;
+  }
+  .top-cnt {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+  .empty-hint {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 11.5px;
+    padding: 14px 0;
+  }
+
+  .footer-btn {
+    width: 100%;
+    height: 31px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.075);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 0.14s ease, border-color 0.14s ease;
+  }
+  .footer-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+</style>
+</head>
+<body>
+  <div class="wrap" id="wrap">
+    <svg class="arrow" id="arrow" viewBox="0 0 18 9" fill="none">
+      <path d="M1 9 L9 1 L17 9 Z" fill="rgba(31, 38, 46, 0.94)"/>
+      <path d="M1 8.5 L9 1 L17 8.5" stroke="rgba(255, 255, 255, 0.16)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="panel">
+      <div class="header">
+        <div class="brand">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="title">Keytrace</span>
+          <button class="perm-chip" id="permChip" title="点击打开输入监控权限设置">需授权</button>
+        </div>
+        <div class="actions">
+          <button class="icon-btn" id="osdBtn" title="开关录屏按键浮层 (OSD)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="14" rx="2"/>
+              <path d="M8 21h8M12 18v3"/>
+              <circle cx="12" cy="11" r="2.2" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+          <button class="icon-btn danger" id="quitBtn" title="退出 Keytrace">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v10"/>
+              <path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-range="today">今日</button>
+        <button class="tab" data-range="7d">7 天</button>
+        <button class="tab" data-range="30d">30 天</button>
+        <button class="tab" data-range="all">全部</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label"><span>键盘敲击</span></div>
+          <div class="stat-val" id="keyTotal">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label"><span>鼠标点击</span></div>
+          <div class="stat-val" id="mouseTotal">0</div>
+        </div>
+      </div>
+
+      <div class="spark-box">
+        <div class="section-head">
+          <span id="sparkTitle">今日 24 小时活跃</span>
+          <span id="sparkMeta"></span>
+        </div>
+        <div class="spark-bars" id="sparkBars"></div>
+      </div>
+
+      <div class="top-box">
+        <div class="section-head">
+          <span>高频按键 Top 5</span>
+          <span id="topMeta"></span>
+        </div>
+        <div class="top-list" id="topList"></div>
+      </div>
+
+      <button class="footer-btn" id="footerOpenBtn">
+        <span>打开完整热力图</span>
+        <span style="opacity:.65">→</span>
+      </button>
+    </div>
+  </div>
+  <script src="popover.js"></script>
+</body>
+</html>

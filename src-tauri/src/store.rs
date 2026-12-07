@@ -86,7 +86,7 @@ pub struct StyleConfig {
     pub key_style: String, // "auto" | "win" | "mac-sym" | "mac-text"
     #[serde(default)]
     pub show_counts: bool,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub track_mouse: bool,
     #[serde(default)]
     pub auto_check_update: bool,
@@ -105,6 +105,7 @@ fn default_palette() -> String { "lime".into() }
 fn default_custom_color() -> String { "#80CC28".into() }
 fn default_normal() -> String { "normal".into() }
 fn default_key_style() -> String { "auto".into() }
+fn default_true() -> bool { true }
 
 impl Default for StyleConfig {
     fn default() -> Self {
@@ -119,7 +120,7 @@ impl Default for StyleConfig {
             sensitivity: default_normal(),
             key_style: default_key_style(),
             show_counts: false,
-            track_mouse: false,
+            track_mouse: true,
             auto_check_update: false,
             osd: OsdConfig::default(),
         }

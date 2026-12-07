@@ -1,12 +1,14 @@
 use crate::AppState;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::process::Command;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_updater::UpdaterExt;
 
 pub const RELEASES_LATEST_URL: &str = "https://github.com/OpenQGIS/Keytrace/releases/latest";
+const RELEASES_LATEST_API: &str = "https://api.github.com/repos/OpenQGIS/Keytrace/releases/latest";
 const ALLOWED_URL_PREFIXES: &[&str] = &[
     "https://github.com/OpenQGIS/Keytrace/",
     "https://openqgis.github.io/Keytrace/",
@@ -35,20 +37,60 @@ fn tag_release_url(version: &str) -> String {
     format!("https://github.com/OpenQGIS/Keytrace/releases/tag/v{clean}")
 }
 
+#[derive(Debug, Deserialize)]
+struct GhLatestRelease {
+    tag_name: String,
+    html_url: Option<String>,
+    published_at: Option<String>,
+    body: Option<String>,
+}
+
+fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
+    let clean = v.trim().trim_start_matches('v').split('-').next().unwrap_or("");
+    let mut parts = clean.split('.').map(|s| s.parse::<u64>().unwrap_or(0));
+    (
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+    )
+}
+
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> Result<UpdateCheckResult, String> {
     let current_version = app.package_info().version.to_string();
-    let updater = app.updater().map_err(|e| e.to_string())?;
-    let update = updater.check().await.map_err(|e| e.to_string())?;
 
-    if let Some(u) = update {
-        let release_url = tag_release_url(&u.version);
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let resp = client
+        .get(RELEASES_LATEST_API)
+        .header("User-Agent", format!("Keytrace/{current_version}"))
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !resp.status().is_success() {
+        return Err(format!("GitHub API HTTP {}", resp.status()));
+    }
+
+    let latest: GhLatestRelease = resp.json().await.map_err(|e| e.to_string())?;
+    let latest_clean = latest.tag_name.trim().trim_start_matches('v').to_string();
+    let available = parse_semver_tuple(&latest_clean) > parse_semver_tuple(&current_version);
+
+    if available {
+        let release_url = latest
+            .html_url
+            .filter(|u| ALLOWED_URL_PREFIXES.iter().any(|p| u.starts_with(p)))
+            .unwrap_or_else(|| tag_release_url(&latest_clean));
         Ok(UpdateCheckResult {
             available: true,
             current_version,
-            version: Some(u.version),
-            date: u.date.map(|d| d.to_string()),
-            body: u.body,
+            version: Some(latest_clean),
+            date: latest.published_at,
+            body: latest.body,
             release_url,
         })
     } else {
