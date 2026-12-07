@@ -133,7 +133,7 @@ function parseLayout(def) {
     let x = 0;
     for (const group of row.split(" ")) {
       const parts = group.split("|");
-      let colW = 1;
+      let colW = 0;
       for (const tok of parts) {
         const [, id, w = 1, h = 1, yOff = 0] = tok.match(/^(.+?)(?::([\d.]+))?(?::([\d.]+))?(?::([\d.]+))?$/).map((v, j) => j > 1 && v !== undefined ? Number(v) : v);
         colW = Math.max(colW, w);
