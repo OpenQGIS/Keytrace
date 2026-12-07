@@ -75,9 +75,9 @@ pub struct StyleConfig {
     #[serde(default = "default_theme")]
     pub theme: String, // "auto" | "light" | "dark"
     #[serde(default = "default_palette")]
-    pub palette: String, // "terracotta" | "forest" | "slate" | "mono" | "custom"
+    pub palette: String, // "lime" | "terracotta" | "forest" | "slate" | "mono" | "custom"
     #[serde(default = "default_custom_color")]
-    pub custom_color: String, // "#C85A32"
+    pub custom_color: String, // "#80CC28"
     #[serde(default = "default_normal")]
     pub radius: String, // "sharp" | "normal" | "soft"
     #[serde(default = "default_normal")]
@@ -101,8 +101,8 @@ fn default_layout() -> String {
 fn default_lang() -> String { "auto".into() }
 fn default_font() -> String { "misans".into() }
 fn default_theme() -> String { "auto".into() }
-fn default_palette() -> String { "terracotta".into() }
-fn default_custom_color() -> String { "#C85A32".into() }
+fn default_palette() -> String { "lime".into() }
+fn default_custom_color() -> String { "#80CC28".into() }
 fn default_normal() -> String { "normal".into() }
 fn default_key_style() -> String { "auto".into() }
 
@@ -336,7 +336,7 @@ impl Store {
                 }
             }
             if let Some(p) = palette {
-                if matches!(p.as_str(), "terracotta" | "forest" | "slate" | "mono" | "custom") {
+                if matches!(p.as_str(), "lime" | "terracotta" | "forest" | "slate" | "mono" | "custom") {
                     guard.style.palette = p;
                 }
             }
@@ -411,11 +411,12 @@ impl Store {
     pub fn accent_rgb(&self) -> (u8, u8, u8) {
         let guard = self.inner.lock().unwrap();
         match guard.style.palette.as_str() {
+            "terracotta" => (200, 90, 50),
             "forest" => (46, 125, 91),
             "slate" => (59, 102, 156),
             "mono" => (63, 63, 70),
-            "custom" => parse_hex_rgb(&guard.style.custom_color).unwrap_or((200, 90, 50)),
-            _ => (200, 90, 50), // terracotta
+            "custom" => parse_hex_rgb(&guard.style.custom_color).unwrap_or((128, 204, 40)),
+            _ => (128, 204, 40), // lime
         }
     }
 

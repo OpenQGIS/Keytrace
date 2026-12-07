@@ -277,6 +277,7 @@ function parseLayout(def) {
 
 /* ---------- palettes ---------- */
 const PALETTE_STOPS = {
+  lime:       [[0,[240,248,228]], [.30,[188,230,128]], [.62,[128,204,40]], [1,[88,156,18]]],
   terracotta: [[0,[246,239,234]], [.3,[243,204,182]], [.68,[224,132,92]], [1,[168,69,30]]],
   forest:     [[0,[234,244,239]], [.3,[181,222,201]], [.68,[82,168,128]], [1,[27,96,65]]],
   slate:      [[0,[236,241,248]], [.3,[186,208,234]], [.68,[98,144,198]], [1,[38,76,125]]],
@@ -293,7 +294,7 @@ function customStops() {
   return [[0, mixRgb(light, base, 0.10)], [.3, mixRgb(light, base, 0.36)], [.68, mixRgb(light, base, 0.78)], [1, dark]];
 }
 function heat(t) {
-  const stops = state.palette === "custom" ? customStops() : (PALETTE_STOPS[state.palette] || PALETTE_STOPS.terracotta);
+  const stops = state.palette === "custom" ? customStops() : (PALETTE_STOPS[state.palette] || PALETTE_STOPS.lime);
   t = Math.max(0, Math.min(1, t));
   for (let i = 1; i < stops.length; i++) {
     const [t1, c1] = stops[i], [t0, c0] = stops[i - 1];
@@ -343,8 +344,8 @@ const state = {
   customFonts: [],
   customLayoutIds: [],
   theme: safeGet("kt.theme", "auto"),
-  palette: safeGet("kt.palette", "terracotta"),
-  customColor: safeGet("kt.customColor", "#C85A32"),
+  palette: safeGet("kt.palette", "lime"),
+  customColor: safeGet("kt.customColor", "#80CC28"),
   radius: safeGet("kt.radius", "normal"),
   sensitivity: safeGet("kt.sensitivity", "normal"),
   keyStyle: safeGet("kt.keyStyle", "auto"),
@@ -956,10 +957,11 @@ function paintBoard() {
   for (const { el, k } of keyItems) {
     const c = k.vk ? keys[k.vk] || 0 : 0;
     const t = c ? Math.pow(c / scale, gamma) : 0;
+    const darkBg = state.palette === "lime" ? t > .78 : t > .56;
     el.style.setProperty("--c", c ? heat(t) : "var(--empty)");
-    el.style.setProperty("--tc", !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : t > .18 ? "var(--ink)" : "var(--ink-2)");
-    el.style.setProperty("--nbg", t > .56 ? "rgba(20,16,14,.72)" : "rgba(255,255,255,.90)");
-    el.style.setProperty("--ntc", t > .56 ? "#FFFFFF" : "#18181B");
+    el.style.setProperty("--tc", !c ? "var(--muted)" : darkBg ? "#FFF8F2" : t > .18 ? "var(--ink)" : "var(--ink-2)");
+    el.style.setProperty("--nbg", darkBg ? "rgba(20,16,14,.72)" : "rgba(255,255,255,.90)");
+    el.style.setProperty("--ntc", darkBg ? "#FFFFFF" : "#18181B");
     el.querySelector(".n").textContent = c ? shortFmt(c) : "";
     el.classList.toggle("has-c", c > 0);
     el.classList.toggle("sel", k.id === state.key);

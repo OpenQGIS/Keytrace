@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="auto" data-palette="terracotta">
+<html lang="zh-CN" data-theme="auto" data-palette="lime">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -17,9 +17,9 @@
   --ink:#18181B;
   --ink-2:#52525B;
   --muted:#8A8A93;
-  --accent:#C85A32;
-  --accent-deep:#A34321;
-  --accent-soft:rgba(200,90,50,.10);
+  --accent:#80CC28;
+  --accent-deep:#4E8A0F;
+  --accent-soft:rgba(128,204,40,.14);
   --empty:#ECECE9;
   --plate:#F2F2F0;
   --card-r:10px;
@@ -29,6 +29,7 @@
 }
 :root[data-font="serif"]{--sans:"Source Serif 4","Noto Serif SC","Source Han Serif SC","Songti SC","Microsoft YaHei UI",serif}
 :root[data-font="system"]{--sans:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif}
+:root[data-palette="terracotta"]{--accent:#C85A32;--accent-deep:#A34321;--accent-soft:rgba(200,90,50,.10)}
 :root[data-palette="forest"]{--accent:#2E7D5B;--accent-deep:#1F5C41;--accent-soft:rgba(46,125,91,.11)}
 :root[data-palette="slate"]{--accent:#3B669C;--accent-deep:#294B75;--accent-soft:rgba(59,102,156,.11)}
 :root[data-palette="mono"]{--accent:#3F3F46;--accent-deep:#18181B;--accent-soft:rgba(63,63,70,.10)}
@@ -37,6 +38,7 @@
   --bg:#111112;--card:#171719;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.16);
   --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--empty:#232326;--plate:#131315;--tip-bg:#F4F4F5;--tip-fg:#111112;
 }
+:root[data-theme="dark"][data-palette="lime"]{--accent:#92DF3A;--accent-deep:#B5F06B;--accent-soft:rgba(146,223,58,.18)}
 :root[data-theme="dark"][data-palette="terracotta"]{--accent:#E07A55;--accent-deep:#F2A282;--accent-soft:rgba(224,122,85,.15)}
 :root[data-theme="dark"][data-palette="forest"]{--accent:#4AA97D;--accent-deep:#73C99F;--accent-soft:rgba(74,169,125,.15)}
 :root[data-theme="dark"][data-palette="slate"]{--accent:#6694CC;--accent-deep:#8FB6E6;--accent-soft:rgba(102,148,204,.16)}
@@ -47,6 +49,7 @@
     --bg:#111112;--card:#171719;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.16);
     --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--empty:#232326;--plate:#131315;--tip-bg:#F4F4F5;--tip-fg:#111112;
   }
+  :root[data-theme="auto"][data-palette="lime"]{--accent:#92DF3A;--accent-deep:#B5F06B;--accent-soft:rgba(146,223,58,.18)}
   :root[data-theme="auto"][data-palette="terracotta"]{--accent:#E07A55;--accent-deep:#F2A282;--accent-soft:rgba(224,122,85,.15)}
   :root[data-theme="auto"][data-palette="forest"]{--accent:#4AA97D;--accent-deep:#73C99F;--accent-soft:rgba(74,169,125,.15)}
   :root[data-theme="auto"][data-palette="slate"]{--accent:#6694CC;--accent-deep:#8FB6E6;--accent-soft:rgba(102,148,204,.16)}
@@ -94,6 +97,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:#fff;border-color:transparent}
 .btn.primary:hover{opacity:.92;color:#fff}
+:root[data-palette="lime"] .btn.primary,:root[data-palette="lime"] .btn.primary:hover{color:#142606;font-weight:600}
 .btn:disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
 
 .picker{position:relative}
@@ -287,7 +291,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .mock-pill.sz-lg{font-size:18px;padding:9px 15px}
 .mock-cap{padding:2px 6px;border-radius:4px;background:rgba(128,128,128,.22)}
 .mock-cap.mod{background:var(--accent-soft);color:var(--accent-deep)}
-.mock-pill.st-dark .mock-cap.mod,.mock-pill.st-contrast .mock-cap.mod{background:rgba(224,122,85,.25);color:#F4B094}
+.mock-pill.st-dark .mock-cap.mod,.mock-pill.st-contrast .mock-cap.mod{background:rgba(128,204,40,.24);color:#C4F286}
 
 .form-list{display:flex;flex-direction:column;gap:14px}
 .frow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
@@ -394,12 +398,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
         </button>
         <div class="qpal-menu" id="quickPalMenu">
           <div class="qpal-swatches" id="quickPalGroup">
+            <button class="qpal-sw" data-pal="lime" title="青柠"><i style="background:#80CC28"></i></button>
             <button class="qpal-sw" data-pal="terracotta" title="陶土"><i style="background:#C85A32"></i></button>
             <button class="qpal-sw" data-pal="forest" title="松墨"><i style="background:#2E7D5B"></i></button>
             <button class="qpal-sw" data-pal="slate" title="石板"><i style="background:#3B669C"></i></button>
             <button class="qpal-sw" data-pal="mono" title="纯墨"><i style="background:#3F3F46"></i></button>
             <label class="qpal-sw" id="quickCustomLbl" title="自定义">
-              <input type="color" id="quickCustomColor" value="#C85A32" style="width:16px;height:16px;padding:0;border:0;cursor:pointer;background:none">
+              <input type="color" id="quickCustomColor" value="#80CC28" style="width:16px;height:16px;padding:0;border:0;cursor:pointer;background:none">
             </label>
           </div>
           <div class="seg qpal-theme" id="quickThemeSeg">
@@ -668,12 +673,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           <div class="frow" style="flex-direction:column;align-items:stretch">
             <div><div class="flabel" data-i18n="set_palette">主题色板与自定义配色</div><div class="fdesc" data-i18n="set_palette_d">热力图、贡献格与趋势图全局同步</div></div>
             <div class="palettes" id="paletteGroup" style="margin-top:8px">
-              <button class="pal-btn on" data-pal="terracotta"><i style="background:#C85A32"></i><span data-i18n="pal_terracotta">陶土</span></button>
+              <button class="pal-btn on" data-pal="lime"><i style="background:#80CC28"></i><span data-i18n="pal_lime">青柠</span></button>
+              <button class="pal-btn" data-pal="terracotta"><i style="background:#C85A32"></i><span data-i18n="pal_terracotta">陶土</span></button>
               <button class="pal-btn" data-pal="forest"><i style="background:#2E7D5B"></i><span data-i18n="pal_forest">松墨</span></button>
               <button class="pal-btn" data-pal="slate"><i style="background:#3B669C"></i><span data-i18n="pal_slate">石板</span></button>
               <button class="pal-btn" data-pal="mono"><i style="background:#3F3F46"></i><span data-i18n="pal_mono">纯墨</span></button>
               <label class="pal-btn" id="customPalLbl" style="cursor:pointer">
-                <input type="color" id="customColorInput" value="#C85A32" style="width:14px;height:14px;padding:0;border:0;cursor:pointer;background:none"><span data-i18n="pal_custom">自定义</span>
+                <input type="color" id="customColorInput" value="#80CC28" style="width:14px;height:14px;padding:0;border:0;cursor:pointer;background:none"><span data-i18n="pal_custom">自定义</span>
               </label>
             </div>
           </div>

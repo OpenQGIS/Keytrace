@@ -43,7 +43,30 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Keytrace v__VERSION__"
-          releaseBody: "请下载对应平台安装包，或在 Keytrace「设置 → 检查更新」中直接应用内更新。"
+          releaseBody: |
+            [![Release](https://img.shields.io/github/v/release/OpenQGIS/Keytrace?label=Keytrace&color=4c1)](https://github.com/OpenQGIS/Keytrace/releases/tag/v__VERSION__)
+            [![Downloads](https://img.shields.io/github/downloads/OpenQGIS/Keytrace/total?label=downloads&color=brightgreen)](https://github.com/OpenQGIS/Keytrace/releases)
+            [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-1f78b4)](https://github.com/OpenQGIS/Keytrace#下载与安装)
+            [![Help](https://img.shields.io/badge/help-使用与权限说明-orange)](https://github.com/OpenQGIS/Keytrace#readme)
+
+            > [!TIP]
+            > 请在下方 **Assets** 中下载对应平台安装包；已安装旧版本的用户可直接在 Keytrace「设置 → 检查更新」中一键应用内更新。
+
+            ### 下载说明
+
+            | 平台 | 文件后缀 | 说明 |
+            | :--- | :--- | :--- |
+            | **Windows** | `*-setup.exe` / `.msi` | 双击安装；如遇 SmartScreen 拦截，点击「更多信息 → 仍要运行」 |
+            | **macOS** | `*_universal.dmg` | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
+
+            <details>
+            <summary>首次运行与常见问题帮助</summary>
+
+            - **macOS 输入监控权限**：首次运行时，需在「系统设置 → 隐私与安全性 → 输入监控」中勾选 **Keytrace**（主界面也会自动检测并提供一键跳转按钮）。
+            - **便携模式**：在程序同级目录新建 `data/` 文件夹，所有统计数据将自动保存在 `data/stats.json`。
+            - **完整更新日志**：查看 [CHANGELOG.md](https://github.com/OpenQGIS/Keytrace/blob/main/CHANGELOG.md)。
+
+            </details>
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
