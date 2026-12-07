@@ -183,6 +183,8 @@ const state = {
   today: iso(new Date()),
   selectedDay: null,
   heatRange: "day", // "day" | "7d" | "30d" | "all"
+  ovStyle: safeGet("kt.ovStyle", "grid"), // "grid" | "bar" | "line"
+  ovPeriod: safeGet("kt.ovPeriod", "1y"), // "24h" | "7d" | "30d" | "1y"
   trendUnit: "day", // "day" | "week" | "month" | "year"
   hourScope: "today", // "today" | "all"
   rankScope: "key", // "key" | "mouse"
@@ -468,28 +470,131 @@ function valueOf(dayKey) {
   if (state.key) return Number((b.keys || {})[VK[state.key]] || 0);
   return Number(b.total || 0) + (state.trackMouse ? Number(b.mouse_total || 0) : 0);
 }
+$("ovStyleSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.ovStyle = b.dataset.val; safeSet("kt.ovStyle", state.ovStyle);
+  syncOvControls(); paintCalendar();
+};
+$("ovPeriodSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.ovPeriod = b.dataset.val; safeSet("kt.ovPeriod", state.ovPeriod);
+  syncOvControls(); paintCalendar();
+};
+function syncOvControls() {
+  document.querySelectorAll("#ovStyleSeg button").forEach(x => x.classList.toggle("on", x.dataset.val === state.ovStyle));
+  document.querySelectorAll("#ovPeriodSeg button").forEach(x => x.classList.toggle("on", x.dataset.val === state.ovPeriod));
+}
+
+function overviewSeries() {
+  const today = parseIso(state.today);
+  if (state.ovPeriod === "24h") {
+    const dayKey = state.selectedDay || state.today;
+    const b = state.days[dayKey] || {};
+    const hrs = Array.isArray(b.hours) && b.hours.length === 24 ? b.hours : new Array(24).fill(0);
+    return hrs.map((v, i) => ({
+      label: String(i).padStart(2, "0"),
+      full: `${dayKey} ${String(i).padStart(2, "0")}:00`,
+      val: Number(v || 0),
+      dayKey: null
+    }));
+  }
+  if (state.ovPeriod === "7d" || state.ovPeriod === "30d") {
+    const n = state.ovPeriod === "7d" ? 7 : 30;
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const d = new Date(today); d.setDate(today.getDate() - i);
+      const k = iso(d);
+      out.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, full: dayText(d), val: valueOf(k), dayKey: k });
+    }
+    return out;
+  }
+  // 1y (12 months for bar/line)
+  const out = [];
+  for (let m = 11; m >= 0; m--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - m, 1);
+    const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    let sum = 0;
+    for (const dk of Object.keys(state.days)) if (dk.startsWith(prefix)) sum += valueOf(dk);
+    out.push({ label: `${d.getMonth() + 1}月`, full: prefix, val: sum, dayKey: null });
+  }
+  return out;
+}
+
 function paintCalendar() {
+  syncOvControls();
+  const isYearGrid = state.ovStyle === "grid" && state.ovPeriod === "1y";
+  const isStripGrid = state.ovStyle === "grid" && state.ovPeriod !== "1y";
+  const isChart = state.ovStyle !== "grid";
+  $("calWrap").classList.toggle("hide", !isYearGrid);
+  $("ovStrip").classList.toggle("hide", !isStripGrid);
+  $("ovSvgBox").classList.toggle("hide", !isChart);
+
+  const periodNames = { "24h": "24 小时活跃统计", "7d": "近 7 天活跃统计", "30d": "近 30 天活跃统计", "1y": "过去一年活跃度" };
+  $("ovTitle").textContent = periodNames[state.ovPeriod];
+  $("sAvgLbl").textContent = state.ovPeriod === "24h" ? "时均" : (state.ovPeriod === "1y" && isChart) ? "月均" : "日均";
+
   let max = 0, sum = 0, active = 0;
-  const vals = cells.map(el => { const v = el.classList.contains("future") ? 0 : valueOf(el.dataset.d); if (v) { max = Math.max(max, v); sum += v; active++; } return v; });
-  const sorted = vals.filter(Boolean).sort((a, b) => a - b);
-  const q = [.25, .5, .75].map(p => sorted[Math.floor(p * (sorted.length - 1))] || 0);
   const activeDay = state.heatRange === "day" ? (state.selectedDay || state.today) : null;
-  cells.forEach((el, i) => {
-    const v = vals[i];
-    const lvl = !v ? 0 : v <= q[0] ? 1 : v <= q[1] ? 2 : v <= q[2] ? 3 : 4;
-    el.style.background = calLevelColor(lvl);
-    el.classList.toggle("sel-day", !!activeDay && el.dataset.d === activeDay && !el.classList.contains("future"));
-  });
+
+  if (isYearGrid) {
+    const vals = cells.map(el => { const v = el.classList.contains("future") ? 0 : valueOf(el.dataset.d); if (v) { max = Math.max(max, v); sum += v; active++; } return v; });
+    const sorted = vals.filter(Boolean).sort((a, b) => a - b);
+    const q = [.25, .5, .75].map(p => sorted[Math.floor(p * (sorted.length - 1))] || 0);
+    cells.forEach((el, i) => {
+      const v = vals[i];
+      const lvl = !v ? 0 : v <= q[0] ? 1 : v <= q[1] ? 2 : v <= q[2] ? 3 : 4;
+      el.style.background = calLevelColor(lvl);
+      el.classList.toggle("sel-day", !!activeDay && el.dataset.d === activeDay && !el.classList.contains("future"));
+    });
+  } else {
+    const series = overviewSeries();
+    for (const s of series) { if (s.val) { max = Math.max(max, s.val); sum += s.val; active++; } }
+    if (isStripGrid) {
+      const strip = $("ovStrip");
+      const cols = state.ovPeriod === "7d" ? 7 : state.ovPeriod === "24h" ? 12 : 15;
+      strip.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      const scale = Math.max(max, 20);
+      strip.innerHTML = series.map((s, idx) => {
+        const t = s.val ? Math.pow(s.val / scale, 0.75) : 0;
+        const bg = s.val ? heat(t) : "var(--empty)";
+        const tc = !s.val ? "var(--muted)" : t > .55 ? "#FFF8F2" : "var(--ink)";
+        const sel = s.dayKey && s.dayKey === activeDay ? " sel-day" : "";
+        return `<div class="ov-cell${sel}" data-idx="${idx}" data-day="${s.dayKey || ""}" style="background:${bg};color:${tc}"><span>${s.label}</span><small>${s.val ? shortFmt(s.val) : ""}</small></div>`;
+      }).join("");
+      strip.onclick = e => {
+        const c = e.target.closest(".ov-cell");
+        if (!c || !c.dataset.day) return;
+        state.heatRange = "day"; state.selectedDay = c.dataset.day;
+        document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === "day"));
+        paintHeat();
+      };
+      strip.onmousemove = e => {
+        const c = e.target.closest(".ov-cell"); if (!c) return hideTip();
+        const s = series[Number(c.dataset.idx)];
+        showTip(c, `<span class="cap">${s.full}</span><span class="num">${fmt(s.val)} 次</span>`);
+      };
+      strip.onmouseleave = hideTip;
+    } else {
+      renderBarLineSvg($("ovSvgBox"), series, {
+        line: state.ovStyle === "line",
+        bars: state.ovStyle === "bar",
+        area: state.ovStyle === "line",
+        avg: true,
+        compact: true
+      });
+    }
+  }
+
   $("sTotal").textContent = fmt(sum);
   $("sAvg").textContent = fmt(active ? Math.round(sum / active) : 0);
   $("sMax").textContent = fmt(max);
   if (state.key) {
     $("keyChip").innerHTML = `<button class="chip" id="clearKey">${nameOf(state.key)} ×</button>`;
     $("clearKey").onclick = e => { e.stopPropagation(); state.key = null; paintHeat(); };
-    $("ovSub").textContent = "过去一年 · 单键每日敲击次数";
+    $("ovSub").textContent = state.ovPeriod === "24h" ? "单键暂按每日汇总，24小时为全键盘时段分布" : "单键统计趋势";
   } else {
     $("keyChip").innerHTML = "";
-    $("ovSub").textContent = "点击任意日期切换当天热力 · 点击上方键帽查看单键趋势";
+    $("ovSub").textContent = "可自由切换贡献格 / 柱状 / 折线与 24时 / 7天 / 30天 / 1年";
   }
 }
 $("grid").addEventListener("click", e => {
@@ -588,7 +693,8 @@ function buildSeries() {
 }
 
 function renderBarLineSvg(box, data, opts = {}) {
-  const W = 900, H = 190, padL = 42, padR = 14, padT = 14, padB = 26;
+  const showBars = opts.bars !== false;
+  const W = 900, H = opts.compact ? 120 : 190, padL = 42, padR = 14, padT = 12, padB = 24;
   const cw = W - padL - padR, ch = H - padT - padB;
   const vals = data.map(d => d.val);
   const max = Math.max(10, ...vals);
@@ -598,31 +704,48 @@ function renderBarLineSvg(box, data, opts = {}) {
   const barW = Math.max(4, Math.min(28, step * 0.62));
   const yOf = v => padT + ch - (v / max) * ch;
 
-  let bars = "", labels = "", pts = [];
+  let bars = "", labels = "", pts = [], dots = "";
   const labelEvery = data.length > 20 ? 4 : data.length > 12 ? 2 : 1;
   data.forEach((d, i) => {
     const cx = padL + i * step + step / 2;
     const y = yOf(d.val), bh = Math.max(d.val ? 2 : 0, padT + ch - y);
     pts.push(`${cx.toFixed(1)},${y.toFixed(1)}`);
-    bars += `<rect class="sbar" data-idx="${i}" x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--accent)" opacity="0.28"/>`;
+    if (showBars) {
+      bars += `<rect class="sbar" data-idx="${i}" x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--accent)" opacity="${opts.line ? "0.28" : "0.62"}"/>`;
+    } else {
+      bars += `<rect class="sbar" data-idx="${i}" x="${(cx - step / 2).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${ch}" fill="transparent"/>`;
+      dots += `<circle cx="${cx.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--accent)"/>`;
+    }
     if (i % labelEvery === 0 || i === data.length - 1) {
-      labels += `<text x="${cx.toFixed(1)}" y="${H - 7}" text-anchor="middle" fill="var(--muted)" font-size="11">${d.label}</text>`;
+      labels += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="var(--muted)" font-size="11">${d.label}</text>`;
     }
   });
   const avgY = yOf(avg).toFixed(1);
+  const area = opts.area && pts.length > 1
+    ? `<polygon fill="var(--accent)" opacity="0.12" points="${(padL + step / 2).toFixed(1)},${padT + ch} ${pts.join(" ")} ${(padL + (data.length - 0.5) * step).toFixed(1)},${padT + ch}"/>`
+    : "";
   const line = opts.line && pts.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>` : "";
   const avgLine = avg > 0 && opts.avg ? `<line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="var(--accent)" stroke-dasharray="4 4" opacity="0.55"/>` : "";
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
     <line x1="${padL}" y1="${padT + ch}" x2="${W - padR}" y2="${padT + ch}" stroke="var(--border)"/>
     <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" fill="var(--muted)" font-size="10.5">${shortFmt(max)}</text>
     <text x="${padL - 6}" y="${padT + ch}" text-anchor="end" fill="var(--muted)" font-size="10.5">0</text>
-    ${avgLine}${bars}${line}${labels}
+    ${avgLine}${area}${bars}${line}${dots}${labels}
   </svg>`;
   box.onmousemove = e => {
     const r = e.target.closest(".sbar");
     if (!r) return hideTip();
     const d = data[Number(r.dataset.idx)];
     showTip(r, `<span class="cap">${d.full}</span><span class="num">${fmt(d.val)} 次</span>${d.sub ? `<span class="dim">${d.sub}</span>` : ""}`);
+  };
+  box.onclick = e => {
+    const r = e.target.closest(".sbar"); if (!r) return;
+    const d = data[Number(r.dataset.idx)];
+    if (d && d.dayKey) {
+      state.heatRange = "day"; state.selectedDay = d.dayKey;
+      document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === "day"));
+      paintHeat();
+    }
   };
   box.onmouseleave = hideTip;
 }
