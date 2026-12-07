@@ -271,16 +271,29 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 /* osd tab */
 .osd-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
 .osd-preview-card{display:flex;flex-direction:column;gap:12px}
-.desktop-mock{flex:1 1 auto;min-height:220px;border-radius:8px;border:1px solid var(--border);
-  position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:24px 24px 40px;transition:background .18s}
-.desktop-mock.bg-light{background:linear-gradient(155deg,#EFECE6 0%,#E6E9EF 100%)}
-.desktop-mock.bg-dark{background:linear-gradient(155deg,#1B1D22 0%,#141518 100%)}
-.desktop-mock::before{content:"";position:absolute;top:16px;left:20px;right:20px;bottom:48px;border-radius:7px;
-  border:1px solid rgba(128,128,128,.16);background:rgba(255,255,255,.32);pointer-events:none}
-.desktop-mock.bg-dark::before{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09)}
-.desktop-mock::after{content:"";position:absolute;left:0;right:0;bottom:0;height:24px;
-  background:rgba(255,255,255,.55);border-top:1px solid rgba(0,0,0,.07);pointer-events:none}
-.desktop-mock.bg-dark::after{background:rgba(12,12,14,.72);border-top-color:rgba(255,255,255,.08)}
+.desktop-mock{flex:0 0 auto;aspect-ratio:16/10;min-height:210px;max-height:310px;width:100%;border-radius:8px;border:1px solid var(--border);
+  position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:20px 22px 36px;transition:background .18s}
+.desktop-mock.bg-light{background:linear-gradient(145deg,#DDE7F3 0%,#EAE5F0 52%,#E8EFE7 100%)}
+.desktop-mock.bg-dark{background:linear-gradient(145deg,#151B26 0%,#1B1826 52%,#131C1B 100%)}
+.mock-win{position:absolute;top:16px;left:20px;right:20px;bottom:42px;border-radius:9px;
+  border:1px solid rgba(0,0,0,.09);background:rgba(255,255,255,.78);backdrop-filter:blur(8px);
+  display:flex;flex-direction:column;overflow:hidden;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.07)}
+.desktop-mock.bg-dark .mock-win{background:rgba(28,31,38,.82);border-color:rgba(255,255,255,.10);box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.mock-win-bar{height:26px;padding:0 10px;display:flex;align-items:center;gap:6px;border-bottom:1px solid rgba(0,0,0,.06)}
+.desktop-mock.bg-dark .mock-win-bar{border-bottom-color:rgba(255,255,255,.07)}
+.mock-dot{width:8px;height:8px;border-radius:50%;opacity:.75}
+.mock-win-title{margin-left:8px;width:92px;height:7px;border-radius:99px;background:rgba(128,128,128,.22)}
+.mock-win-body{flex:1;display:grid;grid-template-columns:86px 1fr;min-height:0}
+.mock-side{padding:12px 10px;display:flex;flex-direction:column;gap:8px;border-right:1px solid rgba(0,0,0,.06)}
+.desktop-mock.bg-dark .mock-side{border-right-color:rgba(255,255,255,.06)}
+.mock-main{padding:14px 16px;display:flex;flex-direction:column;gap:9px}
+.mock-ln{height:7px;border-radius:99px;background:rgba(128,128,128,.16)}
+.mock-ln.hi{background:color-mix(in srgb,var(--accent) 32%,transparent)}
+.desktop-mock.bg-dark .mock-ln{background:rgba(255,255,255,.11)}
+.mock-dock{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);height:20px;padding:0 10px;border-radius:7px;
+  display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.08);pointer-events:none}
+.desktop-mock.bg-dark .mock-dock{background:rgba(20,22,28,.68);border-color:rgba(255,255,255,.10)}
+.mock-dock i{width:11px;height:11px;border-radius:3px;background:rgba(128,128,128,.35);display:block}
 .desktop-mock.pos-bottom-left{justify-content:flex-start}
 .desktop-mock.pos-bottom-center{justify-content:center}
 .desktop-mock.pos-bottom-right{justify-content:flex-end}
@@ -295,6 +308,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .mock-cap{padding:2px 6px;border-radius:4px;background:rgba(128,128,128,.22)}
 .mock-cap.mod{background:var(--accent-soft);color:var(--accent-deep)}
 .mock-pill.st-dark .mock-cap.mod,.mock-pill.st-contrast .mock-cap.mod{background:rgba(128,204,40,.24);color:#C4F286}
+.osd-presets-box{display:flex;flex-direction:column;gap:8px;padding-top:4px}
+.osd-presets-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted)}
+.osd-presets-head b{color:var(--ink);font-weight:600;font-size:12.5px}
+.osd-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.osd-preset{text-align:center;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--plate);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .14s,background .14s,transform .1s}
+.osd-preset:hover{border-color:var(--border-strong);transform:translateY(-1px)}
+.osd-preset.on{border-color:var(--accent);background:var(--accent-soft)}
+.osd-preset strong{font-size:13px;font-weight:600;color:var(--ink)}
 
 .form-list{display:flex;flex-direction:column;gap:14px}
 .frow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
@@ -305,10 +327,23 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
 .switch.on{background:var(--accent);border-color:var(--accent)}
 .switch.on::after{transform:translateX(16px)}
+.num-step{display:inline-flex;align-items:center;height:28px;border-radius:7px;background:var(--plate);border:1px solid var(--border);overflow:hidden;flex:none}
+.num-step button{width:26px;height:100%;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--ink-2);transition:background .12s,color .12s}
+.num-step button:hover{background:rgba(128,128,128,.12);color:var(--ink)}
+.num-step input{width:46px;height:100%;border:0;background:var(--card);color:var(--ink);text-align:center;font-size:12.5px;font-weight:600;
+  font-variant-numeric:tabular-nums;outline:none;border-left:1px solid var(--border);border-right:1px solid var(--border);-moz-appearance:textfield}
+.num-step input::-webkit-inner-spin-button,.num-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.num-step .unit{padding:0 7px 0 4px;font-size:11.5px;color:var(--muted);background:var(--card);height:100%;display:inline-flex;align-items:center;border-right:1px solid var(--border)}
 
 /* settings tab */
-.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media (max-width:920px){.settings-grid,.osd-grid{grid-template-columns:1fr}}
+.settings-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.05fr 1fr;gap:12px;align-items:stretch}
+.settings-left{min-height:0;overflow-y:auto}
+.settings-right{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
+@media (max-width:920px){.settings-grid,.osd-grid{grid-template-columns:1fr}.settings-left,.settings-right{overflow-y:visible}}
+.set-preview-stage{border-radius:var(--card-r);border:1px solid var(--border);background:var(--plate);padding:12px 14px;
+  display:flex;align-items:center;justify-content:center;min-height:132px;transition:background .15s,border-radius .15s}
+.set-mini-kb{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
+.set-mini-kb svg{width:100%;height:auto;max-height:175px;display:block;overflow:visible}
 .palettes{display:flex;gap:8px;flex-wrap:wrap}
 .pal-btn{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);font-size:12px;font-weight:500;color:var(--ink-2)}
 .pal-btn i{width:12px;height:12px;border-radius:3px;display:inline-block}
@@ -389,9 +424,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
         <button data-unit="month" data-i18n="unit_month">按月</button>
         <button data-unit="year" data-i18n="unit_year">按年</button>
       </div>
-
-      <!-- OSD tab controls -->
-      <button class="btn hide" id="osdHeaderBtn">开启录屏浮层</button>
 
       <!-- Quick palette & theme popover -->
       <div class="picker" id="quickPal">
@@ -573,11 +605,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
   <main class="view" id="view-osd">
     <div class="osd-grid">
       <section class="card osd-preview-card">
-        <div class="head" style="margin-bottom:0">
-          <div>
-            <div class="title">实时预览</div>
-            <div class="sub">模拟屏幕停靠位置与键帽样式（关闭浮层即销毁窗口，0 后台功耗）</div>
-          </div>
+        <div class="head" style="margin-bottom:0;align-items:center">
+          <div class="title">实时预览</div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
             <div class="seg" id="mockBgSeg">
               <button data-bg="light" class="on" data-i18n="mock_light">浅色桌面</button>
@@ -588,7 +617,49 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           </div>
         </div>
         <div class="desktop-mock bg-light pos-bottom-center" id="desktopMock">
+          <div class="mock-win" aria-hidden="true">
+            <div class="mock-win-bar">
+              <span class="mock-dot" style="background:#FF5F56"></span>
+              <span class="mock-dot" style="background:#FFBD2E"></span>
+              <span class="mock-dot" style="background:#27C93F"></span>
+              <span class="mock-win-title"></span>
+            </div>
+            <div class="mock-win-body">
+              <div class="mock-side">
+                <div class="mock-ln hi" style="width:76%"></div>
+                <div class="mock-ln" style="width:62%"></div>
+                <div class="mock-ln" style="width:84%"></div>
+                <div class="mock-ln" style="width:54%"></div>
+              </div>
+              <div class="mock-main">
+                <div class="mock-ln hi" style="width:42%;height:9px"></div>
+                <div class="mock-ln" style="width:88%"></div>
+                <div class="mock-ln" style="width:74%"></div>
+                <div class="mock-ln" style="width:92%"></div>
+                <div class="mock-ln" style="width:58%"></div>
+                <div class="mock-ln" style="width:81%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-dock" aria-hidden="true"><i></i><i></i><i style="background:var(--accent)"></i><i></i><i></i></div>
           <div class="mock-stack" id="mockStack"></div>
+        </div>
+        <div class="osd-presets-box">
+          <div class="osd-presets-head">
+            <b>一键场景预设</b>
+            <span>在此页直接敲击键盘可实时测试预览</span>
+          </div>
+          <div class="osd-presets" id="osdPresets">
+            <button class="osd-preset" data-preset="code" title="深色 · 中字号 · 仅快捷键 · 左下">
+              <strong>代码录屏</strong>
+            </button>
+            <button class="osd-preset" data-preset="demo" title="高对比 · 大字号 · 含鼠标 · 右下">
+              <strong>演示讲解</strong>
+            </button>
+            <button class="osd-preset" data-preset="minimal" title="浅色 · 小字号 · 1.2s 快隐 · 中下">
+              <strong>极简轻量</strong>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -635,11 +706,21 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           </div>
           <div class="frow">
             <div><div class="flabel">停留时长</div><div class="fdesc" id="osdDurText">1.5 秒后自动淡出</div></div>
-            <input type="range" id="osdDurRange" min="600" max="4000" step="100" value="1500" style="width:130px;accent-color:var(--accent)">
+            <div class="num-step">
+              <button type="button" id="osdDurDec" aria-label="减少">−</button>
+              <input type="number" id="osdDurInput" min="0.5" max="10" step="0.1" value="1.5">
+              <span class="unit">秒</span>
+              <button type="button" id="osdDurInc" aria-label="增加">+</button>
+            </div>
           </div>
           <div class="frow">
             <div><div class="flabel" data-i18n="osd_lines">最大显示行数</div><div class="fdesc" id="osdLinesText">最多同时显示 4 条，连打自动向上平滑堆叠</div></div>
-            <input type="range" id="osdLinesRange" min="1" max="6" step="1" value="4" style="width:130px;accent-color:var(--accent)">
+            <div class="num-step">
+              <button type="button" id="osdLinesDec" aria-label="减少">−</button>
+              <input type="number" id="osdLinesInput" min="1" max="8" step="1" value="4">
+              <span class="unit">条</span>
+              <button type="button" id="osdLinesInc" aria-label="增加">+</button>
+            </div>
           </div>
         </div>
       </section>
@@ -647,9 +728,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
   </main>
 
   <!-- TAB 4: SETTINGS -->
-  <main class="view scroll" id="view-settings">
+  <main class="view" id="view-settings">
     <div class="settings-grid">
-      <section class="card">
+      <section class="card settings-left">
         <div class="head"><div class="title" data-i18n="set_appearance">外观与个性化</div></div>
         <div class="form-list">
           <div class="frow">
@@ -665,6 +746,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
               <option value="fr">Français</option>
               <option value="es">Español</option>
             </select>
+          </div>
+          <div class="frow">
+            <div><div class="flabel" data-i18n="set_autostart">开机自动启动</div><div class="fdesc" data-i18n="set_autostart_d">开机后静默后台统计，不弹主窗口</div></div>
+            <button class="switch" id="autostartSwitch"></button>
+          </div>
+          <div class="frow">
+            <div><div class="flabel" data-i18n="set_mouse">鼠标统计与热力</div><div class="fdesc" data-i18n="set_mouse_d">统计左/右/中键、侧键点击与滚轮操作</div></div>
+            <button class="switch" id="trackMouseSwitch"></button>
           </div>
           <div class="frow">
             <div><div class="flabel" data-i18n="set_theme">明暗模式</div><div class="fdesc" data-i18n="set_theme_d">支持跟随系统自动切换</div></div>
@@ -726,59 +815,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <div><div class="flabel" data-i18n="set_counts">键帽直接显示次数</div><div class="fdesc" data-i18n="set_counts_d">左上角胶囊角标显示精确次数</div></div>
             <button class="switch" id="setCountsSwitch"></button>
           </div>
-          <div class="frow">
-            <div><div class="flabel" data-i18n="set_mouse">鼠标统计与热力</div><div class="fdesc" data-i18n="set_mouse_d">统计左/右/中键、侧键点击与滚轮操作</div></div>
-            <button class="switch" id="trackMouseSwitch"></button>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="head"><div class="title" data-i18n="set_system">系统、字体与自定义扩展</div></div>
-        <div class="form-list">
-          <div class="frow">
-            <div><div class="flabel" data-i18n="set_autostart">开机自动启动</div><div class="fdesc" data-i18n="set_autostart_d">开机后静默后台统计，不弹主窗口</div></div>
-            <button class="switch" id="autostartSwitch"></button>
-          </div>
-          <div class="frow" style="flex-direction:column;align-items:stretch;gap:8px">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div style="min-width:0"><div class="flabel" data-i18n="set_custom_layout">自定义键盘配列（style/layouts/）</div><div class="fdesc" data-i18n="set_custom_layout_d">放入自定义 .json 配列文件后点击刷新即可生效</div></div>
-              <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
-                <button class="btn primary" id="importLayoutBtn" data-i18n="btn_import_layout">导入配列</button>
-                <button class="btn" id="openStudioBtn" data-i18n="btn_open_studio">在线配列库</button>
-                <button class="btn" id="openLayoutsBtn" data-i18n="btn_open_layouts">打开配列目录</button>
-                <button class="btn" id="exportTplBtn" data-i18n="btn_export_tpl">生成模板</button>
-                <button class="btn" id="reloadLayoutsBtn" data-i18n="btn_reload">刷新</button>
-              </div>
-            </div>
-          </div>
-          <div class="frow" style="flex-direction:column;align-items:stretch;gap:10px">
-            <div class="update-box" style="flex-direction:column;align-items:stretch;gap:10px">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-                <div class="update-left">
-                  <svg class="update-icon" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                    <rect width="36" height="36" rx="8" fill="var(--accent)"/>
-                    <rect x="7" y="7" width="22" height="17.5" rx="4" fill="rgba(255,255,255,.22)"/>
-                    <rect x="10" y="10" width="16" height="11.5" rx="2.5" fill="#FFF"/>
-                    <rect x="13.5" y="27.5" width="9" height="2.2" rx="1.1" fill="rgba(255,255,255,.55)"/>
-                  </svg>
-                  <div class="update-info">
-                    <div class="update-ver">Keytrace <span id="appVersionText">0.1.1</span></div>
-                    <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
-                    <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
-                  </div>
-                </div>
-                <div class="update-actions">
-                  <button class="btn" id="updateManualBtn" title="在浏览器打开 GitHub Releases 页面">前往下载</button>
-                  <button class="btn" id="updateActionBtn">检查更新</button>
-                </div>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border)">
-                <div class="flabel" style="font-size:12.5px;color:var(--ink-2)">启动时自动检查更新</div>
-                <button class="switch" id="autoUpdateSwitch"></button>
-              </div>
-            </div>
-          </div>
           <div class="frow" style="flex-direction:column;align-items:stretch">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
               <div style="min-width:0"><div class="flabel">统计数据目录（data/）</div></div>
@@ -798,6 +834,65 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           </div>
         </div>
       </section>
+
+      <div class="settings-right">
+        <section class="card">
+          <div class="head" style="align-items:center">
+            <div class="title">实时效果预览</div>
+            <span class="sub" id="settingsPreviewMeta" style="margin:0">实时联动当前配色与样式</span>
+          </div>
+          <div class="set-preview-stage" id="settingsPreviewStage">
+            <div class="set-mini-kb" id="settingsMiniKb"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="head"><div class="title" data-i18n="set_custom_layout">自定义键盘配列（style/layouts/）</div></div>
+          <div class="fdesc" data-i18n="set_custom_layout_d" style="margin:-6px 0 12px">放入自定义 .json 配列文件后点击刷新即可生效</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn primary" id="importLayoutBtn" data-i18n="btn_import_layout">导入配列</button>
+            <button class="btn" id="openStudioBtn" data-i18n="btn_open_studio">在线配列库</button>
+            <button class="btn" id="openLayoutsBtn" data-i18n="btn_open_layouts">打开配列目录</button>
+            <button class="btn" id="exportTplBtn" data-i18n="btn_export_tpl">生成模板</button>
+            <button class="btn" id="reloadLayoutsBtn" data-i18n="btn_reload">刷新</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="head"><div class="title">关于与更新</div></div>
+          <div class="update-box" style="flex-direction:column;align-items:stretch;gap:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <div class="update-left">
+                <svg class="update-icon" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                  <rect width="36" height="36" rx="8" fill="var(--accent)"/>
+                  <rect x="7" y="7" width="22" height="17.5" rx="4" fill="rgba(255,255,255,.22)"/>
+                  <rect x="10" y="10" width="16" height="11.5" rx="2.5" fill="#FFF"/>
+                  <rect x="13.5" y="27.5" width="9" height="2.2" rx="1.1" fill="rgba(255,255,255,.55)"/>
+                </svg>
+                <div class="update-info">
+                  <div class="update-ver">Keytrace <span id="appVersionText">0.1.2</span></div>
+                  <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
+                  <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
+                </div>
+              </div>
+              <div class="update-actions">
+                <button class="btn" id="updateManualBtn" title="在浏览器打开 GitHub Releases 页面">前往下载</button>
+                <button class="btn" id="updateActionBtn">检查更新</button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border)">
+              <div class="flabel" style="font-size:12.5px;color:var(--ink-2)">启动时自动检查更新</div>
+              <button class="switch" id="autoUpdateSwitch"></button>
+            </div>
+          </div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px">
+            <div class="flabel" style="font-size:12.5px">隐私与安全说明</div>
+            <div class="fdesc" style="margin-top:0;line-height:1.55">
+              仅在本地累计按键频次，不记录文本内容与密码；默认零后台联网（仅检查更新可选访问 GitHub），数据完全保存在本地目录，随时可导出或删除。
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 </div>

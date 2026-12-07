@@ -352,7 +352,7 @@ const state = {
   showCounts: safeGet("kt.showCounts", "false") === "true",
   trackMouse: safeGet("kt.trackMouse", "true") === "true",
   autoCheckUpdate: safeGet("kt.autoCheckUpdate", "false") === "true",
-  appVersion: "0.1.1",
+  appVersion: "0.1.2",
   update: {
     phase: "idle", // "idle" | "checking" | "uptodate" | "available" | "downloading" | "installing" | "error"
     latestVersion: null,
@@ -391,12 +391,12 @@ function switchTab(tab) {
   $("picker").classList.toggle("hide", tab !== "heat");
   $("trendUnitSeg").classList.toggle("hide", tab !== "trend");
   $("trendViewSeg").classList.toggle("hide", tab !== "trend" || !state.trackMouse);
-  $("osdHeaderBtn").classList.toggle("hide", tab !== "osd");
   $("quickPal").classList.toggle("hide", tab === "settings");
   hideTip();
   if (tab === "heat") { sizeBoard(); paintHeat(); }
   if (tab === "trend") paintTrends();
   if (tab === "osd") renderOsdPreview();
+  if (tab === "settings") renderSettingsPreview();
 }
 $("navTabs").onclick = e => { const b = e.target.closest("button"); if (b) switchTab(b.dataset.tab); };
 
@@ -559,6 +559,59 @@ function applyAppearance() {
   document.querySelectorAll("#radiusSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.radius));
   document.querySelectorAll("#sensSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.sensitivity));
   document.querySelectorAll("#keyStyleSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.keyStyle));
+  renderSettingsPreview();
+}
+function renderSettingsPreview() {
+  const kbEl = $("settingsMiniKb");
+  const stage = $("settingsPreviewStage");
+  if (!kbEl || !stage) return;
+  const layDef = LAYOUTS[state.layout];
+  if (!layDef) return;
+  const lay = parseLayout(layDef);
+  if ($("settingsPreviewMeta")) {
+    $("settingsPreviewMeta").textContent = `${layDef.name || state.layout} · 今日热力`;
+  }
+
+  const todayBucket = state.days[state.today];
+  const todayKeys = (todayBucket && todayBucket.keys) || {};
+  const useReal = Number(todayBucket?.total || 0) > 0;
+  const gamma = state.sensitivity === "high" ? 0.42 : state.sensitivity === "low" ? 0.92 : 0.65;
+  const keyRx = state.radius === "sharp" ? 3 : state.radius === "soft" ? 9 : 6;
+  const U = 40, P = 2.4;
+
+  let kMax = 0;
+  if (useReal) {
+    for (const v of Object.values(todayKeys)) kMax = Math.max(kMax, Number(v || 0));
+  } else {
+    kMax = 100;
+  }
+  const scale = Math.max(kMax, 10);
+
+  const escXml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const parts = lay.keys.map((k, idx) => {
+    const c = useReal
+      ? (k.vk ? Number(todayKeys[k.vk] || 0) : 0)
+      : ([18, 65, 92, 34, 80, 12, 48, 0, 72, 26][(idx * 7 + 3) % 10]);
+    const t = c ? Math.pow(c / scale, gamma) : 0;
+    const fill = c ? heat(t) : "var(--empty)";
+    const tc = !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : "var(--ink)";
+    const x = k.x * U + P, y = k.y * U + P;
+    const w = Math.max(6, k.w * U - 2 * P), h = Math.max(6, k.h * U - 2 * P);
+    const tf = k.r ? ` transform="rotate(${k.r} ${((k.rx || 0) * U).toFixed(1)} ${((k.ry || 0) * U).toFixed(1)})"` : "";
+    const txt = k.id === "Space" ? "" : (label(k.id) || "");
+    const fs = txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
+    const cntHtml = state.showCounts && c > 0
+      ? `<text x="${(x + 4).toFixed(1)}" y="${(y + 11).toFixed(1)}" fill="${tc}" opacity="0.82" font-size="8.5" font-weight="700" font-family="var(--sans)">${shortFmt(c)}</text>`
+      : "";
+    const lblY = state.showCounts && c > 0 ? y + h * 0.64 : y + h * 0.56;
+    const lblHtml = txt
+      ? `<text x="${(x + w / 2).toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${tc}" font-size="${fs}" font-weight="600" font-family="var(--sans)">${escXml(txt)}</text>`
+      : "";
+    return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${keyRx}" fill="${fill}" stroke="rgba(0,0,0,.07)" stroke-width="1"/>${cntHtml}${lblHtml}</g>`;
+  }).join("");
+
+  const vw = (lay.W * U).toFixed(1), vh = (lay.H * U).toFixed(1);
+  kbEl.innerHTML = `<svg viewBox="0 0 ${vw} ${vh}" aria-label="当前键盘配列今日热力预览">${parts}</svg>`;
 }
 function savePrefs(patch) {
   Object.assign(state, patch);
@@ -1339,24 +1392,62 @@ function renderBarLineSvg(box, data, opts = {}) {
   const showBars = opts.bars !== false;
   const W = Math.max(240, Math.round(box.clientWidth || 720));
   const H = Math.max(96, Math.round(box.clientHeight || (opts.compact ? 120 : 190)));
-  const padL = 42, padR = 14, padT = 12, padB = 24;
+  const padL = 42, padR = 14, padT = opts.stacked ? 26 : 12, padB = 24;
   const cw = W - padL - padR, ch = H - padT - padB;
   const vals = data.map(d => d.val);
-  const max = Math.max(10, ...vals);
+  const rawMax = Math.max(10, ...vals);
+  // Round ceiling to a clean readable number divisible by 4
+  const mag = Math.pow(10, Math.floor(Math.log10(rawMax)));
+  const norm = rawMax / mag;
+  const niceNorm = norm <= 1.2 ? 1.2 : norm <= 2 ? 2 : norm <= 4 ? 4 : norm <= 6 ? 6 : norm <= 8 ? 8 : 10;
+  const max = Math.max(4, Math.ceil((niceNorm * mag) / 4) * 4);
   const nonZero = vals.filter(v => v > 0);
   const avg = nonZero.length ? nonZero.reduce((a, b) => a + b, 0) / nonZero.length : 0;
   const step = cw / Math.max(1, data.length);
   const barW = Math.max(4, Math.min(28, step * 0.62));
   const yOf = v => padT + ch - (v / max) * ch;
 
+  // Horizontal gridlines & Y-axis ticks (major lines slightly stronger)
+  const ticks = opts.compact ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
+  let gridLines = `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ch}" stroke="var(--border-strong)" stroke-width="1" opacity="0.7"/>`;
+  ticks.forEach(r => {
+    const gy = yOf(max * r).toFixed(1);
+    const valLbl = r === 0 ? "0" : shortFmt(Math.round(max * r));
+    const isBase = r === 0;
+    const isMajor = r === 0.5 || r === 1;
+    const strokeAttr = isBase
+      ? `stroke="var(--border-strong)" stroke-width="1.2"`
+      : isMajor
+        ? `stroke="var(--border)" stroke-width="1.1"`
+        : `stroke="var(--border)" stroke-width="0.9" stroke-dasharray="2 3" opacity="0.75"`;
+    gridLines += `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" ${strokeAttr}/>`;
+    gridLines += `<text x="${padL - 6}" y="${(Number(gy) + 3.5).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="10">${valLbl}</text>`;
+  });
+
   let bars = "", labels = "", pts = [], dots = "";
   const labelEvery = data.length > 20 ? 4 : data.length > 12 ? 2 : 1;
   data.forEach((d, i) => {
     const cx = padL + i * step + step / 2;
+    const bx = (cx - barW / 2).toFixed(1);
     const y = yOf(d.val), bh = Math.max(d.val ? 2 : 0, padT + ch - y);
     pts.push(`${cx.toFixed(1)},${y.toFixed(1)}`);
-    if (showBars) {
-      bars += `<rect class="sbar" data-idx="${i}" x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--accent)" opacity="${opts.line ? "0.28" : "0.62"}"/>`;
+    if (opts.stacked) {
+      const kv = d.keyVal || 0, mv = d.mouseVal || 0;
+      const baseY = padT + ch;
+      const kY = yOf(kv);
+      const kH = kv ? Math.max(2, baseY - kY) : 0;
+      const totY = yOf(kv + mv);
+      const mH = mv ? Math.max(2, (kv ? kY : baseY) - totY) : 0;
+      if (kH > 0) {
+        bars += `<rect x="${bx}" y="${(baseY - kH).toFixed(1)}" width="${barW.toFixed(1)}" height="${kH.toFixed(1)}" rx="${mH > 0 ? 1.5 : 3}" fill="var(--accent)" opacity="0.95" pointer-events="none"/>`;
+      }
+      if (mH > 0) {
+        const my = (kv ? (baseY - kH - mH) : (baseY - mH)).toFixed(1);
+        bars += `<rect x="${bx}" y="${my}" width="${barW.toFixed(1)}" height="${mH.toFixed(1)}" rx="2.5" fill="var(--accent)" opacity="0.48" pointer-events="none"/>`;
+      }
+      bars += `<rect class="sbar" data-idx="${i}" x="${(cx - step / 2).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${ch}" fill="transparent"/>`;
+    } else if (showBars) {
+      bars += `<rect class="sbar" data-idx="${i}" x="${bx}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--accent)" opacity="${opts.line ? "0.28" : "0.62"}"/>`;
     } else {
       bars += `<rect class="sbar" data-idx="${i}" x="${(cx - step / 2).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${ch}" fill="transparent"/>`;
       dots += `<circle cx="${cx.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--accent)"/>`;
@@ -1365,17 +1456,26 @@ function renderBarLineSvg(box, data, opts = {}) {
       labels += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="var(--muted)" font-size="11">${d.label}</text>`;
     }
   });
+  const legend = opts.stacked
+    ? `<g transform="translate(${W - padR - 108}, 4)">
+        <rect x="0" y="0" width="9" height="9" rx="2" fill="var(--accent)" opacity="0.95"/>
+        <text x="13" y="8.5" fill="var(--muted)" font-size="10.5">键盘</text>
+        <rect x="52" y="0" width="9" height="9" rx="2" fill="var(--accent)" opacity="0.48"/>
+        <text x="65" y="8.5" fill="var(--muted)" font-size="10.5">鼠标</text>
+      </g>`
+    : "";
   const avgY = yOf(avg).toFixed(1);
   const area = opts.area && pts.length > 1
     ? `<polygon fill="var(--accent)" opacity="0.12" points="${(padL + step / 2).toFixed(1)},${padT + ch} ${pts.join(" ")} ${(padL + (data.length - 0.5) * step).toFixed(1)},${padT + ch}"/>`
     : "";
   const line = opts.line && pts.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>` : "";
-  const avgLine = avg > 0 && opts.avg ? `<line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="var(--accent)" stroke-dasharray="4 4" opacity="0.55"/>` : "";
+  const avgLine = avg > 0 && opts.avg
+    ? `<line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="var(--accent)" stroke-dasharray="4 4" opacity="0.55"/>
+       <text x="${W - padR}" y="${(Number(avgY) - 4).toFixed(1)}" text-anchor="end" fill="var(--accent-deep)" font-size="10" opacity="0.82">均 ${shortFmt(Math.round(avg))}</text>`
+    : "";
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">
-    <line x1="${padL}" y1="${padT + ch}" x2="${W - padR}" y2="${padT + ch}" stroke="var(--border)"/>
-    <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" fill="var(--muted)" font-size="10.5">${shortFmt(max)}</text>
-    <text x="${padL - 6}" y="${padT + ch}" text-anchor="end" fill="var(--muted)" font-size="10.5">0</text>
-    ${avgLine}${area}${bars}${line}${dots}${labels}
+    ${gridLines}
+    ${avgLine}${area}${bars}${line}${dots}${labels}${legend}
   </svg>`;
   box.onmousemove = e => {
     const r = e.target.closest(".sbar");
@@ -1406,7 +1506,7 @@ function paintHours() {
     }
   }
   const data = hrs.map((v, i) => ({ label: String(i).padStart(2, "0"), full: `${String(i).padStart(2, "0")}:00 – ${String(i).padStart(2, "0")}:59`, val: v }));
-  renderBarLineSvg($("hourSvgBox"), data, { line: false, avg: false });
+  renderBarLineSvg($("hourSvgBox"), data, { line: false, avg: true });
 }
 
 let cachedSeries = [];
@@ -1461,37 +1561,57 @@ function paintTrends() {
   $("tPeak").textContent = fmt(peak);
   $("tPeakLabel").textContent = peakLbl;
   $("trendChartSub").textContent = tv === "both"
-    ? "键盘 + 鼠标总操作量（虚线为周期均值）"
+    ? "下段键盘 · 上段鼠标 · 整柱为合计（虚线为周期均值）"
     : tv === "mouse" ? "鼠标点击与滚轮总量（虚线为周期均值）" : "键盘总敲击量（虚线为周期均值）";
 
   const chartData = cachedSeries.map(s => {
     const ks = tv === "mouse" ? 0 : s.key;
     const ms = tv === "kb" ? 0 : s.mouse;
-    return { label: s.label, full: s.full, val: ks + ms, sub: tv === "both" ? `键 ${fmt(ks)} · 鼠 ${fmt(ms)}` : "" };
+    return {
+      label: s.label,
+      full: s.full,
+      val: ks + ms,
+      keyVal: ks,
+      mouseVal: ms,
+      sub: tv === "both" ? `键盘 ${fmt(ks)} · 鼠标 ${fmt(ms)}` : ""
+    };
   });
-  renderBarLineSvg($("trendSvgBox"), chartData, { line: true, avg: true });
+  renderBarLineSvg($("trendSvgBox"), chartData, { stacked: tv === "both", line: tv !== "both", avg: true });
   paintHours();
   paintRanking();
 }
 
 /* ---------- TAB 3: OSD PANEL ---------- */
-let mockSamples = [{ caps: [{ t: "Ctrl", mod: true }, { t: "C" }], rep: 2 }];
+const initMod = /mac/i.test(navigator.platform || "") ? "⌘" : "Ctrl";
+let mockSamples = [
+  { caps: [{ t: initMod, mod: true }, { t: "C" }], rep: 2 },
+  { caps: [{ t: initMod, mod: true }, { t: /mac/i.test(navigator.platform || "") ? "⇧" : "Shift", mod: true }, { t: "P" }], rep: 1 }
+];
+const OSD_PRESETS = {
+  code: { mode: "shortcuts", show_mouse: false, position: "bottom-left", style: "dark", size: "md", duration_ms: 1500, max_lines: 4 },
+  demo: { mode: "shortcuts", show_mouse: true, position: "bottom-right", style: "contrast", size: "lg", duration_ms: 2200, max_lines: 3 },
+  minimal: { mode: "shortcuts", show_mouse: false, position: "bottom-center", style: "light", size: "sm", duration_ms: 1200, max_lines: 2 },
+};
 function syncOsdUI() {
   const on = state.osdEnabled;
   $("osdSwitch").classList.toggle("on", on);
-  $("osdHeaderBtn").classList.toggle("on", on);
-  $("osdHeaderBtn").textContent = on ? "关闭录屏浮层" : "开启录屏浮层";
   $("osdMouseSwitch").classList.toggle("on", !!state.osd.show_mouse);
   document.querySelectorAll("#osdModeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.mode));
   document.querySelectorAll("#osdPosSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.position));
   document.querySelectorAll("#osdStyleSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.style));
   document.querySelectorAll("#osdSizeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.size));
   document.querySelectorAll("#mockBgSeg button").forEach(b => b.classList.toggle("on", b.dataset.bg === state.mockBg));
-  const lines = Math.max(1, Math.min(6, Number(state.osd.max_lines) || 4));
-  $("osdLinesRange").value = lines;
+  document.querySelectorAll("#osdPresets .osd-preset").forEach(b => {
+    const p = OSD_PRESETS[b.dataset.preset];
+    const match = p && p.style === state.osd.style && p.size === state.osd.size && p.position === state.osd.position;
+    b.classList.toggle("on", !!match);
+  });
+  const lines = Math.max(1, Math.min(8, Number(state.osd.max_lines) || 4));
+  $("osdLinesInput").value = lines;
   $("osdLinesText").textContent = `最多同时显示 ${lines} 条，连打自动向上平滑堆叠`;
-  $("osdDurRange").value = state.osd.duration_ms;
-  $("osdDurText").textContent = `${(state.osd.duration_ms / 1000).toFixed(1)} 秒后自动淡出`;
+  const durSec = Math.max(0.5, Math.min(10, (Number(state.osd.duration_ms) || 1500) / 1000));
+  $("osdDurInput").value = durSec.toFixed(1);
+  $("osdDurText").textContent = `${durSec.toFixed(1)} 秒后自动淡出`;
   renderOsdPreview();
 }
 function renderOsdPreview() {
@@ -1518,14 +1638,19 @@ function toggleOsdNow() {
   invoke("toggle_osd", { enabled: !state.osdEnabled }).then(on => { state.osdEnabled = !!on; syncOsdUI(); }).catch(() => {});
 }
 $("osdSwitch").onclick = toggleOsdNow;
-$("osdHeaderBtn").onclick = toggleOsdNow;
 $("osdModeSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ mode: b.dataset.val }); };
 $("osdMouseSwitch").onclick = () => updateOsd({ show_mouse: !state.osd.show_mouse });
 $("osdPosSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ position: b.dataset.val }); };
 $("osdStyleSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ style: b.dataset.val }); };
 $("osdSizeSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ size: b.dataset.val }); };
-$("osdLinesRange").oninput = e => updateOsd({ max_lines: Number(e.target.value) });
-$("osdDurRange").oninput = e => updateOsd({ duration_ms: Number(e.target.value) });
+const clampDurMs = sec => Math.round(Math.max(0.5, Math.min(10, Number(sec) || 1.5)) * 1000);
+const clampLines = n => Math.round(Math.max(1, Math.min(8, Number(n) || 4)));
+$("osdDurInput").onchange = e => updateOsd({ duration_ms: clampDurMs(e.target.value) });
+$("osdDurDec").onclick = () => updateOsd({ duration_ms: clampDurMs((state.osd.duration_ms || 1500) / 1000 - 0.1) });
+$("osdDurInc").onclick = () => updateOsd({ duration_ms: clampDurMs((state.osd.duration_ms || 1500) / 1000 + 0.1) });
+$("osdLinesInput").onchange = e => updateOsd({ max_lines: clampLines(e.target.value) });
+$("osdLinesDec").onclick = () => updateOsd({ max_lines: clampLines((state.osd.max_lines || 4) - 1) });
+$("osdLinesInc").onclick = () => updateOsd({ max_lines: clampLines((state.osd.max_lines || 4) + 1) });
 $("mockBgSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   state.mockBg = b.dataset.bg; safeSet("kt.mockBg", state.mockBg);
@@ -1551,6 +1676,34 @@ $("mockMouseBtn").onclick = () => {
   if (mockSamples.length > 8) mockSamples.shift();
   renderOsdPreview();
 };
+if ($("osdPresets")) {
+  $("osdPresets").onclick = e => {
+    const b = e.target.closest(".osd-preset");
+    if (!b || !OSD_PRESETS[b.dataset.preset]) return;
+    updateOsd(OSD_PRESETS[b.dataset.preset]);
+  };
+}
+document.addEventListener("keydown", e => {
+  if (state.tab !== "osd") return;
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+  const caps = [];
+  if (e.metaKey) caps.push({ t: state.isMac ? "⌘" : "Win", mod: true });
+  if (e.ctrlKey) caps.push({ t: state.isMac ? "⌃" : "Ctrl", mod: true });
+  if (e.altKey) caps.push({ t: state.isMac ? "⌥" : "Alt", mod: true });
+  if (e.shiftKey) caps.push({ t: state.isMac ? "⇧" : "Shift", mod: true });
+  const keyName = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  caps.push({ t: keyName, mod: false });
+  const sig = caps.map(c => c.t).join("+");
+  const last = mockSamples[mockSamples.length - 1];
+  if (last && last.caps.map(c => c.t).join("+") === sig) {
+    last.rep = (last.rep || 1) + 1;
+  } else {
+    mockSamples.push({ caps, rep: 1 });
+    if (mockSamples.length > 8) mockSamples.shift();
+  }
+  renderOsdPreview();
+});
 
 /* ---------- data loading & demo ---------- */
 function demoData() {
