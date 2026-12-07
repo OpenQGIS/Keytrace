@@ -59,47 +59,6 @@ function parseRows(rows, gaps = {}) {
   return keys;
 }
 
-function makeAliceTemplate() {
-  const keys = [];
-  const addCluster = (rows, ox, oy, angle) => {
-    const raw = parseRows(rows);
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const k of raw) {
-      k.x += ox; k.y += oy;
-      minX = Math.min(minX, k.x); maxX = Math.max(maxX, k.x + k.w);
-      minY = Math.min(minY, k.y); maxY = Math.max(maxY, k.y + k.h);
-    }
-    const rx = round2((minX + maxX) / 2), ry = round2((minY + maxY) / 2);
-    for (const k of raw) { k.r = angle; k.rx = rx; k.ry = ry; keys.push(k); }
-  };
-  // Left angled half (with left B & split Space)
-  addCluster([
-    "Esc 1 2 3 4 5",
-    "Tab:1.5 Q W E R T",
-    "Caps:1.75 A S D F G",
-    "LShift:2.25 Z X C V B",
-    "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:2.25"
-  ], 0.5, 0.75, 10);
-
-  // Right angled half (with second B & split Space)
-  addCluster([
-    "6 7 8 9 0 - = Backspace:2",
-    "Y U I O P [ ] \\:1.5",
-    "H J K L ; ' Enter:2.25",
-    "B N M , . / RShift:1.75",
-    "Space:2.75 RAlt:1.25 Fn:1.25 RCtrl:1.25"
-  ], 7.75, 0.75, -10);
-
-  // Arrow cluster on bottom-right
-  keys.push(
-    { id: "Up", x: 16.5, y: 4.5, w: 1, h: 1, r: 0, rx: 0, ry: 0 },
-    { id: "Left", x: 15.5, y: 5.5, w: 1, h: 1, r: 0, rx: 0, ry: 0 },
-    { id: "Down", x: 16.5, y: 5.5, w: 1, h: 1, r: 0, rx: 0, ry: 0 },
-    { id: "Right", x: 17.5, y: 5.5, w: 1, h: 1, r: 0, rx: 0, ry: 0 }
-  );
-  return { name: "Alice 人体工学 (双B)", keys };
-}
-
 const TEMPLATES = {
   "61": () => ({
     name: "Custom 61",
@@ -187,7 +146,6 @@ const TEMPLATES = {
       "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right _:.25 Num0:2 Num."
     ], { 1: 0.25 })
   }),
-  alice: makeAliceTemplate,
   blank: () => ({ name: "我的自定义配列", keys: [] })
 };
 
@@ -830,8 +788,8 @@ $("impApplyBtn").onclick = () => {
   showToast(`成功导入 ${res.keys.length} 个按键`);
 };
 
-/* ---------- Boot with standard 87-key TKL template ---------- */
-const init = TEMPLATES["87"]();
+/* ---------- Boot with standard 108-key template ---------- */
+const init = TEMPLATES["108"]();
 state.keys = init.keys;
 $("layoutNameInp").value = init.name;
 syncHistoryBtns();
