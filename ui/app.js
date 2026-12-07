@@ -608,6 +608,7 @@ function paintBoard() {
     const t = c ? Math.pow(c / scale, gamma) : 0;
     el.style.setProperty("--c", c ? heat(t) : "var(--empty)");
     el.style.setProperty("--tc", !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : t > .18 ? "var(--ink)" : "var(--ink-2)");
+    el.style.setProperty("--nbg", t > .56 ? "rgba(255,255,255,.22)" : "rgba(0,0,0,.08)");
     el.querySelector(".n").textContent = c ? shortFmt(c) : "";
     el.classList.toggle("has-c", c > 0);
     el.classList.toggle("sel", k.id === state.key);
