@@ -35,19 +35,15 @@ jobs:
           body: |
             [![Release](https://img.shields.io/github/v/release/OpenQGIS/Keytrace?label=Keytrace&color=4c1)](https://github.com/OpenQGIS/Keytrace/releases/tag/${{ steps.meta.outputs.tag }})
             [![Downloads](https://img.shields.io/github/downloads/OpenQGIS/Keytrace/total?label=downloads&color=brightgreen)](https://github.com/OpenQGIS/Keytrace/releases)
-            [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-1f78b4)](https://github.com/OpenQGIS/Keytrace#下载与安装)
             [![Layout Studio](https://img.shields.io/badge/Layout%20Studio-在线配列编辑器-80cc28)](https://openqgis.github.io/Keytrace/)
             [![Help](https://img.shields.io/badge/help-使用与权限说明-orange)](https://github.com/OpenQGIS/Keytrace#readme)
 
-            > [!TIP]
-            > 请在下方 **Assets** 中按系统下载对应版本：Windows 为**绿色免安装便携版（`.zip`）**，macOS 为**通用安装包（`.dmg`）**。
+            ### 一键下载
 
-            ### 下载说明
-
-            | 平台 | 文件 | 说明 |
+            | 平台 | 直接下载 | 说明 |
             | :--- | :--- | :--- |
-            | **Windows** | `Keytrace_${{ steps.meta.outputs.version }}_x64_portable.zip` | 绿色免安装便携版：解压后双击 `Keytrace.exe` 即可运行，数据保存在同级 `data/` 目录 |
-            | **macOS** | `Keytrace_${{ steps.meta.outputs.version }}_universal.dmg` | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
+            | **[Windows](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-Windows-x64-portable.zip)** | [![Download Windows](https://img.shields.io/badge/Windows-点击下载%20.zip-0078D6?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-Windows-x64-portable.zip) | **绿色免安装便携版**：解压后双击 `Keytrace.exe` 直接运行，数据保存在同级 `data/` 目录 |
+            | **[macOS](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-macOS-universal.dmg)** | [![Download macOS](https://img.shields.io/badge/macOS-点击下载%20.dmg-333333?logo=apple&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/${{ steps.meta.outputs.tag }}/Keytrace-macOS-universal.dmg) | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
 
             <details>
             <summary>首次运行与常见问题帮助</summary>
@@ -79,19 +75,18 @@ jobs:
       - name: Package portable zip
         shell: pwsh
         run: |
-          $ver = "${{ needs.create-release.outputs.version }}"
           $stage = "dist_portable/Keytrace"
           New-Item -ItemType Directory -Force -Path "$stage/data", "$stage/style" | Out-Null
           Copy-Item "src-tauri/target/release/keytrace.exe" "$stage/Keytrace.exe"
           Set-Content -Path "$stage/data/.keep" -Value "" -NoNewline
           Set-Content -Path "$stage/style/.keep" -Value "" -NoNewline
-          Compress-Archive -Path "$stage" -DestinationPath "Keytrace_${ver}_x64_portable.zip" -Force
+          Compress-Archive -Path "$stage" -DestinationPath "Keytrace-Windows-x64-portable.zip" -Force
 
       - name: Upload Windows portable zip
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.create-release.outputs.tag }}
-          files: Keytrace_${{ needs.create-release.outputs.version }}_x64_portable.zip
+          files: Keytrace-Windows-x64-portable.zip
 
   build-macos:
     needs: create-release
@@ -109,14 +104,18 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
-      - name: Build and upload macOS dmg
+      - name: Build macOS dmg
         uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__
-          releaseName: "Keytrace v__VERSION__"
-          releaseDraft: false
-          prerelease: false
-          includeUpdaterJson: false
           args: "--target universal-apple-darwin"
+
+      - name: Rename macOS dmg
+        run: |
+          DMG=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -n 1)
+          cp "$DMG" "Keytrace-macOS-universal.dmg"
+
+      - name: Upload macOS dmg
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.create-release.outputs.tag }}
+          files: Keytrace-macOS-universal.dmg

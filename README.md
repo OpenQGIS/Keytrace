@@ -49,12 +49,12 @@
 
 ## 下载与安装
 
-前往 [**GitHub Releases（最新版）**](https://github.com/OpenQGIS/Keytrace/releases/latest) 下载对应系统版本：
+点击下方对应系统即可直接下载最新版（历史版本见 [GitHub Releases](https://github.com/OpenQGIS/Keytrace/releases)）：
 
-| 平台 | 下载文件 | 使用说明 |
+| 平台 | 直接下载 | 使用说明 |
 | :--- | :--- | :--- |
-| **Windows** | `Keytrace_*_x64_portable.zip` | **绿色免安装便携版**：解压后双击 `Keytrace.exe` 直接运行（内置 `data/` 与 `style/` 目录，数据全存本地） |
-| **macOS** | `Keytrace_*_universal.dmg` | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
+| **[Windows](https://github.com/OpenQGIS/Keytrace/releases/latest/download/Keytrace-Windows-x64-portable.zip)** | [![Download Windows](https://img.shields.io/badge/Windows-点击下载%20.zip-0078D6?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/latest/download/Keytrace-Windows-x64-portable.zip) | **绿色免安装便携版**：解压后双击 `Keytrace.exe` 直接运行（内置 `data/` 与 `style/` 目录，数据全存本地） |
+| **[macOS](https://github.com/OpenQGIS/Keytrace/releases/latest/download/Keytrace-macOS-universal.dmg)** | [![Download macOS](https://img.shields.io/badge/macOS-点击下载%20.dmg-333333?logo=apple&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/latest/download/Keytrace-macOS-universal.dmg) | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
 
 > [!NOTE]
 > - **Windows SmartScreen 提示**：由于未购买商业代码签名证书，首次运行如遇系统拦截，点击「更多信息 → 仍要运行」即可。
