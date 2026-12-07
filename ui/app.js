@@ -194,6 +194,7 @@ const state = {
   selectedDay: null,
   heatRange: "day", // "day" | "7d" | "30d" | "all"
   heatView: safeGet("kt.heatView", "kb"), // "kb" | "mouse" | "both"
+  trendView: safeGet("kt.trendView", "both"), // "kb" | "mouse" | "both"
   ovStyle: safeGet("kt.ovStyle", "grid"), // "grid" | "bar" | "line"
   ovPeriod: safeGet("kt.ovPeriod", "1y"), // "24h" | "7d" | "30d" | "1y"
   trendUnit: "day", // "day" | "week" | "month" | "year"
@@ -246,6 +247,7 @@ function switchTab(tab) {
   $("countsBtn").classList.toggle("hide", tab !== "heat");
   $("picker").classList.toggle("hide", tab !== "heat");
   $("trendUnitSeg").classList.toggle("hide", tab !== "trend");
+  $("trendViewSeg").classList.toggle("hide", tab !== "trend" || !state.trackMouse);
   $("osdHeaderBtn").classList.toggle("hide", tab !== "osd");
   hideTip();
   if (tab === "heat") { sizeBoard(); paintHeat(); }
@@ -281,7 +283,10 @@ function applyAppearance() {
   $("mouseWrap").classList.toggle("show-counts", state.showCounts);
   const effView = state.trackMouse ? state.heatView : "kb";
   $("heatViewSeg").classList.toggle("hide", !state.trackMouse);
+  $("trendViewSeg").classList.toggle("hide", state.tab !== "trend" || !state.trackMouse);
   document.querySelectorAll("#heatViewSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === effView));
+  const effTrendView = state.trackMouse ? state.trendView : "kb";
+  document.querySelectorAll("#trendViewSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === effTrendView));
   $("kbTitle").textContent = effView === "mouse" ? "鼠标热力" : effView === "both" ? "键鼠热力" : "键盘热力";
   $("boardWrap").classList.toggle("hide", effView === "mouse");
   $("mouseWrap").classList.toggle("hide", effView === "kb");
@@ -582,8 +587,10 @@ $("board").addEventListener("mouseleave", hideTip);
 $("mouseBody").addEventListener("mouseover", e => {
   const el = e.target.closest("[data-mvk]"); if (!el) return;
   const mvk = el.dataset.mvk;
-  const { mouse } = aggregatedHeat();
-  showTip(el, `<span class="cap">${MOUSE_NAMES[mvk]}</span><span class="num">${fmt(mouse[mvk] || 0)} 次</span>`);
+  const { mouse, mTotal } = aggregatedHeat();
+  const c = mouse[mvk] || 0;
+  const pct = mTotal ? Math.round(c / mTotal * 100) : 0;
+  showTip(el, `<span class="cap">${MOUSE_NAMES[mvk]}</span><span class="num">${fmt(c)} 次</span><span class="dim">${pct}%</span>`);
 });
 $("mouseBody").addEventListener("mouseleave", hideTip);
 $("kbCard").addEventListener("click", e => { if (state.key && !e.target.closest(".key")) { state.key = null; paintHeat(); } });
@@ -607,13 +614,15 @@ function paintBoard() {
   }
   $("board").classList.toggle("has-sel", !!state.key);
 
-  // Paint ergonomic SVG mouse widget
+  // Paint ergonomic SVG mouse widget + percentage
   let mMax = 0;
   for (const v of Object.values(mouse)) mMax = Math.max(mMax, v);
   const mScale = Math.max(mMax, floorBase * 0.6);
+  const isSoloMouse = state.trackMouse && state.heatView === "mouse";
   document.querySelectorAll("#mouseBody [data-mvk]").forEach(part => {
     const mvk = part.dataset.mvk;
     const c = mouse[mvk] || 0;
+    const pct = mTotal ? Math.round(c / mTotal * 100) : 0;
     const t = c ? Math.pow(c / mScale, gamma) : 0;
     part.style.setProperty("--c", c ? heat(t) : "var(--empty)");
     const tc = !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : "var(--ink)";
@@ -622,18 +631,40 @@ function paintBoard() {
     if (lbl) lbl.style.setProperty("--tc", tc);
     if (val) {
       val.style.setProperty("--tc", tc);
-      val.textContent = c ? shortFmt(c) : "";
-      val.classList.toggle("has-c", c > 0);
+      val.textContent = c ? (isSoloMouse ? `${pct}%` : shortFmt(c)) : "";
+      val.classList.toggle("has-c", c > 0 && (state.showCounts || isSoloMouse));
     }
   });
-  // Dedicated mouse breakdown bars when in solo mouse view
-  const mOrder = [1001, 1002, 1003, 1006, 1007, 1005, 1004];
+  const clicks = (mouse[1001] || 0) + (mouse[1002] || 0) + (mouse[1003] || 0) + (mouse[1004] || 0) + (mouse[1005] || 0);
+  const scrolls = (mouse[1006] || 0) + (mouse[1007] || 0);
+  const clickPct = mTotal ? Math.round(clicks / mTotal * 100) : 0;
+  const scrollPct = mTotal ? 100 - clickPct : 0;
+  const leftPct = clicks ? Math.round((mouse[1001] || 0) / clicks * 100) : 0;
+  $("mousePalmPct").textContent = mTotal ? `点击 ${clickPct}%` : "";
+
+  // Structured mouse breakdown panel (summary KPIs + 2-column grouped bars)
+  const mOrder = [1001, 1006, 1002, 1007, 1003, 1005, 1004];
   const mDenom = Math.max(1, mMax);
-  $("mouseDetail").innerHTML = mOrder.map(vk => {
+  const rowsHtml = mOrder.map(vk => {
     const c = mouse[vk] || 0;
-    const pct = mTotal ? Math.round(c / mTotal * 100) : 0;
-    return `<div class="md-row"><span class="md-name">${MOUSE_NAMES[vk]}</span><div class="md-bar"><div class="md-fill" style="width:${(c / mDenom * 100).toFixed(1)}%"></div></div><span class="md-val">${fmt(c)} <small style="opacity:.6">(${pct}%)</small></span></div>`;
+    const pct = mTotal ? (c / mTotal * 100) : 0;
+    const pctStr = pct > 0 && pct < 1 ? "<1%" : `${Math.round(pct)}%`;
+    const dotColor = c ? heat(Math.pow(c / mScale, gamma)) : "var(--empty)";
+    return `<div class="md-row">
+      <div class="md-top">
+        <span class="md-name"><i class="md-dot" style="background:${dotColor}"></i>${MOUSE_NAMES[vk]}</span>
+        <span class="md-val">${fmt(c)}<small>${pctStr}</small></span>
+      </div>
+      <div class="md-bar"><div class="md-fill" style="width:${(c / mDenom * 100).toFixed(1)}%"></div></div>
+    </div>`;
   }).join("");
+  $("mouseDetail").innerHTML = `
+    <div class="md-summary">
+      <div class="md-kpi"><span>按键点击</span><b>${fmt(clicks)}<small>${clickPct}%</small></b></div>
+      <div class="md-kpi"><span>滚轮操作</span><b>${fmt(scrolls)}<small>${scrollPct}%</small></b></div>
+      <div class="md-kpi"><span>左键占比</span><b>${leftPct}%<small>点击中</small></b></div>
+    </div>
+    <div class="md-grid">${rowsHtml}</div>`;
 
   // Subtitle & hidden extra keys
   const visibleVks = new Set([...keyEls.values()].map(v => v.k.vk).filter(Boolean));
@@ -830,6 +861,15 @@ $("trendUnitSeg").onclick = e => {
   document.querySelectorAll("#trendUnitSeg button").forEach(x => x.classList.toggle("on", x.dataset.unit === state.trendUnit));
   paintTrends();
 };
+$("trendViewSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.trendView = b.dataset.val; safeSet("kt.trendView", state.trendView);
+  if (state.trendView === "kb") state.rankScope = "key";
+  if (state.trendView === "mouse") state.rankScope = "mouse";
+  document.querySelectorAll("#trendViewSeg button").forEach(x => x.classList.toggle("on", x.dataset.val === state.trendView));
+  document.querySelectorAll("#rankScopeSeg button").forEach(x => x.classList.toggle("on", x.dataset.rscope === state.rankScope));
+  paintTrends();
+};
 $("hourScopeSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   state.hourScope = b.dataset.hscope;
@@ -993,32 +1033,46 @@ function paintRanking() {
 
 function paintTrends() {
   cachedSeries = buildSeries();
-  const titles = { day: "近 30 天每日趋势", week: "近 16 周活跃趋势", month: "近 12 个月活跃趋势", year: "历年活跃对比" };
+  const tv = state.trackMouse ? state.trendView : "kb";
+  const viewNames = { kb: "键盘", mouse: "鼠标", both: "键鼠" };
+  const titles = { day: `近 30 天${viewNames[tv]}趋势`, week: `近 16 周${viewNames[tv]}趋势`, month: `近 12 个月${viewNames[tv]}趋势`, year: `历年${viewNames[tv]}对比` };
   $("trendChartTitle").textContent = titles[state.trendUnit];
+
   let kSum = 0, mSum = 0, peak = 0, peakLbl = "—", active = 0;
   for (const s of cachedSeries) {
-    const ms = state.trackMouse ? s.mouse : 0;
-    kSum += s.key; mSum += ms;
-    const tot = s.key + ms;
+    const ks = tv === "mouse" ? 0 : s.key;
+    const ms = tv === "kb" ? 0 : s.mouse;
+    kSum += ks; mSum += ms;
+    const tot = ks + ms;
     if (tot > 0) active++;
     if (tot > peak) { peak = tot; peakLbl = s.full; }
   }
+  const showMouseKpi = state.trackMouse && tv !== "kb";
+  const showKeyKpi = tv !== "mouse";
+  $("kpiMouse").classList.toggle("hide", !showMouseKpi);
+  $("tKeySum").parentElement.classList.toggle("hide", !showKeyKpi);
+  $("kpiRow").classList.toggle("no-mouse", !(showMouseKpi && showKeyKpi));
+
   $("tKeySum").textContent = fmt(kSum);
   $("tMouseSum").textContent = fmt(mSum);
-  $("tKeySub").textContent = state.trackMouse
+  $("tKeySub").textContent = tv === "both"
     ? `占总操作 ${kSum + mSum ? Math.round(kSum / (kSum + mSum) * 100) : 0}%`
-    : "仅统计键盘模式";
+    : "纯键盘模式";
+  $("tMouseSub").textContent = tv === "both"
+    ? `占总操作 ${kSum + mSum ? Math.round(mSum / (kSum + mSum) * 100) : 0}%`
+    : "含左/右/中键与滚轮";
   $("tAvg").textContent = fmt(active ? Math.round((kSum + mSum) / active) : 0);
   $("tActiveDays").textContent = `${active} 个活跃周期`;
   $("tPeak").textContent = fmt(peak);
   $("tPeakLabel").textContent = peakLbl;
-  $("trendChartSub").textContent = state.trackMouse
+  $("trendChartSub").textContent = tv === "both"
     ? "键盘 + 鼠标总操作量（虚线为周期均值）"
-    : "键盘总敲击量（虚线为周期均值）";
+    : tv === "mouse" ? "鼠标点击与滚轮总量（虚线为周期均值）" : "键盘总敲击量（虚线为周期均值）";
 
   const chartData = cachedSeries.map(s => {
-    const ms = state.trackMouse ? s.mouse : 0;
-    return { label: s.label, full: s.full, val: s.key + ms, sub: state.trackMouse ? `键 ${fmt(s.key)} · 鼠 ${fmt(ms)}` : "" };
+    const ks = tv === "mouse" ? 0 : s.key;
+    const ms = tv === "kb" ? 0 : s.mouse;
+    return { label: s.label, full: s.full, val: ks + ms, sub: tv === "both" ? `键 ${fmt(ks)} · 鼠 ${fmt(ms)}` : "" };
   });
   renderBarLineSvg($("trendSvgBox"), chartData, { line: true, avg: true });
   paintHours();

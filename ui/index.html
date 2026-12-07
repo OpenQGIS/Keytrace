@@ -161,16 +161,25 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .mouse-svg .mval{fill:var(--tc,var(--muted));font-size:8px;font-weight:600;text-anchor:middle;pointer-events:none;opacity:0;transition:opacity .12s;font-family:var(--sans)}
 .mouse-wrap.show-counts .mval.has-c{opacity:.9}
 .mouse-lbl{font-size:11px;color:var(--muted)}
-.mouse-wrap.solo{flex-direction:row;gap:clamp(24px,4vw,52px);align-items:center;justify-content:center;width:100%;max-width:680px;padding:4px 12px}
-.mouse-wrap.solo .mouse-svg{width:clamp(112px,11.5vw,148px)}
+.mouse-wrap.solo{flex-direction:row;gap:clamp(22px,3.6vw,44px);align-items:center;justify-content:center;width:100%;max-width:780px;padding:0 12px}
+.mouse-wrap.solo .mouse-svg{width:clamp(108px,11vw,142px);flex:none}
 .mouse-wrap.solo .mouse-lbl{display:none}
-.mouse-detail{display:none;flex:1 1 auto;min-width:220px;max-width:380px;flex-direction:column;gap:8px}
+.mouse-detail{display:none;flex:1 1 auto;min-width:280px;max-width:540px;flex-direction:column;gap:10px}
 .mouse-wrap.solo .mouse-detail{display:flex}
-.md-row{display:grid;grid-template-columns:68px 1fr 78px;align-items:center;gap:10px;font-size:12.5px}
-.md-name{font-weight:500;color:var(--ink)}
-.md-bar{height:8px;border-radius:4px;background:var(--plate);overflow:hidden}
-.md-fill{height:100%;border-radius:4px;background:var(--accent);transition:width .2s}
-.md-val{text-align:right;color:var(--ink-2);font-weight:500;font-variant-numeric:tabular-nums}
+.md-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.md-kpi{background:var(--plate);border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+.md-kpi span{display:block;font-size:11px;color:var(--muted)}
+.md-kpi b{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-top:1px}
+.md-kpi small{font-size:11px;font-weight:500;color:var(--accent-deep);margin-left:4px}
+.md-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;background:var(--plate);border:1px solid var(--border);border-radius:8px;padding:10px 14px}
+.md-row{display:flex;flex-direction:column;gap:4px}
+.md-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.md-name{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--ink)}
+.md-dot{width:7px;height:7px;border-radius:50%;flex:none}
+.md-val{color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+.md-val small{font-size:11px;color:var(--muted);font-weight:500;margin-left:3px}
+.md-bar{height:5px;border-radius:3px;background:var(--empty);overflow:hidden}
+.md-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .2s}
 
 /* calendar */
 .cal{--cell:clamp(6px,min(calc((100vw - 120px)/65),2.1vh),14.5px);--cgap:clamp(2px,0.35vh,3.5px);
@@ -308,6 +317,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
       </div>
 
       <!-- Trend tab controls -->
+      <div class="seg hide" id="trendViewSeg">
+        <button data-val="kb" class="on">键盘</button>
+        <button data-val="mouse">鼠标</button>
+        <button data-val="both">键鼠</button>
+      </div>
       <div class="seg hide" id="trendUnitSeg">
         <button data-unit="day" class="on">按天</button>
         <button data-unit="week">按周</button>
@@ -371,10 +385,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <rect class="mpart" data-mvk="1005" x="14" y="68" width="7" height="19" rx="3.5"/>
             <rect class="mpart" data-mvk="1004" x="14" y="90" width="7" height="19" rx="3.5"/>
             <!-- subtle labels & counts -->
-            <text class="mlbl" data-mlbl="1001" x="39" y="42">L</text>
-            <text class="mval" data-mval="1001" x="39" y="54"></text>
-            <text class="mlbl" data-mlbl="1002" x="77" y="42">R</text>
-            <text class="mval" data-mval="1002" x="77" y="54"></text>
+            <text class="mlbl" data-mlbl="1001" x="39" y="40">L</text>
+            <text class="mval" data-mval="1001" x="39" y="53"></text>
+            <text class="mlbl" data-mlbl="1002" x="77" y="40">R</text>
+            <text class="mval" data-mval="1002" x="77" y="53"></text>
+            <text class="mlbl" id="mousePalmPct" x="58" y="122" style="font-size:8.5px;opacity:.7"></text>
             <path d="M58,25 L55.5,29 L60.5,29 Z" fill="var(--muted)" style="pointer-events:none"/>
             <path d="M58,59 L55.5,55 L60.5,55 Z" fill="var(--muted)" style="pointer-events:none"/>
           </svg>
