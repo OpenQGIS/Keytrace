@@ -142,10 +142,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
   box-shadow:inset 0 calc(var(--u)*-.04) 0 rgba(0,0,0,.06);transition:opacity .15s,transform .12s}
 .key.word{font-size:clamp(7px,calc(var(--u)*.19),11.5px)}
 .key:hover{transform:translateY(-1px)}
-.key .n{display:none;position:absolute;top:max(2px,calc(var(--u)*.06));left:max(2px,calc(var(--u)*.07));
-  padding:1px max(3px,calc(var(--u)*.09));border-radius:999px;
-  background:var(--nbg,rgba(0,0,0,.08));color:var(--tc,var(--ink-2));
-  font-size:clamp(6.5px,calc(var(--u)*.155),9.5px);font-weight:600;line-height:1.25;letter-spacing:-.02em;pointer-events:none}
+.key .n{display:none;position:absolute;top:max(2px,calc(var(--u)*.05));left:max(2px,calc(var(--u)*.06));
+  padding:1px max(4px,calc(var(--u)*.10));border-radius:999px;
+  background:var(--nbg,rgba(255,255,255,.88));color:var(--ntc,#18181B);
+  box-shadow:0 1px 2px rgba(0,0,0,.14);
+  font-size:clamp(7.5px,calc(var(--u)*.18),10.5px);font-weight:700;line-height:1.25;letter-spacing:-.02em;pointer-events:none}
 .board.show-counts .key.has-c .n{display:inline-flex;align-items:center}
 .board.show-counts .key.has-c>span:first-child{transform:translateY(calc(var(--u)*.08))}
 .key.fn{cursor:default;opacity:.55}
