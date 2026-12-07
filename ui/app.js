@@ -256,7 +256,7 @@ $("board").addEventListener("click", e => {
 $("board").addEventListener("mouseover", e => {
   const el = e.target.closest(".key"); if (!el) return;
   const {k} = keyEls.get(el.dataset.id);
-  if (!k.vk) return showTip(el, `<span class="cap">Fn</span><span class="dim">由键盘固件处理，系统无法统计</span>`);
+  if (!k.vk) return showTip(el, `<span class="cap">${nameOf(k.id)}</span><span class="dim">由键盘固件处理，系统无法统计</span>`);
   const c = dayCounts()[k.vk] || 0;
   showTip(el, `<span class="cap">${nameOf(k.id)}</span><span class="num">${fmt(c)} 次</span><span class="dim">今天</span>`);
 });
