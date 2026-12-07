@@ -69,7 +69,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 
 /* segmented tabs */
 .tabs{display:inline-flex;align-items:center;padding:3px;border-radius:8px;background:var(--plate);border:1px solid var(--border)}
-.tabs button{height:26px;padding:0 12px;border-radius:6px;font-size:12.5px;font-weight:500;color:var(--ink-2);transition:all .12s}
+.tabs button{position:relative;height:26px;padding:0 12px;border-radius:6px;font-size:12.5px;font-weight:500;color:var(--ink-2);transition:all .12s}
+.tabs button .tab-dot{display:none;position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.tabs button.has-dot .tab-dot{display:block}
 .tabs button:hover{color:var(--ink)}
 .tabs button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 
@@ -85,6 +87,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:#fff;border-color:transparent}
 .btn.primary:hover{opacity:.92;color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
 
 .picker{position:relative}
 .picker svg{transition:transform .16s;opacity:.65}
@@ -237,6 +240,17 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .pal-btn i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .pal-btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
 .path-box{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--ink-2);background:var(--plate);padding:6px 10px;border-radius:6px;border:1px solid var(--border);word-break:break-all;margin-top:6px}
+.update-box{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:8px;background:var(--plate);border:1px solid var(--border)}
+.update-left{display:flex;align-items:center;gap:11px;min-width:0;flex:1 1 auto}
+.update-icon{width:36px;height:36px;border-radius:8px;flex:none;display:block;-webkit-user-drag:none}
+.update-info{min-width:0;flex:1 1 auto}
+.update-ver{font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.25}
+.update-status{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.update-status.ok{color:var(--accent-deep);font-weight:500}
+.update-status.err{color:#C94A38}
+.update-bar{height:4px;border-radius:999px;background:var(--empty);overflow:hidden;margin-top:7px;max-width:220px}
+.update-bar-fill{height:100%;width:0%;border-radius:999px;background:var(--accent);transition:width .18s ease}
+.update-actions{display:flex;align-items:center;gap:6px;flex:none}
 
 /* tooltip */
 .tip{position:fixed;z-index:60;pointer-events:none;display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:7px;
@@ -260,7 +274,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
         <button data-tab="heat" class="on">热力</button>
         <button data-tab="trend">趋势</button>
         <button data-tab="osd">浮层</button>
-        <button data-tab="settings">设置</button>
+        <button data-tab="settings" id="settingsTabBtn">设置<i class="tab-dot"></i></button>
       </div>
       <div class="live" id="live"><i></i><span>记录中</span></div>
     </div>
@@ -447,7 +461,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           </div>
           <div style="display:flex;gap:6px">
             <button class="btn" id="mockKeyBtn">模拟快捷键</button>
-            <button class="btn" id="mockMouseBtn">模拟鼠标</button>
+            <button class="btn hide" id="mockMouseBtn">模拟鼠标</button>
           </div>
         </div>
         <div class="desktop-mock pos-bottom-center" id="desktopMock">
@@ -468,9 +482,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
               <button data-val="all">全按键</button>
             </div>
           </div>
-          <div class="frow">
+          <div class="frow hide" id="osdMouseRow">
             <div><div class="flabel">显示鼠标操作</div><div class="fdesc">包含左键、右键、中键、侧键与滚轮方向</div></div>
-            <button class="switch on" id="osdMouseSwitch"></button>
+            <button class="switch" id="osdMouseSwitch"></button>
           </div>
           <div class="frow">
             <div><div class="flabel">屏幕停靠位置</div><div class="fdesc">主显示器底部安全区</div></div>
@@ -568,8 +582,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <button class="switch" id="setCountsSwitch"></button>
           </div>
           <div class="frow">
-            <div><div class="flabel">启用鼠标统计与显示</div><div class="fdesc">关闭后仅记录和展示键盘，隐藏鼠标图示与指标</div></div>
-            <button class="switch on" id="trackMouseSwitch"></button>
+            <div><div class="flabel">鼠标统计与热力（开发预览）</div><div class="fdesc">实验性功能，默认关闭；接口已预留，开启后显示鼠标统计</div></div>
+            <button class="switch" id="trackMouseSwitch"></button>
           </div>
         </div>
       </section>
@@ -580,6 +594,29 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           <div class="frow">
             <div><div class="flabel">开机自动启动</div><div class="fdesc">开机后静默后台统计，不弹主窗口</div></div>
             <button class="switch" id="autostartSwitch"></button>
+          </div>
+          <div class="frow" style="flex-direction:column;align-items:stretch;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+              <div>
+                <div class="flabel">启动时自动检查更新</div>
+                <div class="fdesc">默认关闭 —— 检查更新是 Keytrace 唯一可选的对外网络请求。</div>
+              </div>
+              <button class="switch" id="autoUpdateSwitch"></button>
+            </div>
+            <div class="update-box">
+              <div class="update-left">
+                <img class="update-icon" src="icon.png" alt="Keytrace">
+                <div class="update-info">
+                  <div class="update-ver">Keytrace <span id="appVersionText">0.1.0</span></div>
+                  <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
+                  <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
+                </div>
+              </div>
+              <div class="update-actions">
+                <button class="btn" id="updateManualBtn" title="在浏览器打开 GitHub Releases 页面">前往下载</button>
+                <button class="btn" id="updateActionBtn">检查更新</button>
+              </div>
+            </div>
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -599,7 +636,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <div class="path-box" id="stylePathBox">便携预览模式（未连接后台）</div>
           </div>
           <div class="frow">
-            <div><div class="flabel">安全与功耗声明</div><div class="fdesc">零网络请求 · 零本地端口 · 不监听鼠标移动 · 关窗即销毁 WebView</div></div>
+            <div><div class="flabel">安全与功耗声明</div><div class="fdesc">默认零网络请求（仅检查更新可选联网） · 零本地端口 · 不监听鼠标移动 · 关窗即销毁 WebView</div></div>
           </div>
         </div>
       </section>

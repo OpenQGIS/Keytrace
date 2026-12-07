@@ -206,7 +206,17 @@ const state = {
   sensitivity: safeGet("kt.sensitivity", "normal"),
   keyStyle: safeGet("kt.keyStyle", "auto"),
   showCounts: safeGet("kt.showCounts", "false") === "true",
-  trackMouse: safeGet("kt.trackMouse", "true") !== "false",
+  trackMouse: safeGet("kt.trackMouse", "false") === "true",
+  autoCheckUpdate: safeGet("kt.autoCheckUpdate", "false") === "true",
+  appVersion: "0.1.0",
+  update: {
+    phase: "idle", // "idle" | "checking" | "uptodate" | "available" | "downloading" | "installing" | "error"
+    latestVersion: null,
+    releaseUrl: "https://github.com/OpenQGIS/Keytrace/releases/latest",
+    percent: null,
+    downloaded: 0,
+    error: "",
+  },
   key: null,
   live: false,
   isMac: false,
@@ -214,7 +224,7 @@ const state = {
   dataPath: "",
   stylePath: "",
   osdEnabled: false,
-  osd: { mode: "shortcuts", show_mouse: true, position: "bottom-center", style: "dark", size: "md", duration_ms: 1500, queue_mode: "single" }
+  osd: { mode: "shortcuts", show_mouse: false, position: "bottom-center", style: "dark", size: "md", duration_ms: 1500, queue_mode: "single" }
 };
 let layout = null, keyEls = new Map(), cells = [];
 
@@ -265,6 +275,7 @@ function applyAppearance() {
   $("countsBtn").classList.toggle("on", state.showCounts);
   $("setCountsSwitch").classList.toggle("on", state.showCounts);
   $("trackMouseSwitch").classList.toggle("on", state.trackMouse);
+  $("autoUpdateSwitch").classList.toggle("on", state.autoCheckUpdate);
   $("board").classList.toggle("show-counts", state.showCounts);
   $("mouseWrap").classList.toggle("show-counts", state.showCounts);
   $("mouseWrap").classList.toggle("hide", !state.trackMouse);
@@ -272,6 +283,8 @@ function applyAppearance() {
   $("kpiMouse").classList.toggle("hide", !state.trackMouse);
   $("kpiRow").classList.toggle("no-mouse", !state.trackMouse);
   $("rankScopeSeg").classList.toggle("hide", !state.trackMouse);
+  $("osdMouseRow").classList.toggle("hide", !state.trackMouse);
+  $("mockMouseBtn").classList.toggle("hide", !state.trackMouse);
   if (!state.trackMouse && state.rankScope === "mouse") state.rankScope = "key";
   document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.theme));
   document.querySelectorAll("#paletteGroup button").forEach(b => b.classList.toggle("on", b.dataset.pal === state.palette));
@@ -289,6 +302,7 @@ function savePrefs(patch) {
   if ("keyStyle" in patch) safeSet("kt.keyStyle", state.keyStyle);
   if ("showCounts" in patch) safeSet("kt.showCounts", state.showCounts);
   if ("trackMouse" in patch) safeSet("kt.trackMouse", state.trackMouse);
+  if ("autoCheckUpdate" in patch) safeSet("kt.autoCheckUpdate", state.autoCheckUpdate);
   applyAppearance();
   if ("keyStyle" in patch) buildBoard();
   if ("trackMouse" in patch) sizeBoard();
@@ -303,6 +317,7 @@ function savePrefs(patch) {
       keyStyle: "keyStyle" in patch ? state.keyStyle : null,
       showCounts: "showCounts" in patch ? state.showCounts : null,
       trackMouse: "trackMouse" in patch ? state.trackMouse : null,
+      autoCheckUpdate: "autoCheckUpdate" in patch ? state.autoCheckUpdate : null,
     }).catch(() => {});
   }
 }
@@ -310,6 +325,7 @@ function savePrefs(patch) {
 $("countsBtn").onclick = () => savePrefs({ showCounts: !state.showCounts });
 $("setCountsSwitch").onclick = () => savePrefs({ showCounts: !state.showCounts });
 $("trackMouseSwitch").onclick = () => savePrefs({ trackMouse: !state.trackMouse });
+$("autoUpdateSwitch").onclick = () => savePrefs({ autoCheckUpdate: !state.autoCheckUpdate });
 $("themeSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ theme: b.dataset.val }); };
 $("paletteGroup").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.pal) savePrefs({ palette: b.dataset.pal }); };
 $("customColorInput").oninput = e => savePrefs({ palette: "custom", customColor: e.target.value });
@@ -326,6 +342,128 @@ $("autostartSwitch").onclick = () => {
 };
 $("openDirBtn").onclick = () => { if (hasTauri()) invoke("open_data_folder").catch(() => {}); };
 $("openStyleBtn").onclick = () => { if (hasTauri()) invoke("open_style_folder").catch(() => {}); };
+
+/* ---------- updater ---------- */
+const formatMB = bytes => (bytes / (1024 * 1024)).toFixed(1) + " MB";
+function renderUpdateUI() {
+  const u = state.update;
+  $("appVersionText").textContent = state.appVersion;
+  const statusEl = $("updateStatus");
+  const actionBtn = $("updateActionBtn");
+  const manualBtn = $("updateManualBtn");
+  const bar = $("updateBar");
+  const fill = $("updateBarFill");
+
+  statusEl.className = "update-status";
+  actionBtn.className = "btn";
+  manualBtn.className = "btn";
+  actionBtn.disabled = false;
+  bar.classList.add("hide");
+  $("settingsTabBtn").classList.toggle("has-dot", u.phase === "available");
+
+  if (u.phase === "checking") {
+    statusEl.textContent = "正在检查 GitHub 新版本...";
+    actionBtn.textContent = "检查中...";
+    actionBtn.disabled = true;
+  } else if (u.phase === "uptodate") {
+    statusEl.textContent = "当前已是最新版本";
+    actionBtn.textContent = "检查更新";
+  } else if (u.phase === "available") {
+    statusEl.textContent = `发现新版本 v${String(u.latestVersion || "").replace(/^v/, "")}`;
+    statusEl.classList.add("ok");
+    actionBtn.textContent = "立即更新";
+    actionBtn.classList.add("primary");
+  } else if (u.phase === "downloading") {
+    const pctText = u.percent !== null ? `${u.percent}%` : formatMB(u.downloaded);
+    statusEl.textContent = `正在下载... ${pctText}`;
+    actionBtn.textContent = "下载中...";
+    actionBtn.disabled = true;
+    bar.classList.remove("hide");
+    fill.style.width = `${u.percent !== null ? u.percent : 30}%`;
+  } else if (u.phase === "installing") {
+    statusEl.textContent = "下载完成，正在安装并重启...";
+    actionBtn.textContent = "安装中...";
+    actionBtn.disabled = true;
+    bar.classList.remove("hide");
+    fill.style.width = "100%";
+  } else if (u.phase === "error") {
+    statusEl.textContent = u.error || "检查失败，可点击左侧按钮前往 GitHub 下载";
+    statusEl.classList.add("err");
+    statusEl.title = u.error || "";
+    actionBtn.textContent = "重试";
+    manualBtn.classList.add("primary");
+  } else {
+    statusEl.textContent = "点击检查 GitHub 新版本，或直接跳转下载";
+    actionBtn.textContent = "检查更新";
+  }
+}
+
+async function checkForUpdate(silent = false) {
+  if (!hasTauri()) {
+    if (!silent) {
+      state.update.phase = "error";
+      state.update.error = "预览模式无法联网检查，请点击「前往下载」";
+      renderUpdateUI();
+    }
+    return;
+  }
+  if (state.update.phase === "checking" || state.update.phase === "downloading" || state.update.phase === "installing") return;
+  if (!silent) {
+    state.update.phase = "checking";
+    state.update.error = "";
+    renderUpdateUI();
+  }
+  try {
+    const res = await invoke("check_update");
+    if (res.current_version) state.appVersion = res.current_version;
+    if (res.release_url) state.update.releaseUrl = res.release_url;
+    if (res.available) {
+      state.update.phase = "available";
+      state.update.latestVersion = res.version;
+    } else if (!silent) {
+      state.update.phase = "uptodate";
+    }
+  } catch (e) {
+    if (!silent) {
+      state.update.phase = "error";
+      const msg = String(e || "");
+      state.update.error = msg.length > 48 ? "连接 GitHub 失败，可点击「前往下载」" : `更新检查失败：${msg}`;
+    }
+  }
+  renderUpdateUI();
+}
+
+async function startInAppUpdate() {
+  if (!hasTauri()) return;
+  state.update.phase = "downloading";
+  state.update.percent = 0;
+  state.update.downloaded = 0;
+  state.update.error = "";
+  renderUpdateUI();
+  try {
+    await invoke("download_and_install_update");
+  } catch (e) {
+    state.update.phase = "error";
+    const msg = String(e || "");
+    state.update.error = msg.length > 48 ? "下载或安装失败，请点击「前往下载」手动安装" : `更新失败：${msg}`;
+    renderUpdateUI();
+  }
+}
+
+function openManualDownload() {
+  const url = state.update.releaseUrl || "https://github.com/OpenQGIS/Keytrace/releases/latest";
+  if (hasTauri()) {
+    invoke("open_release_page", { url }).catch(() => {});
+  } else {
+    window.open(url, "_blank", "noopener");
+  }
+}
+
+$("updateActionBtn").onclick = () => {
+  if (state.update.phase === "available") startInAppUpdate();
+  else checkForUpdate(false);
+};
+$("updateManualBtn").onclick = openManualDownload;
 $("exportBtn").onclick = () => {
   const blob = new Blob([JSON.stringify({ version: 2, days: state.days }, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
@@ -971,6 +1109,7 @@ async function loadInitial() {
       state.isMac = !!info.is_mac;
       state.osdEnabled = !!info.osd_enabled;
       state.autostart = !!info.autostart;
+      if (info.version) state.appVersion = info.version;
       state.dataPath = data.data_path || "";
       state.stylePath = data.style_path || "";
       if (data.layout && LAYOUTS[data.layout]) state.layout = data.layout;
@@ -981,7 +1120,8 @@ async function loadInitial() {
       if (data.sensitivity) state.sensitivity = data.sensitivity;
       if (data.key_style) state.keyStyle = data.key_style;
       state.showCounts = !!data.show_counts;
-      state.trackMouse = data.track_mouse !== false;
+      state.trackMouse = !!data.track_mouse;
+      state.autoCheckUpdate = !!data.auto_check_update;
       if (data.osd) state.osd = { ...state.osd, ...data.osd };
       $("permBar").classList.toggle("show", info.is_mac && !info.has_permission);
       $("autostartSwitch").classList.toggle("on", state.autostart);
@@ -1002,8 +1142,18 @@ async function loadInitial() {
   new ResizeObserver(sizeBoard).observe($("boardWrap"));
   await loadInitial();
   applyAppearance();
-  renderMenu(); buildCalendar(); buildBoard(); paintAll(); syncOsdUI();
+  renderMenu(); buildCalendar(); buildBoard(); paintAll(); syncOsdUI(); renderUpdateUI();
   if (hasTauri() && window.__TAURI__.event) {
+    window.__TAURI__.event.listen("keytrace://update-progress", ({ payload }) => {
+      if (!payload) return;
+      state.update.phase = payload.stage === "downloading" ? "downloading" : "installing";
+      state.update.downloaded = Number(payload.downloaded || 0);
+      state.update.percent = typeof payload.percent === "number" ? payload.percent : null;
+      renderUpdateUI();
+    }).catch(() => {});
+    if (state.autoCheckUpdate) {
+      setTimeout(() => checkForUpdate(true), 2000);
+    }
     window.__TAURI__.event.listen("keytrace://tick", ({ payload }) => {
       if (payload.day !== state.today) { state.today = payload.day; buildCalendar(); }
       const b = state.days[payload.day] || (state.days[payload.day] = { total: 0, mouse_total: 0, hours: new Array(24).fill(0), keys: {}, mouse: {} });

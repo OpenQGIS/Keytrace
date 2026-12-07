@@ -31,7 +31,7 @@ pub struct DayBucket {
 pub struct OsdConfig {
     #[serde(default = "default_osd_mode")]
     pub mode: String, // "shortcuts" | "all"
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub show_mouse: bool,
     #[serde(default = "default_osd_pos")]
     pub position: String, // "bottom-left" | "bottom-center" | "bottom-right"
@@ -46,7 +46,6 @@ pub struct OsdConfig {
 }
 
 fn default_osd_mode() -> String { "shortcuts".into() }
-fn default_true() -> bool { true }
 fn default_osd_pos() -> String { "bottom-center".into() }
 fn default_osd_style() -> String { "dark".into() }
 fn default_osd_size() -> String { "md".into() }
@@ -57,7 +56,7 @@ impl Default for OsdConfig {
     fn default() -> Self {
         Self {
             mode: default_osd_mode(),
-            show_mouse: true,
+            show_mouse: false,
             position: default_osd_pos(),
             style: default_osd_style(),
             size: default_osd_size(),
@@ -86,8 +85,10 @@ pub struct StyleConfig {
     pub key_style: String, // "auto" | "win" | "mac-sym" | "mac-text"
     #[serde(default)]
     pub show_counts: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub track_mouse: bool,
+    #[serde(default)]
+    pub auto_check_update: bool,
     #[serde(default)]
     pub osd: OsdConfig,
 }
@@ -113,7 +114,8 @@ impl Default for StyleConfig {
             sensitivity: default_normal(),
             key_style: default_key_style(),
             show_counts: false,
-            track_mouse: true,
+            track_mouse: false,
+            auto_check_update: false,
             osd: OsdConfig::default(),
         }
     }
@@ -146,6 +148,7 @@ pub struct Snapshot {
     pub key_style: String,
     pub show_counts: bool,
     pub track_mouse: bool,
+    pub auto_check_update: bool,
     pub data_path: String,
     pub style_path: String,
     pub osd: OsdConfig,
@@ -286,6 +289,7 @@ impl Store {
         key_style: Option<String>,
         show_counts: Option<bool>,
         track_mouse: Option<bool>,
+        auto_check_update: Option<bool>,
     ) {
         let cfg = {
             let mut guard = self.inner.lock().unwrap();
@@ -324,6 +328,9 @@ impl Store {
             }
             if let Some(tm) = track_mouse {
                 guard.style.track_mouse = tm;
+            }
+            if let Some(acu) = auto_check_update {
+                guard.style.auto_check_update = acu;
             }
             guard.style.clone()
         };
@@ -379,6 +386,7 @@ impl Store {
             key_style: guard.style.key_style.clone(),
             show_counts: guard.style.show_counts,
             track_mouse: guard.style.track_mouse,
+            auto_check_update: guard.style.auto_check_update,
             data_path: self.stats_path.to_string_lossy().to_string(),
             style_path: self.style_path.to_string_lossy().to_string(),
             osd: guard.style.osd.clone(),
