@@ -10,6 +10,7 @@
   --bg:#F8F7F4;
   --card:#FFFFFF;
   --plate:#F2EFEA;
+  --preview-bg:#FAF9F6;
   --border:rgba(24,24,27,.09);
   --border-strong:rgba(24,24,27,.18);
   --ink:#18181B;
@@ -27,6 +28,7 @@
   --bg:#111112;
   --card:#18181B;
   --plate:#131315;
+  --preview-bg:#151518;
   --border:rgba(255,255,255,.09);
   --border-strong:rgba(255,255,255,.18);
   --ink:#F4F4F5;
@@ -41,7 +43,7 @@
 }
 @media (prefers-color-scheme:dark){
   :root[data-theme="auto"]{
-    --bg:#111112;--card:#18181B;--plate:#131315;--border:rgba(255,255,255,.09);--border-strong:rgba(255,255,255,.18);
+    --bg:#111112;--card:#18181B;--plate:#131315;--preview-bg:#151518;--border:rgba(255,255,255,.09);--border-strong:rgba(255,255,255,.18);
     --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--accent:#92DF3A;--accent-deep:#B5F06B;--accent-soft:rgba(146,223,58,.18);
     --key-fill:#242428;--key-stroke:#3F3F46;--key-text:#D4D4D8;
   }
@@ -101,7 +103,7 @@ main{max-width:1520px;margin:0 auto;padding:22px 24px 48px}
 .card{break-inside:avoid;margin-bottom:18px;background:var(--card);border:1px solid var(--border);border-radius:12px;
   padding:14px;display:flex;flex-direction:column;gap:10px;transition:border-color .14s,box-shadow .14s}
 .card:hover{border-color:var(--border-strong);box-shadow:0 8px 24px rgba(0,0,0,.07)}
-.preview{position:relative;background:var(--plate);border:1px solid var(--border);border-radius:9px;padding:24px 12px 20px;
+.preview{position:relative;background:var(--preview-bg);border:1px solid var(--border);border-radius:9px;padding:24px 12px 20px;
   display:flex;align-items:center;justify-content:center;min-height:110px;cursor:zoom-in;transition:border-color .14s}
 .preview:hover{border-color:var(--accent)}
 .preview svg{width:100%;height:auto;max-height:210px;display:block}
@@ -133,7 +135,7 @@ footer a{color:var(--accent-deep)}
 .lb-box{width:min(1240px,94vw);max-height:90vh;background:var(--card);border:1px solid var(--border-strong);border-radius:14px;
   padding:18px 20px;box-shadow:0 22px 60px rgba(0,0,0,.32);display:flex;flex-direction:column;gap:14px}
 .lb-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.lb-stage{flex:1 1 auto;min-height:240px;height:62vh;background:var(--plate);border:1px solid var(--border);border-radius:10px;
+.lb-stage{flex:1 1 auto;min-height:240px;height:62vh;background:var(--preview-bg);border:1px solid var(--border);border-radius:10px;
   padding:20px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;cursor:grab;touch-action:none;user-select:none}
 .lb-stage.dragging{cursor:grabbing}
 .lb-inner{width:100%;height:100%;display:flex;align-items:center;justify-content:center;transform-origin:center center;will-change:transform}
@@ -277,6 +279,35 @@ const DISPLAY_LABEL = {
   LWin:"Win", RWin:"Win", Space:"Space", Left:"←", Right:"→", Up:"↑", Down:"↓",
   NumLock:"Num", NumEnter:"Enter", Scroll:"ScrLk", TouchID:"◎", Power:"Power"
 };
+const MAC_DISPLAY_LABEL = {
+  ...DISPLAY_LABEL,
+  LShift:"⇧", RShift:"⇧", LCtrl:"⌃", RCtrl:"⌃", LAlt:"⌥", RAlt:"⌥",
+  LWin:"⌘", RWin:"⌘", Backspace:"⌫", Enter:"↩", Tab:"⇥", Caps:"⇪",
+  Del:"⌦", NumLock:"Clear", NumEnter:"↩"
+};
+const MAC_ICON_PATHS = {
+  LWin: `<path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>`,
+  RWin: `<path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>`,
+  LAlt: `<path d="M3 7h5.5l6 10H21"/><path d="M14.5 7H21"/>`,
+  RAlt: `<path d="M3 7h5.5l6 10H21"/><path d="M14.5 7H21"/>`,
+  LCtrl: `<path d="M6 15l6-6 6 6"/>`,
+  RCtrl: `<path d="M6 15l6-6 6 6"/>`,
+  LShift: `<path d="M12 4l8 8h-4.5v7h-7v-7H4z"/>`,
+  RShift: `<path d="M12 4l8 8h-4.5v7h-7v-7H4z"/>`,
+  Backspace: `<path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1z"/><path d="M18 9l-6 6"/><path d="M12 9l6 6"/>`,
+  Enter: `<path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>`,
+  NumEnter: `<path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>`,
+  Tab: `<path d="M4 12h12"/><path d="M11 7l5 5-5 5"/><path d="M20 6v12"/>`,
+  Caps: `<path d="M12 4l7 7h-4v5H9v-5H5z"/><path d="M9 19h6"/>`,
+  Del: `<path d="M3 6h12l6 6-6 6H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M12 9l-5 6"/><path d="M7 9l5 6"/>`
+};
+function isMacPreset(item) {
+  if (!item) return false;
+  if (Array.isArray(item.tags) && item.tags.some(t => /^mac$/i.test(String(t).trim()))) return true;
+  if (item.id && /mac/i.test(item.id)) return true;
+  if (item.name && /mac/i.test(item.name)) return true;
+  return false;
+}
 const WIN_SVG_PATH = "M419.84 540.16v400.384L0 883.2v-342.528h419.84z m0-457.216v405.504H0V140.8l419.84-57.856z m604.16 457.216V1024L465.92 947.2v-406.528h558.08zM1024 0v488.448H465.92V76.8L1024 0z";
 const SVG_ALLOWED_TAGS = new Set(["svg","g","path","circle","rect","ellipse","line","polyline","polygon"]);
 const SVG_ALLOWED_ATTRS = new Set(["viewBox","d","x","y","width","height","rx","ry","cx","cy","r","x1","y1","x2","y2","points","fill","stroke","stroke-width","stroke-linecap","stroke-linejoin","fill-rule","clip-rule","transform","opacity"]);
@@ -314,7 +345,10 @@ function embedCustomSvg(raw, cx, cy, size, color) {
     return cleanNode(root);
   } catch { return null; }
 }
-const dispLabel = id => id in DISPLAY_LABEL ? DISPLAY_LABEL[id] : (id.startsWith("Num") && id.length === 4 ? id.slice(3) : id);
+const dispLabel = (id, isMac = false) => {
+  const map = isMac ? MAC_DISPLAY_LABEL : DISPLAY_LABEL;
+  return id in map ? map[id] : (id.startsWith("Num") && id.length === 4 ? id.slice(3) : id);
+};
 
 function parseRows(rows, gaps = {}) {
   const keys = []; let y = 0;
@@ -434,7 +468,7 @@ const BUILTINS = [
 
 const state = { list: [], payloads: new Map(), tag: "全部", q: "" };
 
-function renderSvg(keys) {
+function renderSvg(keys, isMac = false) {
   if (!keys || !keys.length) return `<span style="color:var(--muted)">无按键预览</span>`;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const k of keys) {
@@ -457,7 +491,7 @@ function renderSvg(keys) {
     const x = k.x * S + gPad, y = k.y * S + gPad;
     const tf = k.r ? ` transform="rotate(${k.r} ${((k.rx || 0) * S).toFixed(1)} ${((k.ry || 0) * S).toFixed(1)})"` : "";
     const custom = typeof k.label === "string" ? k.label.trim() : "";
-    const txt = custom || dispLabel(k.id);
+    const txt = custom || dispLabel(k.id, isMac);
     const fs = txt.length > 5 ? 8 : txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
     const cx = x + w / 2, cy = y + h / 2;
     let inner = "";
@@ -466,7 +500,9 @@ function renderSvg(keys) {
         || `<text x="${cx.toFixed(1)}" y="${(cy + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="var(--key-text)" font-family="system-ui,sans-serif">${escHtml(custom)}</text>`;
     } else if (k.id === "Power") {
       inner = `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(0.7)" fill="none" stroke="var(--key-text)" stroke-width="2.6" stroke-linecap="round"><path d="M0 -9v8"/><path d="M5.66 -5.66a8 8 0 1 1-11.32 0"/></g>`;
-    } else if (k.id === "LWin" || k.id === "RWin") {
+    } else if (isMac && MAC_ICON_PATHS[k.id]) {
+      inner = `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(0.58) translate(-12 -12)" fill="none" stroke="var(--key-text)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${MAC_ICON_PATHS[k.id]}</g>`;
+    } else if (!isMac && (k.id === "LWin" || k.id === "RWin")) {
       inner = `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(0.0125) translate(-512 -512)" fill="var(--key-text)"><path d="${WIN_SVG_PATH}"/></g>`;
     } else {
       inner = `<text x="${cx.toFixed(1)}" y="${(cy + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="var(--key-text)" font-family="system-ui,sans-serif">${escHtml(txt)}</text>`;
@@ -503,7 +539,7 @@ function renderGrid() {
   }
   grid.innerHTML = filtered.map(item => {
     const payload = state.payloads.get(item.id);
-    const preview = payload ? renderSvg(payload.keys) : `<span style="color:var(--muted)">加载预览中...</span>`;
+    const preview = payload ? renderSvg(payload.keys, isMacPreset(item)) : `<span style="color:var(--muted)">加载预览中...</span>`;
     const tags = (item.tags || []).map(t => `<span class="tag">${escHtml(t)}</span>`).join("");
     const editUrl = `index.html?preset=${encodeURIComponent(item.editId || item.id)}`;
     return `<article class="card" data-pid="${escHtml(item.id)}">
@@ -567,7 +603,7 @@ function openLightbox(item, payload) {
   $("lbTitle").textContent = item.name;
   $("lbModel").textContent = item.model || "";
   $("lbCount").textContent = `${item.keysCount || payload.keys.length} 键`;
-  $("lbInner").innerHTML = renderSvg(payload.keys);
+  $("lbInner").innerHTML = renderSvg(payload.keys, isMacPreset(item));
   $("lbTags").innerHTML = (item.tags || []).map(t => `<span class="tag">${escHtml(t)}</span>`).join("");
   $("lbEditBtn").href = `index.html?preset=${encodeURIComponent(item.editId || item.id)}`;
   resetLbView();

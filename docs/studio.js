@@ -20,6 +20,34 @@ const DISPLAY_LABEL = {
   LWin:"Win", RWin:"Win", Space:"Space", Left:"←", Right:"→", Up:"↑", Down:"↓",
   NumLock:"Num", NumEnter:"Enter", Scroll:"ScrLk", TouchID:"◎", Power:"电源"
 };
+const MAC_DISPLAY_LABEL = {
+  ...DISPLAY_LABEL,
+  LShift:"⇧", RShift:"⇧", LCtrl:"⌃", RCtrl:"⌃", LAlt:"⌥", RAlt:"⌥",
+  LWin:"⌘", RWin:"⌘", Backspace:"⌫", Enter:"↩", Tab:"⇥", Caps:"⇪",
+  Del:"⌦", NumLock:"Clear", NumEnter:"↩"
+};
+const MAC_ICON_PATHS = {
+  LWin: `<path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>`,
+  RWin: `<path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>`,
+  LAlt: `<path d="M3 7h5.5l6 10H21"/><path d="M14.5 7H21"/>`,
+  RAlt: `<path d="M3 7h5.5l6 10H21"/><path d="M14.5 7H21"/>`,
+  LCtrl: `<path d="M6 15l6-6 6 6"/>`,
+  RCtrl: `<path d="M6 15l6-6 6 6"/>`,
+  LShift: `<path d="M12 4l8 8h-4.5v7h-7v-7H4z"/>`,
+  RShift: `<path d="M12 4l8 8h-4.5v7h-7v-7H4z"/>`,
+  Backspace: `<path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1z"/><path d="M18 9l-6 6"/><path d="M12 9l6 6"/>`,
+  Enter: `<path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>`,
+  NumEnter: `<path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>`,
+  Tab: `<path d="M4 12h12"/><path d="M11 7l5 5-5 5"/><path d="M20 6v12"/>`,
+  Caps: `<path d="M12 4l7 7h-4v5H9v-5H5z"/><path d="M9 19h6"/>`,
+  Del: `<path d="M3 6h12l6 6-6 6H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M12 9l-5 6"/><path d="M7 9l5 6"/>`
+};
+function isMacLayout() {
+  if (state && state.isMacLayout) return true;
+  const nameEl = $("layoutNameInp");
+  if (nameEl && /mac/i.test(nameEl.value || "")) return true;
+  return Boolean(state && Array.isArray(state.keys) && state.keys.some(k => k.id === "TouchID"));
+}
 const POWER_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M12 3v8"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg>`;
 const WIN_SVG = `<svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true" style="display:block"><path d="M419.84 540.16v400.384L0 883.2v-342.528h419.84z m0-457.216v405.504H0V140.8l419.84-57.856z m604.16 457.216V1024L465.92 947.2v-406.528h558.08zM1024 0v488.448H465.92V76.8L1024 0z"/></svg>`;
 const SVG_ALLOWED_TAGS = new Set(["svg","g","path","circle","rect","ellipse","line","polyline","polygon"]);
@@ -69,7 +97,10 @@ function sanitizeCustomSvg(raw, size = 14, forStorage = false) {
   }
 }
 
-const dispLabel = id => id in DISPLAY_LABEL ? DISPLAY_LABEL[id] : (id.startsWith("Num") && id.length === 4 ? id.slice(3) : id);
+const dispLabel = id => {
+  const map = isMacLayout() ? MAC_DISPLAY_LABEL : DISPLAY_LABEL;
+  return id in map ? map[id] : (id.startsWith("Num") && id.length === 4 ? id.slice(3) : id);
+};
 function dispHtml(k) {
   const custom = typeof k === "object" && k && typeof k.label === "string" ? k.label.trim() : "";
   if (custom) {
@@ -78,14 +109,17 @@ function dispHtml(k) {
   }
   const id = typeof k === "object" && k ? k.id : k;
   if (id === "Power") return POWER_SVG;
-  if (id === "LWin" || id === "RWin") return WIN_SVG;
+  if (isMacLayout() && MAC_ICON_PATHS[id]) {
+    return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block">${MAC_ICON_PATHS[id]}</svg>`;
+  }
+  if (!isMacLayout() && (id === "LWin" || id === "RWin")) return WIN_SVG;
   return escHtml(dispLabel(id));
 }
 function isWordKey(k) {
   const custom = typeof k === "object" && k && typeof k.label === "string" ? k.label.trim() : "";
   if (custom) return !/^<svg[\s>]/i.test(custom) && custom.length > 1;
   const id = typeof k === "object" && k ? k.id : k;
-  if (id === "Power" || id === "LWin" || id === "RWin") return false;
+  if (id === "Power" || (isMacLayout() && MAC_ICON_PATHS[id]) || (!isMacLayout() && (id === "LWin" || id === "RWin"))) return false;
   return dispLabel(id).length > 1;
 }
 
@@ -903,6 +937,7 @@ $("templateSel").onchange = e => {
   pushHistory();
   const tpl = fn();
   state.keys = tpl.keys;
+  state.isMacLayout = /mac/i.test(e.target.value) || /mac/i.test(tpl.name || "");
   state.sel.clear();
   $("layoutNameInp").value = tpl.name;
   e.target.value = "";
@@ -1172,6 +1207,7 @@ async function bootStudio() {
   if (presetId && TEMPLATES[presetId]) {
     const tpl = TEMPLATES[presetId]();
     state.keys = tpl.keys;
+    state.isMacLayout = /mac/i.test(presetId) || /mac/i.test(tpl.name || "");
     $("layoutNameInp").value = tpl.name;
   } else if (presetId) {
     try {
@@ -1184,6 +1220,10 @@ async function bootStudio() {
         const res = parseAnyJson(await pRes.json());
         if (res.keys.length) {
           state.keys = res.keys;
+          state.isMacLayout = Boolean(
+            /mac/i.test(presetId) ||
+            (meta && ((Array.isArray(meta.tags) && meta.tags.some(t => /^mac$/i.test(String(t).trim()))) || /mac/i.test(meta.name || "")))
+          );
           $("layoutNameInp").value = res.name || (meta && meta.name) || presetId;
         }
       }
