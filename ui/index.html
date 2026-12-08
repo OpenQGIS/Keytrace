@@ -311,7 +311,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .sq-cell{width:var(--scell,14px);height:var(--scell,14px);border-radius:clamp(2px,0.28vh,3.5px);background:var(--empty);cursor:pointer;transition:transform .1s,opacity .12s;border:1px solid rgba(0,0,0,.04)}
 .sq-cell:hover{transform:scale(1.18);z-index:2}
 .sq-cell.sel-day{outline:2px solid var(--ink);outline-offset:1px}
-.sq-axis{grid-column:2;display:flex;justify-content:space-between;font-size:10px;font-weight:500;color:var(--muted);line-height:1;padding:0 1px}
+.sq-axis{grid-column:2;display:grid;gap:var(--sgap,3px);font-size:10px;font-weight:500;color:var(--muted);line-height:1}
+.sq-axis span{justify-self:center;white-space:nowrap}
 
 /* trends tab */
 .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;flex:none}

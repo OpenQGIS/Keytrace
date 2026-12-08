@@ -1509,7 +1509,7 @@ function paintCalendar() {
         series.forEach((s, h) => {
           cellItems.push({ val: s.val, tip: `${s.full} – ${String(h).padStart(2, "0")}:59`, dayKey: null, col: h });
         });
-        axisLabels = ["00", "06", "12", "18", "23"];
+        axisLabels = [{ col: 1, text: "00" }, { col: 7, text: "06" }, { col: 13, text: "12" }, { col: 19, text: "18" }, { col: 24, text: "23" }];
       } else if (period === "7d" && !state.key) {
         rows = 7; cols = 24;
         cellSizeCss = "--scell:clamp(8px,min(1.8vw,1.65vh),12.5px);--sgap:clamp(2px,0.26vh,3px)";
@@ -1524,7 +1524,7 @@ function paintCalendar() {
             cellItems.push({ val: Number(hrs[h] || 0), tip: `${dayText(d)} ${hh}:00 – ${hh}:59`, dayKey: dk, col: h });
           }
         }
-        axisLabels = ["00", "06", "12", "18", "23"];
+        axisLabels = [{ col: 1, text: "00" }, { col: 7, text: "06" }, { col: 13, text: "12" }, { col: 19, text: "18" }, { col: 24, text: "23" }];
       } else if (period === "30d" && !state.key) {
         rows = 6; cols = 30;
         cellSizeCss = "--scell:clamp(8px,min(1.8vw,1.85vh),13.5px);--sgap:clamp(2px,0.26vh,3px)";
@@ -1545,7 +1545,11 @@ function paintCalendar() {
             cellItems.push({ val: v, tip: `${dayText(dc.d)} ${rangeStr}`, dayKey: dc.dk, col: ci });
           });
         }
-        axisLabels = [dayCols[0].d, dayCols[14].d, dayCols[29].d].map(d => `${d.getMonth() + 1}/${d.getDate()}`);
+        axisLabels = [
+          { col: 1, text: `${dayCols[0].d.getMonth() + 1}/${dayCols[0].d.getDate()}` },
+          { col: 15, text: `${dayCols[14].d.getMonth() + 1}/${dayCols[14].d.getDate()}` },
+          { col: 30, text: `${dayCols[29].d.getMonth() + 1}/${dayCols[29].d.getDate()}` }
+        ];
       } else {
         // Fallback for single-key filter on 7d / 30d (per-hour per-key is not stored)
         rows = 1; cols = series.length;
@@ -1555,13 +1559,17 @@ function paintCalendar() {
         series.forEach((s, ci) => {
           cellItems.push({ val: s.val, tip: s.full, dayKey: s.dayKey, col: ci });
         });
-        axisLabels = series.length > 1 ? [series[0].label, series[series.length - 1].label] : [series[0]?.label || ""];
+        axisLabels = series.length > 1
+          ? [{ col: 1, text: series[0].label }, { col: series.length, text: series[series.length - 1].label }]
+          : [{ col: 1, text: series[0]?.label || "" }];
       }
 
       const cellMax = cellItems.reduce((m, c) => Math.max(m, c.val), 0);
       const scale = Math.max(cellMax, 10);
       const rowHtml = rowLabels.length ? `<div class="sq-rows">${rowLabels.map(l => `<span>${l}</span>`).join("")}</div>` : "";
-      const axisHtml = axisLabels.length ? `<div class="sq-axis">${axisLabels.map(l => `<span>${l}</span>`).join("")}</div>` : "";
+      const axisHtml = axisLabels.length
+        ? `<div class="sq-axis" style="grid-template-columns:repeat(${cols},var(--scell))">${axisLabels.map(l => `<span style="grid-column:${l.col}">${l.text}</span>`).join("")}</div>`
+        : "";
       const gridHtml = cellItems.map((c, idx) => {
         const t = c.val ? Math.pow(c.val / scale, 0.72) : 0;
         const bg = c.val ? heat(t) : "var(--empty)";
