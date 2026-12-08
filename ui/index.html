@@ -114,7 +114,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .svg-anim .anim-bar{transform-box:fill-box;transform-origin:center bottom;animation:barGrow .42s cubic-bezier(.22,1,.36,1) both}
 .svg-anim .anim-line{stroke-dasharray:var(--len,1000);stroke-dashoffset:var(--len,1000);animation:lineDraw .56s cubic-bezier(.22,1,.36,1) both}
 .rank-anim .rank-fill{transform-origin:left center;animation:rankGrow .44s cubic-bezier(.22,1,.36,1) both}
-.strip-anim .ov-cell{animation:cellPop .36s cubic-bezier(.22,1,.36,1) both}
+.strip-anim .sq-cell{animation:cellPop .32s cubic-bezier(.22,1,.36,1) both}
 .cal-anim .day{animation:cellPop .34s cubic-bezier(.22,1,.36,1) both}
 
 /* OSD 2x3 position grid & compact preset chips */
@@ -166,6 +166,19 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .qpal-theme{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
 .qpal-theme button{justify-content:center}
 
+/* trend period navigator & collapsible custom range popover */
+.trend-nav{position:relative;display:inline-flex;align-items:center;gap:2px}
+.trend-nav .btn-nav{width:26px;padding:0;justify-content:center}
+.trend-nav .trend-range-btn{width:116px;justify-content:center;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.trend-nav.open .trend-range-btn{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-soft)}
+.trend-menu{position:absolute;right:0;top:34px;width:260px;padding:10px 12px;border-radius:10px;background:var(--card);z-index:35;
+  border:1px solid var(--border-strong);box-shadow:0 10px 28px rgba(0,0,0,.14);display:none;flex-direction:column;gap:8px}
+.trend-nav.open .trend-menu{display:flex}
+.trend-dates{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.trend-dates label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted)}
+.trend-dates input{height:28px;padding:0 6px;border-radius:6px;border:1px solid var(--border);background:var(--plate);color:var(--ink);font-size:11.5px;font-family:inherit}
+.trend-dates input:focus{outline:none;border-color:var(--accent)}
+
 /* import layout modal */
 .modal-mask{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.42);display:none;align-items:center;justify-content:center;padding:20px}
 .modal-mask.show{display:flex}
@@ -195,11 +208,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 :root[data-radius="normal"]{--card-r:10px}
 :root[data-radius="soft"]{--card-r:16px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--card-r);padding:clamp(10px,1.7vh,16px) clamp(14px,1.8vw,20px)}
-.card.kb{flex:1 1 56%;min-height:290px;display:flex;flex-direction:column}
+.card.kb{flex:1 1 56%;min-height:320px;display:flex;flex-direction:column}
 .card.kb.kb-compact{min-height:0}
 .card.ov{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
-.card.ov.ov-collapsed .ov-body{display:none}
-.card.ov.ov-collapsed .head{margin-bottom:0}
+.card.ov.ov-collapsed{padding-top:8px;padding-bottom:8px}
+.card.ov.ov-collapsed .ov-body,.card.ov.ov-collapsed .ov-tools,.card.ov.ov-collapsed .sub{display:none}
+.card.ov.ov-collapsed .head{margin-bottom:0;align-items:center}
+.ov-fold-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;color:var(--muted);transition:background .12s,color .12s,transform .18s}
+.ov-fold-btn:hover{background:rgba(128,128,128,.12);color:var(--ink)}
+.card.ov.ov-collapsed .ov-fold-btn svg{transform:rotate(-90deg)}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:clamp(6px,1.2vh,12px);flex:none}
 .head>div:first-child{min-width:0}
 .title{font-size:clamp(13px,1.8vh,15px);font-weight:600;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
@@ -270,7 +287,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .md-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .2s}
 
 /* calendar */
-.cal{--cell:clamp(6px,min(calc((100vw - 120px)/65),2.1vh),14.5px);--cgap:clamp(2px,0.35vh,3.5px);
+.cal{--cell:clamp(6px,min(calc((100vw - 120px)/65),1.82vh),13.5px);--cgap:clamp(2px,0.28vh,3px);
   display:grid;grid-template-columns:30px auto;column-gap:8px;justify-content:center}
 .months{grid-column:2;display:grid;grid-template-columns:repeat(53,var(--cell));gap:var(--cgap);height:clamp(14px,2.2vh,18px);font-size:clamp(10px,1.4vh,11.5px);font-weight:500;color:var(--muted)}
 .months span{white-space:nowrap}
@@ -281,17 +298,20 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .day.future{visibility:hidden;cursor:default}
 .day.sel-day{outline:2px solid var(--ink);outline-offset:1px}
 .ov-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
-.ov-body{height:clamp(112px,18vh,156px);padding:4px 0;display:flex;align-items:center;justify-content:center;width:100%;overflow:hidden}
-.ov-svg{width:100%;height:100%;position:relative}
+.ov-body{height:auto;min-height:0;padding:4px 0;display:flex;align-items:center;justify-content:center;width:100%;overflow:hidden}
+.ov-svg{width:100%;height:clamp(90px,17vh,144px);position:relative}
 .ov-svg svg{width:100%;height:100%;display:block}
-.ov-strip{display:grid;gap:5px;align-items:center;width:100%}
-.ov-cell{height:clamp(32px,5.6vh,46px);border-radius:6px;background:var(--empty);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:transform .1s,opacity .12s;border:1px solid rgba(0,0,0,.04)}
-.ov-cell.is-empty span{opacity:.32;font-weight:500;font-size:10px}
-.ov-cell.is-empty:hover span{opacity:.8}
-.ov-cell:hover{transform:translateY(-1px)}
-.ov-cell.sel-day{outline:2px solid var(--ink);outline-offset:1px}
-.ov-cell small{font-size:9px;opacity:.8;font-weight:500}
+.ov-strip{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}
+.sq-wrap{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:4px;align-items:center;justify-content:center;max-width:100%}
+.sq-wrap.no-rows{grid-template-columns:auto}
+.sq-rows{grid-column:1;display:flex;flex-direction:column;gap:var(--sgap,3px);font-size:10px;font-weight:500;color:var(--muted);text-align:right}
+.sq-rows span{height:var(--scell,14px);display:flex;align-items:center;justify-content:flex-end;white-space:nowrap;line-height:1}
+.sq-grid{grid-column:2;display:grid;gap:var(--sgap,3px)}
+.sq-wrap.no-rows .sq-grid,.sq-wrap.no-rows .sq-axis{grid-column:1}
+.sq-cell{width:var(--scell,14px);height:var(--scell,14px);border-radius:clamp(2px,0.28vh,3.5px);background:var(--empty);cursor:pointer;transition:transform .1s,opacity .12s;border:1px solid rgba(0,0,0,.04)}
+.sq-cell:hover{transform:scale(1.18);z-index:2}
+.sq-cell.sel-day{outline:2px solid var(--ink);outline-offset:1px}
+.sq-axis{grid-column:2;display:flex;justify-content:space-between;font-size:10px;font-weight:500;color:var(--muted);line-height:1;padding:0 1px}
 
 /* trends tab */
 .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;flex:none}
@@ -502,7 +522,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
     <div class="h-right">
       <!-- Heat tab controls -->
       <div class="seg" id="heatRangeSeg">
-        <button data-range="day" class="on" data-i18n="range_day">今日</button>
+        <button data-range="day" class="on" data-i18n="range_day">24H</button>
         <button data-range="7d" data-i18n="range_7d">7天</button>
         <button data-range="30d" data-i18n="range_30d">30天</button>
         <button data-range="1y" data-i18n="range_1y">1年</button>
@@ -523,10 +543,25 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
         <button data-val="both" data-i18n="view_both">键鼠</button>
       </div>
       <div class="seg hide" id="trendUnitSeg">
-        <button data-unit="day" class="on" data-i18n="unit_day">按天</button>
-        <button data-unit="week" data-i18n="unit_week">按周</button>
-        <button data-unit="month" data-i18n="unit_month">按月</button>
-        <button data-unit="year" data-i18n="unit_year">按年</button>
+        <button data-unit="day" class="on" title="查看单日 24 小时分布">天</button>
+        <button data-unit="week" title="查看每周一至周日（7天）趋势">周</button>
+        <button data-unit="month" title="查看自然月每天趋势">月</button>
+        <button data-unit="year" title="查看自然年 12 个月趋势">年</button>
+        <button data-unit="custom" title="自定义开始和结束日期">自定义</button>
+      </div>
+      <div class="trend-nav hide" id="trendNav">
+        <button class="btn btn-nav" id="trendPrevBtn" title="上一周期">‹</button>
+        <button class="btn trend-range-btn" id="trendRangeBtn" title="点击回到最新或选择自定义日期">今天</button>
+        <button class="btn btn-nav" id="trendNextBtn" title="下一周期" disabled>›</button>
+        <div class="trend-menu" id="trendRangeMenu">
+          <div class="trend-dates">
+            <label>开始日期<input type="date" id="trendStartInp"></label>
+            <label>结束日期<input type="date" id="trendEndInp"></label>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:6px">
+            <button type="button" class="btn primary" id="trendApplyRangeBtn">应用</button>
+          </div>
+        </div>
       </div>
 
       <!-- Quick palette & theme popover -->
@@ -622,18 +657,23 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
       </div>
     </section>
 
-    <section class="card ov">
+    <section class="card ov" id="ovCard">
       <div class="head">
         <div>
-          <div class="title"><span id="ovTitle">活跃统计</span> <span id="keyChip"></span></div>
+          <div class="title">
+            <button type="button" class="ov-fold-btn" id="ovFoldBtn" title="收起 / 展开统计卡片" aria-label="收起或展开统计卡片">
+              <svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .18s ease"><path d="M2.5 4.25 6 7.75 9.5 4.25"/></svg>
+            </button>
+            <span id="ovTitle">活跃统计</span> <span id="keyChip"></span>
+          </div>
           <div class="sub" id="ovSub" style="display:none"></div>
         </div>
         <div style="display:flex;align-items:center;gap:14px">
           <div class="ov-tools">
             <div class="seg" id="ovStyleSeg">
-              <button data-val="grid" class="on">贡献格</button>
-              <button data-val="bar">柱状</button>
+              <button data-val="bar" class="on">柱状</button>
               <button data-val="line">折线</button>
+              <button data-val="grid">贡献格</button>
             </div>
           </div>
           <div class="stats">

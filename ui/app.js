@@ -403,8 +403,11 @@ const state = {
   heatRange: safeGet("kt.heatRange", "day"), // "day" | "7d" | "30d" | "1y" | "all"
   heatView: safeGet("kt.heatView", "kb"), // "kb" | "mouse" | "both"
   trendView: safeGet("kt.trendView", "both"), // "kb" | "mouse" | "both"
-  ovStyle: safeGet("kt.ovStyle", "grid"), // "grid" | "bar" | "line"
-  trendUnit: "day", // "day" | "week" | "month" | "year"
+  ovStyle: safeGet("kt.ovStyle", "bar"), // "bar" | "line" | "grid"
+  ovManualFold: safeGet("kt.ovFold", "0") === "1",
+  trendUnit: "week", // "day" | "week" | "month" | "year" | "custom"
+  trendOffset: 0,
+  trendCustom: null, // { start: "YYYY-MM-DD", end: "YYYY-MM-DD" }
   hourScope: "today", // "today" | "all"
   rankScope: "key", // "key" | "mouse"
   layout: safeGet("kt.layout", "68"),
@@ -474,6 +477,10 @@ function switchTab(tab) {
   $("countsBtn").classList.toggle("hide", tab !== "heat");
   $("picker").classList.toggle("hide", tab !== "heat");
   $("trendUnitSeg").classList.toggle("hide", tab !== "trend");
+  if ($("trendNav")) {
+    $("trendNav").classList.toggle("hide", tab !== "trend");
+    if (tab !== "trend") $("trendNav").classList.remove("open");
+  }
   $("trendViewSeg").classList.toggle("hide", tab !== "trend" || !state.trackMouse);
   $("quickPal").classList.toggle("hide", tab === "settings");
   hideTip();
@@ -1491,41 +1498,91 @@ function paintCalendar() {
     for (const s of series) { if (s.val) { max = Math.max(max, s.val); sum += s.val; active++; } }
     if (isStripGrid) {
       const strip = $("ovStrip");
-      const cols = period === "7d" ? 7 : period === "24h" ? 12 : 15;
-      strip.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
       strip.classList.remove("strip-anim");
-      const scale = Math.max(max, 20);
-      strip.innerHTML = series.map((s, idx) => {
-        const t = s.val ? Math.pow(s.val / scale, 0.75) : 0;
-        const bg = s.val ? heat(t) : "var(--empty)";
-        const tc = !s.val ? "var(--muted)" : t > .55 ? "#FFF8F2" : "var(--ink)";
-        const sel = s.dayKey && s.dayKey === activeDay ? " sel-day" : "";
-        const emptyCls = s.val ? "" : " is-empty";
-        let cellLabel = s.label;
-        if (period === "30d" && s.dayKey) {
-          const [, mStr, dStr] = s.dayKey.split("-");
-          const dNum = Number(dStr);
-          if (s.dayKey === state.today) {
-            cellLabel = `${Number(mStr)}/${dNum}`;
-          } else if (idx === 0 || dNum === 1) {
-            cellLabel = `${Number(mStr)}月${dNum}日`;
-          } else {
-            cellLabel = String(dNum);
+      const todayD = parseIso(state.today);
+      const cellItems = [];
+      let rows = 1, cols = 24, rowLabels = [], axisLabels = [], cellSizeCss = "";
+
+      if (period === "24h") {
+        rows = 1; cols = 24;
+        cellSizeCss = "--scell:clamp(14px,min(2.4vw,3.6vh),24px);--sgap:clamp(3px,0.45vw,5px)";
+        series.forEach((s, h) => {
+          cellItems.push({ val: s.val, tip: `${s.full} – ${String(h).padStart(2, "0")}:59`, dayKey: null, col: h });
+        });
+        axisLabels = ["00", "06", "12", "18", "23"];
+      } else if (period === "7d" && !state.key) {
+        rows = 7; cols = 24;
+        cellSizeCss = "--scell:clamp(8px,min(1.8vw,1.65vh),12.5px);--sgap:clamp(2px,0.26vh,3px)";
+        for (let di = 6; di >= 0; di--) {
+          const d = new Date(todayD); d.setDate(todayD.getDate() - di);
+          const dk = iso(d);
+          const b = state.days[dk] || {};
+          const hrs = Array.isArray(b.hours) && b.hours.length === 24 ? b.hours : new Array(24).fill(0);
+          rowLabels.push(`${d.getMonth() + 1}/${d.getDate()}`);
+          for (let h = 0; h < 24; h++) {
+            const hh = String(h).padStart(2, "0");
+            cellItems.push({ val: Number(hrs[h] || 0), tip: `${dayText(d)} ${hh}:00 – ${hh}:59`, dayKey: dk, col: h });
           }
         }
-        return `<div class="ov-cell${sel}${emptyCls}" data-idx="${idx}" data-day="${s.dayKey || ""}" style="background:${bg};color:${tc};animation-delay:${idx * 14}ms"><span>${cellLabel}</span>${s.val ? `<small>${shortFmt(s.val)}</small>` : ""}</div>`;
+        axisLabels = ["00", "06", "12", "18", "23"];
+      } else if (period === "30d" && !state.key) {
+        rows = 6; cols = 30;
+        cellSizeCss = "--scell:clamp(8px,min(1.8vw,1.85vh),13.5px);--sgap:clamp(2px,0.26vh,3px)";
+        rowLabels = ["00h", "04h", "08h", "12h", "16h", "20h"];
+        const dayCols = [];
+        for (let di = 29; di >= 0; di--) {
+          const d = new Date(todayD); d.setDate(todayD.getDate() - di);
+          const dk = iso(d);
+          const b = state.days[dk] || {};
+          const hrs = Array.isArray(b.hours) && b.hours.length === 24 ? b.hours : new Array(24).fill(0);
+          dayCols.push({ d, dk, hrs });
+        }
+        for (let r = 0; r < 6; r++) {
+          const hStart = r * 4, hEnd = hStart + 3;
+          const rangeStr = `${String(hStart).padStart(2, "0")}:00 – ${String(hEnd).padStart(2, "0")}:59`;
+          dayCols.forEach((dc, ci) => {
+            const v = Number(dc.hrs[hStart] || 0) + Number(dc.hrs[hStart + 1] || 0) + Number(dc.hrs[hStart + 2] || 0) + Number(dc.hrs[hStart + 3] || 0);
+            cellItems.push({ val: v, tip: `${dayText(dc.d)} ${rangeStr}`, dayKey: dc.dk, col: ci });
+          });
+        }
+        axisLabels = [dayCols[0].d, dayCols[14].d, dayCols[29].d].map(d => `${d.getMonth() + 1}/${d.getDate()}`);
+      } else {
+        // Fallback for single-key filter on 7d / 30d (per-hour per-key is not stored)
+        rows = 1; cols = series.length;
+        cellSizeCss = cols <= 7
+          ? "--scell:clamp(20px,3.2vw,30px);--sgap:6px"
+          : "--scell:clamp(10px,min(1.9vw,3vh),18px);--sgap:3px";
+        series.forEach((s, ci) => {
+          cellItems.push({ val: s.val, tip: s.full, dayKey: s.dayKey, col: ci });
+        });
+        axisLabels = series.length > 1 ? [series[0].label, series[series.length - 1].label] : [series[0]?.label || ""];
+      }
+
+      const cellMax = cellItems.reduce((m, c) => Math.max(m, c.val), 0);
+      const scale = Math.max(cellMax, 10);
+      const rowHtml = rowLabels.length ? `<div class="sq-rows">${rowLabels.map(l => `<span>${l}</span>`).join("")}</div>` : "";
+      const axisHtml = axisLabels.length ? `<div class="sq-axis">${axisLabels.map(l => `<span>${l}</span>`).join("")}</div>` : "";
+      const gridHtml = cellItems.map((c, idx) => {
+        const t = c.val ? Math.pow(c.val / scale, 0.72) : 0;
+        const bg = c.val ? heat(t) : "var(--empty)";
+        const sel = c.dayKey && c.dayKey === activeDay ? " sel-day" : "";
+        return `<div class="sq-cell${sel}" data-idx="${idx}" data-day="${c.dayKey || ""}" style="background:${bg};animation-delay:${c.col * 12}ms"></div>`;
       }).join("");
+
+      const wrapCls = rowLabels.length ? "sq-wrap" : "sq-wrap no-rows";
+      strip.innerHTML = `<div class="${wrapCls}" style="${cellSizeCss}">${rowHtml}<div class="sq-grid" style="grid-template-columns:repeat(${cols},var(--scell))">${gridHtml}</div>${axisHtml}</div>`;
       if (!state._skipOverviewAnim) { void strip.offsetWidth; strip.classList.add("strip-anim"); }
       strip.onclick = e => {
-        const c = e.target.closest(".ov-cell");
+        const c = e.target.closest(".sq-cell");
         if (!c || !c.dataset.day) return;
         state.heatRange = "day"; state.selectedDay = c.dataset.day;
         paintHeat();
       };
       strip.onmousemove = e => {
-        const c = e.target.closest(".ov-cell"); if (!c) return hideTip();
-        const s = series[Number(c.dataset.idx)];
-        showTip(c, `<span class="cap">${s.full}</span><span class="num">${fmt(s.val)} 次</span>`);
+        const c = e.target.closest(".sq-cell"); if (!c) return hideTip();
+        const item = cellItems[Number(c.dataset.idx)];
+        if (!item) return hideTip();
+        showTip(c, `<span class="cap">${item.tip}</span><span class="num">${fmt(item.val)} 次</span>`);
       };
       strip.onmouseleave = hideTip;
     } else {
@@ -1574,9 +1631,60 @@ function paintHeat() { paintCalendar(); paintBoard(); }
 $("trendUnitSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   state.trendUnit = b.dataset.unit;
+  state.trendOffset = 0;
+  if (state.trendUnit === "custom" && !state.trendCustom) {
+    const today = parseIso(state.today);
+    const s = new Date(today); s.setDate(today.getDate() - 29);
+    state.trendCustom = { start: iso(s), end: state.today };
+  }
+  if ($("trendNav")) {
+    $("trendNav").classList.toggle("open", state.trendUnit === "custom");
+  }
+  if (state.trendUnit === "custom" && $("trendStartInp") && $("trendEndInp")) {
+    $("trendStartInp").max = state.today;
+    $("trendEndInp").max = state.today;
+    $("trendStartInp").value = state.trendCustom.start;
+    $("trendEndInp").value = state.trendCustom.end;
+  }
   document.querySelectorAll("#trendUnitSeg button").forEach(x => x.classList.toggle("on", x.dataset.unit === state.trendUnit));
   paintTrends();
 };
+if ($("trendPrevBtn")) {
+  $("trendPrevBtn").onclick = () => { if (state.trendUnit !== "custom") { state.trendOffset++; paintTrends(); } };
+}
+if ($("trendNextBtn")) {
+  $("trendNextBtn").onclick = () => { if (state.trendUnit !== "custom" && state.trendOffset > 0) { state.trendOffset--; paintTrends(); } };
+}
+if ($("trendRangeBtn") && $("trendNav")) {
+  $("trendRangeBtn").onclick = e => {
+    e.stopPropagation();
+    if (state.trendUnit === "custom") {
+      const open = $("trendNav").classList.toggle("open");
+      if (open && $("trendStartInp") && $("trendEndInp")) {
+        $("trendStartInp").max = state.today;
+        $("trendEndInp").max = state.today;
+        $("trendStartInp").value = state.trendCustom.start;
+        $("trendEndInp").value = state.trendCustom.end;
+      }
+    } else {
+      state.trendOffset = 0;
+      paintTrends();
+    }
+  };
+  document.addEventListener("click", e => {
+    if ($("trendNav") && !e.target.closest("#trendNav")) $("trendNav").classList.remove("open");
+  });
+}
+if ($("trendApplyRangeBtn") && $("trendStartInp") && $("trendEndInp")) {
+  $("trendApplyRangeBtn").onclick = () => {
+    let s = $("trendStartInp").value, e = $("trendEndInp").value;
+    if (!s || !e) return;
+    if (s > e) { [s, e] = [e, s]; $("trendStartInp").value = s; $("trendEndInp").value = e; }
+    state.trendCustom = { start: s, end: e };
+    $("trendNav").classList.remove("open");
+    paintTrends();
+  };
+}
 $("trendViewSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   state.trendView = b.dataset.val; safeSet("kt.trendView", state.trendView);
@@ -1603,32 +1711,59 @@ function buildSeries() {
   const today = parseIso(state.today);
   const series = [];
   if (state.trendUnit === "day") {
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(today); d.setDate(today.getDate() - i);
-      const k = iso(d), b = state.days[k] || {};
-      series.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, full: k, key: Number(b.total || 0), mouse: Number(b.mouse_total || 0), keys: b.keys || {}, mice: b.mouse || {} });
-    }
+    const d = new Date(today); d.setDate(today.getDate() - state.trendOffset);
+    const dk = iso(d), b = state.days[dk] || {};
+    const hrs = Array.isArray(b.hours) && b.hours.length === 24 ? b.hours : new Array(24).fill(0);
+    const kTot = Number(b.total || 0), mTot = Number(b.mouse_total || 0), sumTot = kTot + mTot;
+    hrs.forEach((v, h) => {
+      const val = Number(v || 0);
+      const kv = sumTot ? Math.round(val * (kTot / sumTot)) : val;
+      const mv = Math.max(0, val - kv);
+      const hh = String(h).padStart(2, "0");
+      series.push({
+        label: hh,
+        full: `${dk} ${hh}:00 – ${hh}:59`,
+        key: kv,
+        mouse: mv,
+        keys: h === 0 ? (b.keys || {}) : {},
+        mice: h === 0 ? (b.mouse || {}) : {}
+      });
+    });
   } else if (state.trendUnit === "week") {
     const dow = (today.getDay() + 6) % 7;
-    const thisMon = new Date(today); thisMon.setDate(today.getDate() - dow);
-    for (let w = 15; w >= 0; w--) {
-      const mon = new Date(thisMon); mon.setDate(thisMon.getDate() - w * 7);
-      let kSum = 0, mSum = 0; const keys = {}, mice = {};
-      for (let j = 0; j < 7; j++) {
-        const d = new Date(mon); d.setDate(mon.getDate() + j);
-        const b = state.days[iso(d)];
-        if (b) {
-          kSum += Number(b.total || 0); mSum += Number(b.mouse_total || 0);
-          for (const [kk, vv] of Object.entries(b.keys || {})) keys[kk] = (keys[kk] || 0) + Number(vv || 0);
-          for (const [kk, vv] of Object.entries(b.mouse || {})) mice[kk] = (mice[kk] || 0) + Number(vv || 0);
-        }
-      }
-      series.push({ label: `${mon.getMonth() + 1}/${mon.getDate()}`, full: `${iso(mon)} 起当周`, key: kSum, mouse: mSum, keys, mice });
+    const mon = new Date(today); mon.setDate(today.getDate() - dow - state.trendOffset * 7);
+    const wNames = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    for (let j = 0; j < 7; j++) {
+      const d = new Date(mon); d.setDate(mon.getDate() + j);
+      const k = iso(d), b = state.days[k] || {};
+      series.push({
+        label: `${wNames[j]}`,
+        full: `${k} ${wNames[j]}`,
+        key: Number(b.total || 0),
+        mouse: Number(b.mouse_total || 0),
+        keys: b.keys || {},
+        mice: b.mouse || {}
+      });
     }
   } else if (state.trendUnit === "month") {
-    for (let m = 11; m >= 0; m--) {
-      const d = new Date(today.getFullYear(), today.getMonth() - m, 1);
-      const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const mDate = new Date(today.getFullYear(), today.getMonth() - state.trendOffset, 1);
+    const lastDay = new Date(mDate.getFullYear(), mDate.getMonth() + 1, 0).getDate();
+    for (let day = 1; day <= lastDay; day++) {
+      const d = new Date(mDate.getFullYear(), mDate.getMonth(), day);
+      const k = iso(d), b = state.days[k] || {};
+      series.push({
+        label: String(day),
+        full: k,
+        key: Number(b.total || 0),
+        mouse: Number(b.mouse_total || 0),
+        keys: b.keys || {},
+        mice: b.mouse || {}
+      });
+    }
+  } else if (state.trendUnit === "year") {
+    const yr = today.getFullYear() - state.trendOffset;
+    for (let m = 0; m < 12; m++) {
+      const prefix = `${yr}-${String(m + 1).padStart(2, "0")}`;
       let kSum = 0, mSum = 0; const keys = {}, mice = {};
       for (const [dk, b] of Object.entries(state.days)) {
         if (dk.startsWith(prefix)) {
@@ -1637,22 +1772,16 @@ function buildSeries() {
           for (const [kk, vv] of Object.entries(b.mouse || {})) mice[kk] = (mice[kk] || 0) + Number(vv || 0);
         }
       }
-      series.push({ label: localeMonths()[d.getMonth()], full: prefix, key: kSum, mouse: mSum, keys, mice });
+      series.push({ label: localeMonths()[m], full: `${yr}年${m + 1}月`, key: kSum, mouse: mSum, keys, mice });
     }
   } else {
-    const years = new Set([today.getFullYear()]);
-    for (const dk of Object.keys(state.days)) years.add(Number(dk.slice(0, 4)));
-    for (const y of [...years].sort((a, b) => a - b)) {
-      const prefix = String(y) + "-";
-      let kSum = 0, mSum = 0; const keys = {}, mice = {};
-      for (const [dk, b] of Object.entries(state.days)) {
-        if (dk.startsWith(prefix)) {
-          kSum += Number(b.total || 0); mSum += Number(b.mouse_total || 0);
-          for (const [kk, vv] of Object.entries(b.keys || {})) keys[kk] = (keys[kk] || 0) + Number(vv || 0);
-          for (const [kk, vv] of Object.entries(b.mouse || {})) mice[kk] = (mice[kk] || 0) + Number(vv || 0);
-        }
-      }
-      series.push({ label: String(y), full: `${y} 年`, key: kSum, mouse: mSum, keys, mice });
+    const c = state.trendCustom || { start: state.today, end: state.today };
+    const cur = parseIso(c.start), endD = parseIso(c.end);
+    let guard = 0;
+    while (cur <= endD && guard++ < 366) {
+      const k = iso(cur), b = state.days[k] || {};
+      series.push({ label: `${cur.getMonth() + 1}/${cur.getDate()}`, full: k, key: Number(b.total || 0), mouse: Number(b.mouse_total || 0), keys: b.keys || {}, mice: b.mouse || {} });
+      cur.setDate(cur.getDate() + 1);
     }
   }
   return series;
@@ -1664,7 +1793,7 @@ function renderBarLineSvg(box, data, opts = {}) {
   const W = Math.max(240, Math.round(box.clientWidth || 720));
   const H = Math.max(96, Math.round(box.clientHeight || (opts.compact ? 120 : 190)));
   box._lastSize = { w: W, h: H };
-  const padL = 42, padR = 14, padT = opts.stacked ? 26 : 12, padB = 24;
+  const padL = 48, padR = 14, padT = opts.stacked ? 26 : 12, padB = 24;
   const cw = W - padL - padR, ch = H - padT - padB;
   const vals = data.map(d => d.val);
   const rawMax = Math.max(10, ...vals);
@@ -1744,9 +1873,12 @@ function renderBarLineSvg(box, data, opts = {}) {
     ? `<polygon fill="var(--accent)" opacity="0.12" points="${(padL + step / 2).toFixed(1)},${padT + ch} ${pts.join(" ")} ${(padL + (data.length - 0.5) * step).toFixed(1)},${padT + ch}"/>`
     : "";
   const line = opts.line && pts.length > 1 ? `<polyline class="anim-line" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>` : "";
+  const avgStr = `均 ${shortFmt(Math.round(avg))}`;
+  const avgPillW = Math.max(32, avgStr.length * 6.2 + 10);
   const avgLine = avg > 0 && opts.avg
-    ? `<line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="var(--accent)" stroke-dasharray="4 4" opacity="0.55"/>
-       <text x="${W - padR}" y="${(Number(avgY) - 4).toFixed(1)}" text-anchor="end" fill="var(--accent-deep)" font-size="10" opacity="0.82">均 ${shortFmt(Math.round(avg))}</text>`
+    ? `<line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="var(--accent)" stroke-dasharray="4 4" opacity="0.58"/>
+       <rect x="${(padL - 4 - avgPillW).toFixed(1)}" y="${(Number(avgY) - 8).toFixed(1)}" width="${avgPillW.toFixed(1)}" height="16" rx="4" fill="var(--card)" stroke="var(--accent)" stroke-width="1"/>
+       <text x="${(padL - 4 - avgPillW / 2).toFixed(1)}" y="${(Number(avgY) + 3.2).toFixed(1)}" text-anchor="middle" fill="var(--accent-deep)" font-size="9.5" font-weight="600">${avgStr}</text>`
     : "";
   box.innerHTML = `<svg class="${anim ? "svg-anim" : ""}" viewBox="0 0 ${W} ${H}">
     ${gridLines}
@@ -1815,7 +1947,41 @@ function paintTrends() {
   const tv = state.trackMouse ? state.trendView : "kb";
   const viewNames = { kb: "键盘", mouse: "鼠标", both: "键鼠" };
   const titles = { day: `近 30 天${viewNames[tv]}趋势`, week: `近 16 周${viewNames[tv]}趋势`, month: `近 12 个月${viewNames[tv]}趋势`, year: `历年${viewNames[tv]}对比` };
-  $("trendChartTitle").textContent = titles[state.trendUnit];
+  const today = parseIso(state.today);
+  let periodLbl = "";
+  if (state.trendUnit === "day") {
+    const d = new Date(today); d.setDate(today.getDate() - state.trendOffset);
+    periodLbl = iso(d);
+  } else if (state.trendUnit === "week") {
+    const dow = (today.getDay() + 6) % 7;
+    const mon = new Date(today); mon.setDate(today.getDate() - dow - state.trendOffset * 7);
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+    const fmtMD = d => `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    periodLbl = `${fmtMD(mon)} ~ ${fmtMD(sun)}`;
+  } else if (state.trendUnit === "month") {
+    const mDate = new Date(today.getFullYear(), today.getMonth() - state.trendOffset, 1);
+    periodLbl = mDate.getFullYear() === today.getFullYear()
+      ? `${mDate.getMonth() + 1}月`
+      : `${mDate.getFullYear()}年${mDate.getMonth() + 1}月`;
+  } else if (state.trendUnit === "year") {
+    periodLbl = `${today.getFullYear() - state.trendOffset}年`;
+  } else {
+    const c = state.trendCustom || { start: state.today, end: state.today };
+    periodLbl = `${c.start} ~ ${c.end}`;
+  }
+  $("trendChartTitle").textContent = `${periodLbl} ${viewNames[tv]}趋势`;
+  if ($("trendStartInp") && $("trendEndInp")) {
+    $("trendStartInp").max = state.today;
+    $("trendEndInp").max = state.today;
+  }
+  if ($("trendRangeBtn")) {
+    const isCustom = state.trendUnit === "custom";
+    $("trendPrevBtn").disabled = isCustom;
+    $("trendNextBtn").disabled = isCustom || state.trendOffset <= 0;
+    const c = state.trendCustom;
+    $("trendRangeBtn").textContent = isCustom && c ? `${c.start.slice(5)} ~ ${c.end.slice(5)}` : periodLbl;
+  }
+  document.querySelectorAll("#trendUnitSeg button").forEach(x => x.classList.toggle("on", x.dataset.unit === state.trendUnit));
 
   let kSum = 0, mSum = 0, peak = 0, peakLbl = "—", active = 0;
   for (const s of cachedSeries) {
@@ -1860,17 +2026,21 @@ function paintTrends() {
       sub: tv === "both" ? `键盘 ${fmt(ks)} · 鼠标 ${fmt(ms)}` : ""
     };
   });
-  const ts = state.trendStyle || "combo";
+  const rawTs = state.trendStyle || "combo";
+  const ts = tv !== "both" && rawTs === "combo" ? "bar" : rawTs;
   if ($("trendChartStyleSeg")) {
     const comboBtn = $("trendChartStyleSeg").querySelector('[data-tstyle="combo"]');
-    if (comboBtn) comboBtn.textContent = tv === "both" ? "堆叠柱" : "柱+线";
+    if (comboBtn) {
+      comboBtn.textContent = "堆叠柱";
+      comboBtn.classList.toggle("hide", tv !== "both");
+    }
     document.querySelectorAll("#trendChartStyleSeg button").forEach(b => b.classList.toggle("on", b.dataset.tstyle === ts));
   }
   const chartOpts = ts === "line"
     ? { bars: false, line: true, area: true, avg: true, animate: !state._skipOverviewAnim }
     : ts === "bar"
       ? { bars: true, line: false, stacked: false, avg: true, animate: !state._skipOverviewAnim }
-      : { bars: true, stacked: tv === "both", line: tv !== "both", avg: true, animate: !state._skipOverviewAnim };
+      : { bars: true, stacked: true, line: false, avg: true, animate: !state._skipOverviewAnim };
   renderBarLineSvg($("trendSvgBox"), chartData, chartOpts);
   paintHours();
   paintRanking();
@@ -2295,15 +2465,25 @@ async function loadInitial() {
   renderMenu(); buildCalendar(); buildBoard(); paintHeat(); syncOsdUI(); syncTabPill(true);
   new ResizeObserver(() => syncTabPill(true)).observe($("navTabs"));
   const syncHeatCollapse = () => {
-    const vh = $("view-heat"), kb = $("kbCard"), ov = document.querySelector("#view-heat .card.ov");
+    const vh = $("view-heat"), kb = $("kbCard"), ov = $("ovCard") || document.querySelector("#view-heat .card.ov");
     if (!vh || !kb || !ov || !vh.classList.contains("on")) return;
     const avail = vh.clientHeight - 10;
-    const collapseOv = avail > 0 && avail < 455;
-    ov.classList.toggle("ov-collapsed", collapseOv);
-    const ovH = ov.offsetHeight || 60;
-    kb.classList.toggle("kb-compact", collapseOv && (avail - ovH) < 290);
+    const autoFold = avail > 0 && avail < 480;
+    const collapsed = !!state.ovManualFold || autoFold;
+    ov.classList.toggle("ov-collapsed", collapsed);
+    const ovH = ov.offsetHeight || 52;
+    kb.classList.toggle("kb-compact", collapsed && (avail - ovH) < 320);
     sizeBoard();
   };
+  if ($("ovFoldBtn")) {
+    $("ovFoldBtn").onclick = () => {
+      state.ovManualFold = !state.ovManualFold;
+      safeSet("kt.ovFold", state.ovManualFold ? "1" : "0");
+      syncHeatCollapse();
+      if (!state.ovManualFold) paintCalendar();
+    };
+  }
+  syncHeatCollapse();
   new ResizeObserver(syncHeatCollapse).observe($("view-heat"));
   new ResizeObserver(sizeBoard).observe($("boardWrap"));
   const chartRo = new ResizeObserver(entries => {
