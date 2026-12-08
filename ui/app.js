@@ -419,7 +419,8 @@ const state = {
   stylePath: "",
   osdEnabled: false,
   mockBg: safeGet("kt.mockBg", "light"),
-  osd: { mode: "shortcuts", show_mouse: false, position: "bottom-center", style: "dark", size: "md", duration_ms: 1500, max_lines: 4 }
+  trendStyle: safeGet("kt.trendStyle", "combo"),
+  osd: { mode: "shortcuts", show_mouse: false, position: "bottom-center", style: "dark", size: "md", duration_ms: 1500, max_lines: 4, opacity: 92, edge_offset: 28, show_tap_mod: true, merge_repeat: true }
 };
 let layout = null, keyItems = [], cells = [];
 
@@ -432,9 +433,22 @@ function showTip(el, html) {
 const hideTip = () => tip.classList.remove("show");
 
 /* ---------- navigation tabs ---------- */
+function syncTabPill(immediate = false) {
+  const nav = $("navTabs"), pill = $("tabPill");
+  const active = nav && nav.querySelector("button.on");
+  if (!nav || !pill || !active) return;
+  if (immediate) pill.style.transition = "none";
+  pill.style.width = `${active.offsetWidth}px`;
+  pill.style.transform = `translateX(${active.offsetLeft}px)`;
+  if (immediate) {
+    pill.getBoundingClientRect();
+    pill.style.transition = "";
+  }
+}
 function switchTab(tab) {
   state.tab = tab;
   document.querySelectorAll("#navTabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  syncTabPill(false);
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + tab));
   $("heatRangeSeg").classList.toggle("hide", tab !== "heat");
   $("countsBtn").classList.toggle("hide", tab !== "heat");
@@ -448,7 +462,67 @@ function switchTab(tab) {
   if (tab === "osd") renderOsdPreview();
   if (tab === "settings") renderSettingsPreview();
 }
-$("navTabs").onclick = e => { const b = e.target.closest("button"); if (b) switchTab(b.dataset.tab); };
+(() => {
+  const nav = $("navTabs"), pill = $("tabPill");
+  let drag = null, suppressClick = false;
+  nav.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const btns = [...nav.querySelectorAll("button")];
+    const active = nav.querySelector("button.on") || btns[0];
+    if (!active) return;
+    drag = {
+      id: e.pointerId,
+      startX: e.clientX,
+      baseLeft: active.offsetLeft,
+      pillW: active.offsetWidth,
+      minLeft: btns[0].offsetLeft,
+      maxRight: btns[btns.length - 1].offsetLeft + btns[btns.length - 1].offsetWidth,
+      moved: false,
+      target: active,
+      btns
+    };
+  });
+  window.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.moved && Math.abs(dx) > 4) {
+      drag.moved = true;
+      nav.classList.add("dragging");
+    }
+    if (!drag.moved) return;
+    const navRect = nav.getBoundingClientRect();
+    const relX = e.clientX - navRect.left;
+    const hover = drag.btns.reduce((best, b) => {
+      const cx = b.offsetLeft + b.offsetWidth / 2;
+      return Math.abs(relX - cx) < Math.abs(relX - (best.offsetLeft + best.offsetWidth / 2)) ? b : best;
+    }, drag.btns[0]);
+    drag.target = hover;
+    const w = hover.offsetWidth;
+    const x = Math.max(drag.minLeft, Math.min(drag.maxRight - w, drag.baseLeft + dx));
+    pill.style.width = `${w}px`;
+    pill.style.transform = `translateX(${x}px)`;
+    drag.btns.forEach(b => b.classList.toggle("on", b === hover));
+  });
+  const endDrag = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const wasMoved = drag.moved;
+    const targetTab = drag.target && drag.target.dataset.tab;
+    drag = null;
+    nav.classList.remove("dragging");
+    if (wasMoved && targetTab) {
+      suppressClick = true;
+      switchTab(targetTab);
+      setTimeout(() => { suppressClick = false; }, 50);
+    }
+  };
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  nav.onclick = e => {
+    if (suppressClick) return;
+    const b = e.target.closest("button");
+    if (b) switchTab(b.dataset.tab);
+  };
+})();
 
 /* ---------- i18n, custom fonts & custom layouts ---------- */
 const I18N = window.KT_I18N || {};
@@ -766,12 +840,14 @@ function renderUpdateUI() {
   const statusEl = $("updateStatus");
   const actionBtn = $("updateActionBtn");
   const manualBtn = $("updateManualBtn");
+  const backupBtn = $("updateBackupBtn");
   const bar = $("updateBar");
   const fill = $("updateBarFill");
 
   statusEl.className = "update-status";
   actionBtn.className = "btn";
   manualBtn.className = "btn";
+  if (backupBtn) backupBtn.classList.toggle("hide", u.phase !== "available");
   actionBtn.disabled = false;
   bar.classList.add("hide");
   $("settingsTabBtn").classList.toggle("has-dot", u.phase === "available");
@@ -868,15 +944,28 @@ function openManualDownload() {
   }
 }
 
-$("updateActionBtn").onclick = () => checkForUpdate(false);
-$("updateManualBtn").onclick = openManualDownload;
-$("exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify({ version: 2, days: state.days }, null, 2)], { type: "application/json" });
+function exportBackupJson(triggerBtn) {
+  const payload = { version: 2, days: state.days };
+  if (state.deviceId) payload.device_id = state.deviceId;
+  if (state.deviceName) payload.device_name = state.deviceName;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
+  a.href = url;
   a.download = `keytrace-backup-${state.today}.json`;
   a.click();
-};
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  if (triggerBtn) {
+    const old = triggerBtn.textContent;
+    triggerBtn.textContent = "已备份";
+    setTimeout(() => { triggerBtn.textContent = old; }, 1600);
+  }
+}
+
+$("updateActionBtn").onclick = () => checkForUpdate(false);
+$("updateManualBtn").onclick = openManualDownload;
+if ($("updateBackupBtn")) $("updateBackupBtn").onclick = () => exportBackupJson($("updateBackupBtn"));
+$("exportBtn").onclick = () => exportBackupJson($("exportBtn"));
 if ($("mergeDataBtn") && $("mergeDataInput")) {
   const showMergeMsg = (text, isErr) => {
     const el = $("mergeDataMsg");
@@ -899,7 +988,9 @@ if ($("mergeDataBtn") && $("mergeDataInput")) {
           const data = await invoke("get_snapshot");
           state.days = data.days || {};
           buildCalendar();
-          paintAll();
+          state._skipOverviewAnim = true;
+      paintAll();
+      state._skipOverviewAnim = false;
           showMergeMsg(`合并成功：新增 ${res.added_days} 天，累加 ${res.merged_days} 天（+${fmt(res.added_keys)} 键 / +${fmt(res.added_mouse)} 鼠标）`, false);
         } else {
           const parsed = JSON.parse(content);
@@ -937,7 +1028,9 @@ if ($("mergeDataBtn") && $("mergeDataInput")) {
             }
           }
           buildCalendar();
-          paintAll();
+          state._skipOverviewAnim = true;
+      paintAll();
+      state._skipOverviewAnim = false;
           showMergeMsg(`合并成功（预览模式）：新增 ${addedDays} 天，累加 ${mergedDays} 天（+${fmt(addedKeys)} 键 / +${fmt(addedMouse)} 鼠标）`, false);
         }
       } catch (err) {
@@ -966,7 +1059,26 @@ $("menu").onclick = e => {
   renderMenu(); buildBoard(); paintHeat();
 };
 
+let impNameManual = false;
+function autoFillImportName() {
+  if (impNameManual && $("impName").value.trim()) return;
+  const raw = $("impJson").value.trim();
+  if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw);
+    const metaName = Array.isArray(parsed) && parsed[0] && !Array.isArray(parsed[0]) && parsed[0].name ? String(parsed[0].name).trim() : "";
+    const jsonName = (!Array.isArray(parsed) && parsed && typeof parsed.name === "string" ? parsed.name.trim() : "") || metaName;
+    if (jsonName) {
+      $("impName").value = jsonName;
+    } else {
+      const test = parseLayout(parsed);
+      if (test.keys.length && !$("impName").value.trim()) $("impName").value = `自定义 ${test.keys.length} 键`;
+    }
+    $("impErr").textContent = "";
+  } catch {}
+}
 function openImportModal() {
+  impNameManual = false;
   $("impErr").textContent = "";
   $("impName").value = "";
   $("impJson").value = "";
@@ -978,13 +1090,15 @@ $("importLayoutBtn").onclick = openImportModal;
 $("impCloseBtn").onclick = closeImportModal;
 $("impCancelBtn").onclick = closeImportModal;
 $("importModal").onclick = e => { if (e.target === $("importModal")) closeImportModal(); };
+$("impName").oninput = () => { impNameManual = !!$("impName").value.trim(); };
+$("impJson").oninput = autoFillImportName;
 $("impPickFileBtn").onclick = () => $("impFileInput").click();
 $("impFileInput").onchange = e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
   if (!$("impName").value.trim()) $("impName").value = f.name.replace(/\.json$/i, "");
   const reader = new FileReader();
-  reader.onload = () => { $("impJson").value = String(reader.result || ""); $("impErr").textContent = ""; };
+  reader.onload = () => { $("impJson").value = String(reader.result || ""); $("impErr").textContent = ""; autoFillImportName(); };
   reader.readAsText(f);
   e.target.value = "";
 };
@@ -1339,12 +1453,16 @@ function paintCalendar() {
     const vals = cells.map(el => { const v = el.classList.contains("future") ? 0 : valueOf(el.dataset.d); if (v) { max = Math.max(max, v); sum += v; active++; } return v; });
     const sorted = vals.filter(Boolean).sort((a, b) => a - b);
     const q = [.25, .5, .75].map(p => sorted[Math.floor(p * (sorted.length - 1))] || 0);
+    const grid = $("grid");
+    grid.classList.remove("cal-anim");
     cells.forEach((el, i) => {
       const v = vals[i];
       const lvl = !v ? 0 : v <= q[0] ? 1 : v <= q[1] ? 2 : v <= q[2] ? 3 : 4;
       el.style.background = calLevelColor(lvl);
+      el.style.animationDelay = `${Math.floor(i / 7) * 8}ms`;
       el.classList.toggle("sel-day", !!activeDay && el.dataset.d === activeDay && !el.classList.contains("future"));
     });
+    if (!state._skipOverviewAnim) { void grid.offsetWidth; grid.classList.add("cal-anim"); }
   } else {
     const series = overviewSeries();
     for (const s of series) { if (s.val) { max = Math.max(max, s.val); sum += s.val; active++; } }
@@ -1352,6 +1470,7 @@ function paintCalendar() {
       const strip = $("ovStrip");
       const cols = period === "7d" ? 7 : period === "24h" ? 12 : 15;
       strip.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      strip.classList.remove("strip-anim");
       const scale = Math.max(max, 20);
       strip.innerHTML = series.map((s, idx) => {
         const t = s.val ? Math.pow(s.val / scale, 0.75) : 0;
@@ -1371,8 +1490,9 @@ function paintCalendar() {
             cellLabel = String(dNum);
           }
         }
-        return `<div class="ov-cell${sel}${emptyCls}" data-idx="${idx}" data-day="${s.dayKey || ""}" style="background:${bg};color:${tc}"><span>${cellLabel}</span>${s.val ? `<small>${shortFmt(s.val)}</small>` : ""}</div>`;
+        return `<div class="ov-cell${sel}${emptyCls}" data-idx="${idx}" data-day="${s.dayKey || ""}" style="background:${bg};color:${tc};animation-delay:${idx * 14}ms"><span>${cellLabel}</span>${s.val ? `<small>${shortFmt(s.val)}</small>` : ""}</div>`;
       }).join("");
+      if (!state._skipOverviewAnim) { void strip.offsetWidth; strip.classList.add("strip-anim"); }
       strip.onclick = e => {
         const c = e.target.closest(".ov-cell");
         if (!c || !c.dataset.day) return;
@@ -1391,7 +1511,8 @@ function paintCalendar() {
         bars: state.ovStyle === "bar",
         area: state.ovStyle === "line",
         avg: true,
-        compact: true
+        compact: true,
+        animate: !state._skipOverviewAnim
       });
     }
   }
@@ -1519,6 +1640,7 @@ function renderBarLineSvg(box, data, opts = {}) {
   const showBars = opts.bars !== false;
   const W = Math.max(240, Math.round(box.clientWidth || 720));
   const H = Math.max(96, Math.round(box.clientHeight || (opts.compact ? 120 : 190)));
+  box._lastSize = { w: W, h: H };
   const padL = 42, padR = 14, padT = opts.stacked ? 26 : 12, padB = 24;
   const cw = W - padL - padR, ch = H - padT - padB;
   const vals = data.map(d => d.val);
@@ -1552,11 +1674,14 @@ function renderBarLineSvg(box, data, opts = {}) {
   });
 
   let bars = "", labels = "", pts = [], dots = "";
+  const anim = opts.animate !== false;
   const labelEvery = data.length > 20 ? 4 : data.length > 12 ? 2 : 1;
   data.forEach((d, i) => {
     const cx = padL + i * step + step / 2;
     const bx = (cx - barW / 2).toFixed(1);
-    const y = yOf(d.val), bh = Math.max(d.val ? 2 : 0, padT + ch - y);
+    const y = yOf(d.val), bh = d.val ? Math.max(2, padT + ch - y) : 0;
+    const barY = (padT + ch - bh).toFixed(1);
+    const delayStyle = anim ? ` style="animation-delay:${Math.min(i * 15, 280)}ms"` : "";
     pts.push(`${cx.toFixed(1)},${y.toFixed(1)}`);
     if (opts.stacked) {
       const kv = d.keyVal || 0, mv = d.mouseVal || 0;
@@ -1566,15 +1691,15 @@ function renderBarLineSvg(box, data, opts = {}) {
       const totY = yOf(kv + mv);
       const mH = mv ? Math.max(2, (kv ? kY : baseY) - totY) : 0;
       if (kH > 0) {
-        bars += `<rect x="${bx}" y="${(baseY - kH).toFixed(1)}" width="${barW.toFixed(1)}" height="${kH.toFixed(1)}" rx="${mH > 0 ? 1.5 : 3}" fill="var(--accent)" opacity="0.95" pointer-events="none"/>`;
+        bars += `<rect class="anim-bar" x="${bx}" y="${(baseY - kH).toFixed(1)}" width="${barW.toFixed(1)}" height="${kH.toFixed(1)}" rx="${mH > 0 ? 1.5 : 3}" fill="var(--accent)" opacity="0.95" pointer-events="none"${delayStyle}/>`;
       }
       if (mH > 0) {
         const my = (kv ? (baseY - kH - mH) : (baseY - mH)).toFixed(1);
-        bars += `<rect x="${bx}" y="${my}" width="${barW.toFixed(1)}" height="${mH.toFixed(1)}" rx="2.5" fill="var(--accent)" opacity="0.48" pointer-events="none"/>`;
+        bars += `<rect class="anim-bar" x="${bx}" y="${my}" width="${barW.toFixed(1)}" height="${mH.toFixed(1)}" rx="2.5" fill="var(--accent)" opacity="0.48" pointer-events="none"${delayStyle}/>`;
       }
       bars += `<rect class="sbar" data-idx="${i}" x="${(cx - step / 2).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${ch}" fill="transparent"/>`;
     } else if (showBars) {
-      bars += `<rect class="sbar" data-idx="${i}" x="${bx}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--accent)" opacity="${opts.line ? "0.28" : "0.62"}"/>`;
+      bars += `<rect class="sbar anim-bar" data-idx="${i}" x="${bx}" y="${barY}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--accent)" opacity="${opts.line ? "0.28" : "0.62"}"${delayStyle}/>`;
     } else {
       bars += `<rect class="sbar" data-idx="${i}" x="${(cx - step / 2).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${ch}" fill="transparent"/>`;
       dots += `<circle cx="${cx.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--accent)"/>`;
@@ -1595,15 +1720,21 @@ function renderBarLineSvg(box, data, opts = {}) {
   const area = opts.area && pts.length > 1
     ? `<polygon fill="var(--accent)" opacity="0.12" points="${(padL + step / 2).toFixed(1)},${padT + ch} ${pts.join(" ")} ${(padL + (data.length - 0.5) * step).toFixed(1)},${padT + ch}"/>`
     : "";
-  const line = opts.line && pts.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>` : "";
+  const line = opts.line && pts.length > 1 ? `<polyline class="anim-line" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>` : "";
   const avgLine = avg > 0 && opts.avg
     ? `<line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="var(--accent)" stroke-dasharray="4 4" opacity="0.55"/>
        <text x="${W - padR}" y="${(Number(avgY) - 4).toFixed(1)}" text-anchor="end" fill="var(--accent-deep)" font-size="10" opacity="0.82">均 ${shortFmt(Math.round(avg))}</text>`
     : "";
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">
+  box.innerHTML = `<svg class="${anim ? "svg-anim" : ""}" viewBox="0 0 ${W} ${H}">
     ${gridLines}
     ${avgLine}${area}${bars}${line}${dots}${labels}${legend}
   </svg>`;
+  if (anim) {
+    const pl = box.querySelector(".anim-line");
+    if (pl && pl.getTotalLength) {
+      try { pl.style.setProperty("--len", Math.ceil(pl.getTotalLength())); } catch {}
+    }
+  }
   box.onmousemove = e => {
     const r = e.target.closest(".sbar");
     if (!r) return hideTip();
@@ -1633,7 +1764,7 @@ function paintHours() {
     }
   }
   const data = hrs.map((v, i) => ({ label: String(i).padStart(2, "0"), full: `${String(i).padStart(2, "0")}:00 – ${String(i).padStart(2, "0")}:59`, val: v }));
-  renderBarLineSvg($("hourSvgBox"), data, { line: false, avg: true });
+  renderBarLineSvg($("hourSvgBox"), data, { line: false, avg: true, animate: !state._skipOverviewAnim });
 }
 
 let cachedSeries = [];
@@ -1645,12 +1776,15 @@ function paintRanking() {
   }
   const list = Object.entries(agg).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const max = list.length ? list[0][1] : 1;
-  $("rankList").innerHTML = list.length
-    ? list.map(([vk, cnt]) => {
+  const rl = $("rankList");
+  rl.classList.remove("rank-anim");
+  rl.innerHTML = list.length
+    ? list.map(([vk, cnt], idx) => {
         const nm = state.rankScope === "key" ? (VK_TO_ID[vk] ? nameOf(VK_TO_ID[vk]) : `Key(${vk})`) : (MOUSE_NAMES[vk] || `Mouse(${vk})`);
-        return `<div class="rank-row"><span class="rank-k">${nm}</span><div class="rank-bar"><div class="rank-fill" style="width:${(cnt / max * 100).toFixed(1)}%"></div></div><span class="rank-v">${fmt(cnt)}</span></div>`;
+        return `<div class="rank-row"><span class="rank-k">${nm}</span><div class="rank-bar"><div class="rank-fill" style="width:${(cnt / max * 100).toFixed(1)}%;animation-delay:${idx * 25}ms"></div></div><span class="rank-v">${fmt(cnt)}</span></div>`;
       }).join("")
     : `<div class="sub" style="padding:12px 0">当前周期暂无记录</div>`;
+  if (list.length && !state._skipOverviewAnim) { void rl.offsetWidth; rl.classList.add("rank-anim"); }
 }
 
 function paintTrends() {
@@ -1703,9 +1837,28 @@ function paintTrends() {
       sub: tv === "both" ? `键盘 ${fmt(ks)} · 鼠标 ${fmt(ms)}` : ""
     };
   });
-  renderBarLineSvg($("trendSvgBox"), chartData, { stacked: tv === "both", line: tv !== "both", avg: true });
+  const ts = state.trendStyle || "combo";
+  if ($("trendChartStyleSeg")) {
+    const comboBtn = $("trendChartStyleSeg").querySelector('[data-tstyle="combo"]');
+    if (comboBtn) comboBtn.textContent = tv === "both" ? "堆叠柱" : "柱+线";
+    document.querySelectorAll("#trendChartStyleSeg button").forEach(b => b.classList.toggle("on", b.dataset.tstyle === ts));
+  }
+  const chartOpts = ts === "line"
+    ? { bars: false, line: true, area: true, avg: true, animate: !state._skipOverviewAnim }
+    : ts === "bar"
+      ? { bars: true, line: false, stacked: false, avg: true, animate: !state._skipOverviewAnim }
+      : { bars: true, stacked: tv === "both", line: tv !== "both", avg: true, animate: !state._skipOverviewAnim };
+  renderBarLineSvg($("trendSvgBox"), chartData, chartOpts);
   paintHours();
   paintRanking();
+}
+if ($("trendChartStyleSeg")) {
+  $("trendChartStyleSeg").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.trendStyle = b.dataset.tstyle;
+    safeSet("kt.trendStyle", state.trendStyle);
+    paintTrends();
+  };
 }
 
 /* ---------- TAB 3: OSD PANEL ---------- */
@@ -1714,25 +1867,157 @@ let mockSamples = [
   { caps: [{ t: initMod, mod: true }, { t: "C" }], rep: 2 },
   { caps: [{ t: initMod, mod: true }, { t: /mac/i.test(navigator.platform || "") ? "⇧" : "Shift", mod: true }, { t: "P" }], rep: 1 }
 ];
-const OSD_PRESETS = {
-  code: { mode: "shortcuts", show_mouse: false, position: "bottom-left", style: "dark", size: "md", duration_ms: 1500, max_lines: 4 },
-  demo: { mode: "shortcuts", show_mouse: true, position: "bottom-right", style: "contrast", size: "lg", duration_ms: 2200, max_lines: 3 },
-  minimal: { mode: "shortcuts", show_mouse: false, position: "bottom-center", style: "light", size: "sm", duration_ms: 1200, max_lines: 2 },
-};
+const BUILTIN_OSD_PRESETS = [
+  { id: "code", name: "代码录屏", title: "深色 · 中字号 · 仅快捷键 · 左下", config: { mode: "shortcuts", show_mouse: false, position: "bottom-left", style: "dark", size: "md", duration_ms: 1500, max_lines: 4 } },
+  { id: "demo", name: "演示讲解", title: "高对比 · 大字号 · 含鼠标 · 右下", config: { mode: "shortcuts", show_mouse: true, position: "bottom-right", style: "contrast", size: "lg", duration_ms: 2200, max_lines: 3 } },
+  { id: "minimal", name: "极简轻量", title: "浅色 · 小字号 · 1.2s 快隐 · 中下", config: { mode: "shortcuts", show_mouse: false, position: "bottom-center", style: "light", size: "sm", duration_ms: 1200, max_lines: 2 } },
+];
+const OSD_CUSTOM_PRESETS_KEY = "kt.osdCustomPresets";
+function loadCustomOsdPresets() {
+  try {
+    const raw = JSON.parse(safeGet(OSD_CUSTOM_PRESETS_KEY, "[]"));
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(p => p && typeof p.id === "string" && typeof p.name === "string" && p.config && typeof p.config === "object");
+  } catch { return []; }
+}
+let customOsdPresets = loadCustomOsdPresets();
+let managingOsdPresets = false;
+let editingOsdPresetId = null;
+function saveCustomOsdPresets() {
+  safeSet(OSD_CUSTOM_PRESETS_KEY, JSON.stringify(customOsdPresets));
+}
+function formatOsdPresetTitle(cfg) {
+  const styleMap = { dark: "深色", light: "浅色", contrast: "高对比" };
+  const sizeMap = { sm: "小字号", md: "中字号", lg: "大字号" };
+  const posMap = { "bottom-left": "左下", "bottom-center": "中下", "bottom-right": "右下" };
+  const sec = Math.max(0.5, Math.min(10, (Number(cfg.duration_ms) || 1500) / 1000)).toFixed(1);
+  const lines = Math.max(1, Math.min(8, Number(cfg.max_lines) || 4));
+  return [
+    styleMap[cfg.style] || cfg.style,
+    sizeMap[cfg.size] || cfg.size,
+    cfg.mode === "all" ? "全按键" : "仅快捷键",
+    cfg.show_mouse ? "含鼠标" : null,
+    posMap[cfg.position] || cfg.position,
+    `${sec}s`,
+    `${lines}行`,
+  ].filter(Boolean).join(" · ");
+}
+function isOsdPresetMatch(p, cur) {
+  if (!p || !cur) return false;
+  return p.mode === cur.mode
+    && Boolean(p.show_mouse) === Boolean(cur.show_mouse)
+    && p.position === cur.position
+    && p.style === cur.style
+    && p.size === cur.size
+    && Number(p.duration_ms || 1500) === Number(cur.duration_ms || 1500)
+    && Number(p.max_lines || 4) === Number(cur.max_lines || 4);
+}
+function findOsdPreset(id) {
+  return BUILTIN_OSD_PRESETS.find(p => p.id === id) || customOsdPresets.find(p => p.id === id) || null;
+}
+function updateOsdPresetActive() {
+  document.querySelectorAll("#osdPresets .osd-preset").forEach(b => {
+    const p = findOsdPreset(b.dataset.preset);
+    b.classList.toggle("on", !managingOsdPresets && isOsdPresetMatch(p && p.config, state.osd));
+  });
+}
+function renderOsdPresets() {
+  const box = $("osdPresets");
+  if (!box) return;
+  if (!customOsdPresets.length) managingOsdPresets = false;
+  box.classList.toggle("managing", managingOsdPresets);
+  if ($("osdManagePresetBtn")) {
+    $("osdManagePresetBtn").classList.toggle("hide", customOsdPresets.length === 0);
+    $("osdManagePresetBtn").classList.toggle("on", managingOsdPresets);
+    $("osdManagePresetBtn").textContent = managingOsdPresets ? "完成" : "管理";
+  }
+  const builtinsHtml = BUILTIN_OSD_PRESETS.map(p =>
+    `<button type="button" class="osd-preset${managingOsdPresets ? " locked" : ""}" data-preset="${p.id}" title="${escHtmlKey(p.title)}">` +
+      `<strong>${escHtmlKey(p.name)}</strong>` +
+      (managingOsdPresets ? `<span class="osd-preset-tag">内置</span>` : "") +
+    `</button>`
+  ).join("");
+  const customsHtml = customOsdPresets.map(p =>
+    `<button type="button" class="osd-preset custom" data-preset="${escHtmlKey(p.id)}" title="${escHtmlKey(formatOsdPresetTitle(p.config))}">` +
+      `<strong>${escHtmlKey(p.name)}</strong>` +
+      `<span class="osd-preset-tools">` +
+        `<span class="osd-preset-tool" data-action="rename" title="重命名">✎</span>` +
+        `<span class="osd-preset-tool" data-action="overwrite" title="用当前设置覆盖此预设">↻</span>` +
+      `</span>` +
+      `<span class="osd-preset-del" data-action="delete" title="删除此预设">×</span>` +
+    `</button>`
+  ).join("");
+  box.innerHTML = builtinsHtml + customsHtml;
+  updateOsdPresetActive();
+}
+function openOsdPresetForm(presetToRename = null) {
+  const form = $("osdPresetForm"), inp = $("osdPresetNameInput");
+  if (!form || !inp) return;
+  editingOsdPresetId = presetToRename ? presetToRename.id : null;
+  inp.classList.remove("err");
+  inp.value = presetToRename ? presetToRename.name : "";
+  inp.placeholder = presetToRename ? "输入新的预设名称" : "输入预设名称，例如：直播讲解 / 游戏录屏";
+  form.classList.remove("hide");
+  setTimeout(() => { inp.focus(); if (presetToRename) inp.select(); }, 20);
+}
+function closeOsdPresetForm() {
+  editingOsdPresetId = null;
+  if ($("osdPresetForm")) $("osdPresetForm").classList.add("hide");
+  if ($("osdPresetNameInput")) {
+    $("osdPresetNameInput").value = "";
+    $("osdPresetNameInput").classList.remove("err");
+  }
+}
+function submitOsdPresetForm() {
+  const inp = $("osdPresetNameInput");
+  if (!inp) return;
+  const name = inp.value.trim();
+  if (!name) {
+    inp.classList.add("err");
+    inp.focus();
+    return;
+  }
+  if (editingOsdPresetId) {
+    const target = customOsdPresets.find(p => p.id === editingOsdPresetId);
+    if (target) target.name = name;
+  } else {
+    const id = "u_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    customOsdPresets.push({
+      id,
+      name,
+      config: {
+        mode: state.osd.mode,
+        show_mouse: !!state.osd.show_mouse,
+        position: state.osd.position,
+        style: state.osd.style,
+        size: state.osd.size,
+        duration_ms: Number(state.osd.duration_ms) || 1500,
+        max_lines: Number(state.osd.max_lines) || 4,
+      },
+    });
+  }
+  saveCustomOsdPresets();
+  closeOsdPresetForm();
+  renderOsdPresets();
+}
 function syncOsdUI() {
   const on = state.osdEnabled;
   $("osdSwitch").classList.toggle("on", on);
   $("osdMouseSwitch").classList.toggle("on", !!state.osd.show_mouse);
+  if ($("osdTapModSwitch")) $("osdTapModSwitch").classList.toggle("on", state.osd.show_tap_mod !== false);
+  if ($("osdMergeRepSwitch")) $("osdMergeRepSwitch").classList.toggle("on", state.osd.merge_repeat !== false);
   document.querySelectorAll("#osdModeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.mode));
   document.querySelectorAll("#osdPosSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.position));
   document.querySelectorAll("#osdStyleSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.style));
   document.querySelectorAll("#osdSizeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.size));
   document.querySelectorAll("#mockBgSeg button").forEach(b => b.classList.toggle("on", b.dataset.bg === state.mockBg));
-  document.querySelectorAll("#osdPresets .osd-preset").forEach(b => {
-    const p = OSD_PRESETS[b.dataset.preset];
-    const match = p && p.style === state.osd.style && p.size === state.osd.size && p.position === state.osd.position;
-    b.classList.toggle("on", !!match);
-  });
+  const edge = Math.max(8, Math.min(160, Number(state.osd.edge_offset) || 28));
+  if ($("osdEdgeInput")) $("osdEdgeInput").value = edge;
+  document.querySelectorAll("#osdEdgeChips button").forEach(b => b.classList.toggle("on", Number(b.dataset.val) === edge));
+  const op = Math.max(40, Math.min(100, Number(state.osd.opacity) || 92));
+  if ($("osdOpInput")) $("osdOpInput").value = op;
+  document.querySelectorAll("#osdOpacityChips button").forEach(b => b.classList.toggle("on", Number(b.dataset.val) === op));
+  updateOsdPresetActive();
   const lines = Math.max(1, Math.min(8, Number(state.osd.max_lines) || 4));
   $("osdLinesInput").value = lines;
   $("osdLinesText").textContent = `最多同时显示 ${lines} 条，连打自动向上平滑堆叠`;
@@ -1744,14 +2029,19 @@ function syncOsdUI() {
 function renderOsdPreview() {
   const m = $("desktopMock");
   m.className = `desktop-mock bg-${state.mockBg || "light"} pos-${state.osd.position}`;
+  const edge = Math.max(8, Math.min(160, Number(state.osd.edge_offset) || 28));
+  const mockPad = Math.max(8, Math.min(112, Math.round(6 + edge * 0.72)));
+  m.style.padding = `${mockPad}px 22px`;
   const limit = Math.max(1, Math.min(6, Number(state.osd.max_lines) || 4));
+  const baseAlpha = Math.max(0.4, Math.min(1, (Number(state.osd.opacity) || 92) / 100));
   const list = mockSamples.slice(-limit);
   $("mockStack").innerHTML = list.map((it, idx) => {
     const age = list.length - 1 - idx;
-    const op = Math.max(0.42, 1 - age * 0.14).toFixed(2);
+    const op = Math.max(0.35, (1 - age * 0.14) * baseAlpha).toFixed(2);
+    const showRep = state.osd.merge_repeat !== false && it.rep > 1;
     return `<div class="mock-pill st-${state.osd.style} sz-${state.osd.size}" style="opacity:${op}">` +
       it.caps.map((c, i) => (i > 0 ? '<span style="opacity:.45">+</span>' : "") + `<span class="mock-cap${c.mod ? " mod" : ""}">${c.t}</span>`).join("") +
-      (it.rep > 1 ? `<span style="color:var(--accent);font-size:.82em;margin-left:3px">×${it.rep}</span>` : "") +
+      (showRep ? `<span style="color:var(--accent);font-size:.82em;padding-right:1px">×${it.rep}</span>` : "") +
       `</div>`;
   }).join("");
 }
@@ -1772,12 +2062,24 @@ $("osdStyleSeg").onclick = e => { const b = e.target.closest("button"); if (b) u
 $("osdSizeSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ size: b.dataset.val }); };
 const clampDurMs = sec => Math.round(Math.max(0.5, Math.min(10, Number(sec) || 1.5)) * 1000);
 const clampLines = n => Math.round(Math.max(1, Math.min(8, Number(n) || 4)));
+const clampEdge = n => Math.round(Math.max(8, Math.min(160, Number(n) || 28)));
+const clampOpacity = n => Math.round(Math.max(40, Math.min(100, Number(n) || 92)));
 $("osdDurInput").onchange = e => updateOsd({ duration_ms: clampDurMs(e.target.value) });
 $("osdDurDec").onclick = () => updateOsd({ duration_ms: clampDurMs((state.osd.duration_ms || 1500) / 1000 - 0.1) });
 $("osdDurInc").onclick = () => updateOsd({ duration_ms: clampDurMs((state.osd.duration_ms || 1500) / 1000 + 0.1) });
 $("osdLinesInput").onchange = e => updateOsd({ max_lines: clampLines(e.target.value) });
 $("osdLinesDec").onclick = () => updateOsd({ max_lines: clampLines((state.osd.max_lines || 4) - 1) });
 $("osdLinesInc").onclick = () => updateOsd({ max_lines: clampLines((state.osd.max_lines || 4) + 1) });
+if ($("osdEdgeChips")) $("osdEdgeChips").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ edge_offset: clampEdge(b.dataset.val) }); };
+if ($("osdEdgeInput")) $("osdEdgeInput").onchange = e => updateOsd({ edge_offset: clampEdge(e.target.value) });
+if ($("osdEdgeDec")) $("osdEdgeDec").onclick = () => updateOsd({ edge_offset: clampEdge((state.osd.edge_offset || 28) - 4) });
+if ($("osdEdgeInc")) $("osdEdgeInc").onclick = () => updateOsd({ edge_offset: clampEdge((state.osd.edge_offset || 28) + 4) });
+if ($("osdOpacityChips")) $("osdOpacityChips").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ opacity: clampOpacity(b.dataset.val) }); };
+if ($("osdOpInput")) $("osdOpInput").onchange = e => updateOsd({ opacity: clampOpacity(e.target.value) });
+if ($("osdOpDec")) $("osdOpDec").onclick = () => updateOsd({ opacity: clampOpacity((state.osd.opacity || 92) - 5) });
+if ($("osdOpInc")) $("osdOpInc").onclick = () => updateOsd({ opacity: clampOpacity((state.osd.opacity || 92) + 5) });
+if ($("osdTapModSwitch")) $("osdTapModSwitch").onclick = () => updateOsd({ show_tap_mod: state.osd.show_tap_mod === false });
+if ($("osdMergeRepSwitch")) $("osdMergeRepSwitch").onclick = () => updateOsd({ merge_repeat: state.osd.merge_repeat === false });
 $("mockBgSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   state.mockBg = b.dataset.bg; safeSet("kt.mockBg", state.mockBg);
@@ -1803,22 +2105,80 @@ $("mockMouseBtn").onclick = () => {
   if (mockSamples.length > 8) mockSamples.shift();
   renderOsdPreview();
 };
-if ($("osdPresets")) {
-  $("osdPresets").onclick = e => {
-    const b = e.target.closest(".osd-preset");
-    if (!b || !OSD_PRESETS[b.dataset.preset]) return;
-    updateOsd(OSD_PRESETS[b.dataset.preset]);
+if ($("osdAddPresetBtn")) {
+  $("osdAddPresetBtn").onclick = () => openOsdPresetForm(null);
+}
+if ($("osdManagePresetBtn")) {
+  $("osdManagePresetBtn").onclick = () => {
+    managingOsdPresets = !managingOsdPresets;
+    if (!managingOsdPresets && editingOsdPresetId) closeOsdPresetForm();
+    renderOsdPresets();
   };
 }
+if ($("osdPresetSaveBtn")) $("osdPresetSaveBtn").onclick = submitOsdPresetForm;
+if ($("osdPresetCancelBtn")) $("osdPresetCancelBtn").onclick = closeOsdPresetForm;
+if ($("osdPresetNameInput")) {
+  $("osdPresetNameInput").oninput = e => e.target.classList.remove("err");
+  $("osdPresetNameInput").onkeydown = e => {
+    if (e.key === "Enter") { e.preventDefault(); submitOsdPresetForm(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeOsdPresetForm(); }
+  };
+}
+if ($("osdPresets")) {
+  $("osdPresets").onclick = e => {
+    const act = e.target.closest("[data-action]");
+    const b = e.target.closest(".osd-preset");
+    if (!b) return;
+    const id = b.dataset.preset;
+    if (act) {
+      e.stopPropagation();
+      const action = act.dataset.action;
+      if (action === "delete") {
+        customOsdPresets = customOsdPresets.filter(p => p.id !== id);
+        if (editingOsdPresetId === id) closeOsdPresetForm();
+        saveCustomOsdPresets();
+        renderOsdPresets();
+      } else if (action === "rename") {
+        const target = customOsdPresets.find(p => p.id === id);
+        if (target) openOsdPresetForm(target);
+      } else if (action === "overwrite") {
+        const target = customOsdPresets.find(p => p.id === id);
+        if (target) {
+          target.config = {
+            mode: state.osd.mode,
+            show_mouse: !!state.osd.show_mouse,
+            position: state.osd.position,
+            style: state.osd.style,
+            size: state.osd.size,
+            duration_ms: Number(state.osd.duration_ms) || 1500,
+            max_lines: Number(state.osd.max_lines) || 4,
+          };
+          saveCustomOsdPresets();
+          renderOsdPresets();
+        }
+      }
+      return;
+    }
+    const p = findOsdPreset(id);
+    if (!p) return;
+    if (managingOsdPresets) {
+      if (id.startsWith("u_")) openOsdPresetForm(p);
+      return;
+    }
+    updateOsd(p.config);
+  };
+}
+renderOsdPresets();
 document.addEventListener("keydown", e => {
   if (state.tab !== "osd") return;
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
   const caps = [];
+  const pureShift = e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.length === 1 && e.key !== " ";
   if (e.metaKey) caps.push({ t: state.isMac ? "⌘" : "Win", mod: true });
   if (e.ctrlKey) caps.push({ t: state.isMac ? "⌃" : "Ctrl", mod: true });
   if (e.altKey) caps.push({ t: state.isMac ? "⌥" : "Alt", mod: true });
-  if (e.shiftKey) caps.push({ t: state.isMac ? "⇧" : "Shift", mod: true });
+  if (e.shiftKey && !pureShift) caps.push({ t: state.isMac ? "⇧" : "Shift", mod: true });
   const keyName = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
   caps.push({ t: keyName, mod: false });
   const sig = caps.map(c => c.t).join("+");
@@ -1868,6 +2228,8 @@ async function loadInitial() {
       state.live = true;
       state.days = data.days || {};
       state.today = data.today || state.today;
+      state.deviceId = data.device_id || "";
+      state.deviceName = data.device_name || "";
       state.isMac = !!info.is_mac;
       state.osdEnabled = !!info.osd_enabled;
       state.autostart = !!info.autostart;
@@ -1907,13 +2269,28 @@ async function loadInitial() {
 (async () => {
   renderFontOptions();
   applyAppearance();
-  renderMenu(); buildCalendar(); buildBoard(); paintHeat(); syncOsdUI();
+  renderMenu(); buildCalendar(); buildBoard(); paintHeat(); syncOsdUI(); syncTabPill(true);
+  new ResizeObserver(() => syncTabPill(true)).observe($("navTabs"));
+  const syncHeatCollapse = () => {
+    const vh = $("view-heat"), kb = $("kbCard"), ov = document.querySelector("#view-heat .card.ov");
+    if (!vh || !kb || !ov || !vh.classList.contains("on")) return;
+    const avail = vh.clientHeight - 10;
+    const collapseOv = avail > 0 && avail < 455;
+    ov.classList.toggle("ov-collapsed", collapseOv);
+    const ovH = ov.offsetHeight || 60;
+    kb.classList.toggle("kb-compact", collapseOv && (avail - ovH) < 290);
+    sizeBoard();
+  };
+  new ResizeObserver(syncHeatCollapse).observe($("view-heat"));
   new ResizeObserver(sizeBoard).observe($("boardWrap"));
   const chartRo = new ResizeObserver(entries => {
     for (const ent of entries) {
       const el = ent.target;
       if (el._chartArgs && el.clientWidth > 0 && el.clientHeight > 0) {
-        renderBarLineSvg(el, el._chartArgs.data, el._chartArgs.opts);
+        if (el._lastSize && Math.abs(el.clientWidth - el._lastSize.w) <= 2 && Math.abs(el.clientHeight - el._lastSize.h) <= 2) {
+          continue;
+        }
+        renderBarLineSvg(el, el._chartArgs.data, { ...el._chartArgs.opts, animate: false });
       }
     }
   });
@@ -1921,7 +2298,7 @@ async function loadInitial() {
   await loadInitial();
   renderFontOptions();
   applyAppearance();
-  renderMenu(); buildCalendar(); buildBoard(); paintAll(); syncOsdUI(); renderUpdateUI();
+  renderMenu(); buildCalendar(); buildBoard(); paintAll(); syncOsdUI(); renderUpdateUI(); syncTabPill(true);
   if (hasTauri() && window.__TAURI__.event) {
     window.__TAURI__.event.listen("keytrace://update-progress", ({ payload }) => {
       if (!payload) return;
@@ -1947,7 +2324,9 @@ async function loadInitial() {
         b.keys = b.keys || {};
         b.keys[String(payload.vk)] = payload.key_count;
       }
+      state._skipOverviewAnim = true;
       paintAll();
+      state._skipOverviewAnim = false;
     }).catch(() => {});
     window.__TAURI__.event.listen("keytrace://osd-state", ({ payload }) => {
       state.osdEnabled = !!payload;

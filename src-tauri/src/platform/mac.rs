@@ -1,6 +1,6 @@
 use crate::keys::{
-    is_modifier_vk, vk_to_osd_label, KeyPressEvent, Modifiers, MOUSE_LEFT, MOUSE_MIDDLE,
-    MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
+    is_modifier_vk, vk_to_osd_label, KeyPressEvent, ModifierTapTracker, Modifiers, MOUSE_LEFT,
+    MOUSE_MIDDLE, MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
 };
 use core_foundation::runloop::{kCFRunLoopCommonModes, CFRunLoop};
 use core_graphics::event::{
@@ -162,10 +162,12 @@ where
 {
     let cb = Arc::new(on_key);
     let pressed = Arc::new(Mutex::new(HashSet::<u16>::new()));
+    let tap_tracker = Arc::new(Mutex::new(ModifierTapTracker::default()));
 
     std::thread::spawn(move || {
         let cb_clone = Arc::clone(&cb);
         let pressed_clone = Arc::clone(&pressed);
+        let tap_clone = Arc::clone(&tap_tracker);
 
         let tap = CGEventTap::new(
             CGEventTapLocation::HID,
@@ -186,21 +188,25 @@ where
 
                 match etype {
                     CGEventType::LeftMouseDown => {
+                        tap_clone.lock().unwrap().on_mouse_down();
                         cb_clone(KeyPressEvent {
                             vk: MOUSE_LEFT,
                             label: vk_to_osd_label(MOUSE_LEFT, true),
                             is_modifier: false,
                             is_mouse: true,
+                            tap_only: false,
                             modifiers: mods,
                             is_mac: true,
                         });
                     }
                     CGEventType::RightMouseDown => {
+                        tap_clone.lock().unwrap().on_mouse_down();
                         cb_clone(KeyPressEvent {
                             vk: MOUSE_RIGHT,
                             label: vk_to_osd_label(MOUSE_RIGHT, true),
                             is_modifier: false,
                             is_mouse: true,
+                            tap_only: false,
                             modifiers: mods,
                             is_mac: true,
                         });
@@ -213,11 +219,13 @@ where
                             4 => MOUSE_X2,
                             _ => return None,
                         };
+                        tap_clone.lock().unwrap().on_mouse_down();
                         cb_clone(KeyPressEvent {
                             vk,
                             label: vk_to_osd_label(vk, true),
                             is_modifier: false,
                             is_mouse: true,
+                            tap_only: false,
                             modifiers: mods,
                             is_mac: true,
                         });
@@ -231,11 +239,13 @@ where
                         } else {
                             return None;
                         };
+                        tap_clone.lock().unwrap().on_mouse_down();
                         cb_clone(KeyPressEvent {
                             vk,
                             label: vk_to_osd_label(vk, true),
                             is_modifier: false,
                             is_mouse: true,
+                            tap_only: false,
                             modifiers: mods,
                             is_mac: true,
                         });
@@ -246,11 +256,15 @@ where
                             let is_repeat =
                                 event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0;
                             if !is_repeat {
+                                let is_mod = is_modifier_vk(vk);
+                                let count = pressed_clone.lock().unwrap().len();
+                                tap_clone.lock().unwrap().on_key_down(vk, is_mod, count + 1);
                                 cb_clone(KeyPressEvent {
                                     vk,
                                     label: vk_to_osd_label(vk, true),
-                                    is_modifier: is_modifier_vk(vk),
+                                    is_modifier: is_mod,
                                     is_mouse: false,
+                                    tap_only: false,
                                     modifiers: mods,
                                     is_mac: true,
                                 });
@@ -266,18 +280,33 @@ where
                             let mut set = pressed_clone.lock().unwrap();
                             if is_down {
                                 if set.insert(vk) {
+                                    let count = set.len();
                                     drop(set);
+                                    tap_clone.lock().unwrap().on_key_down(vk, true, count);
                                     cb_clone(KeyPressEvent {
                                         vk,
                                         label: vk_to_osd_label(vk, true),
-                                        is_modifier: is_modifier_vk(vk),
+                                        is_modifier: true,
                                         is_mouse: false,
+                                        tap_only: false,
                                         modifiers: mods,
                                         is_mac: true,
                                     });
                                 }
                             } else {
                                 set.remove(&vk);
+                                drop(set);
+                                if let Some(tap_vk) = tap_clone.lock().unwrap().on_key_up(vk) {
+                                    cb_clone(KeyPressEvent {
+                                        vk: tap_vk,
+                                        label: vk_to_osd_label(tap_vk, true),
+                                        is_modifier: true,
+                                        is_mouse: false,
+                                        tap_only: true,
+                                        modifiers: Modifiers::default(),
+                                        is_mac: true,
+                                    });
+                                }
                             }
                         }
                     }

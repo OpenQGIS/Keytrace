@@ -22,6 +22,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 pub(crate) struct AppState {
     pub(crate) store: Arc<Store>,
     osd_enabled: AtomicBool,
+    osd_menu_item: std::sync::OnceLock<CheckMenuItem<tauri::Wry>>,
     pub(crate) quitting: AtomicBool,
     popover_last_hidden_ms: AtomicU64,
     popover_visible: AtomicBool,
@@ -442,7 +443,7 @@ fn set_mac_dock_visible(app: &AppHandle, visible: bool) {
 fn set_mac_dock_visible(_app: &AppHandle, _visible: bool) {}
 
 const POPOVER_W: f64 = 328.0;
-const POPOVER_H: f64 = 456.0;
+const POPOVER_H: f64 = 496.0;
 
 #[derive(Debug, Clone, Serialize)]
 struct PopoverAnchorPayload {
@@ -501,6 +502,7 @@ fn position_popover_near_tray(app: &AppHandle, win: &tauri::WebviewWindow, rect:
         (icon_pos.y - win_h - (2.0 * scale).round() as i32).max(my + margin)
     };
 
+    let _ = win.set_size(tauri::LogicalSize::new(POPOVER_W, POPOVER_H));
     let _ = win.set_position(PhysicalPosition::new(x, y));
 
     let arrow_x = ((icon_cx - x) as f64 / scale).clamp(28.0, POPOVER_W - 28.0);
@@ -602,8 +604,8 @@ fn open_main_window(app: &AppHandle) {
 
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Keytrace")
-        .inner_size(1160.0, 760.0)
-        .min_inner_size(880.0, 580.0)
+        .inner_size(1120.0, 680.0)
+        .min_inner_size(860.0, 540.0)
         .center()
         .decorations(true)
         .resizable(true);
@@ -664,7 +666,8 @@ fn reposition_overlay(app: &AppHandle, position: &str) {
         let w = (560.0 * scale) as i32;
         let h = (320.0 * scale) as i32;
         let (x, y) = calc_overlay_pos(app, position, w, h);
-        let _ = win.set_position(PhysicalPosition::new(x, y));
+        let _ = win.set_size(tauri::LogicalSize::new(POPOVER_W, POPOVER_H));
+    let _ = win.set_position(PhysicalPosition::new(x, y));
     }
 }
 
@@ -713,6 +716,9 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
         }
     }
     let final_state = state.osd_enabled.load(Ordering::SeqCst);
+    if let Some(item) = state.osd_menu_item.get() {
+        let _ = item.set_checked(final_state);
+    }
     let _ = app.emit_to("main", "keytrace://osd-state", final_state);
     let _ = app.emit_to("popover", "keytrace://osd-state", final_state);
 }
@@ -721,27 +727,29 @@ fn handle_key_event(app: &AppHandle, state: &Arc<AppState>, ev: KeyPressEvent) {
     if ev.is_mouse && !state.store.track_mouse() {
         return;
     }
-    let added = state.store.add(ev.vk);
+    if !ev.tap_only {
+        let added = state.store.add(ev.vk);
 
-    let main_open = app.get_webview_window("main").is_some();
-    let popover_open = state.popover_visible.load(Ordering::Relaxed);
+        let main_open = app.get_webview_window("main").is_some();
+        let popover_open = state.popover_visible.load(Ordering::Relaxed);
 
-    if main_open || popover_open {
-        let payload = TickPayload {
-            day: added.day,
-            hour: added.hour,
-            hour_count: added.hour_count,
-            vk: ev.vk,
-            is_mouse: added.is_mouse,
-            total: added.total,
-            mouse_total: added.mouse_total,
-            key_count: added.key_count,
-        };
-        if main_open {
-            let _ = app.emit_to("main", "keytrace://tick", payload.clone());
-        }
-        if popover_open {
-            let _ = app.emit_to("popover", "keytrace://tick", payload);
+        if main_open || popover_open {
+            let payload = TickPayload {
+                day: added.day,
+                hour: added.hour,
+                hour_count: added.hour_count,
+                vk: ev.vk,
+                is_mouse: added.is_mouse,
+                total: added.total,
+                mouse_total: added.mouse_total,
+                key_count: added.key_count,
+            };
+            if main_open {
+                let _ = app.emit_to("main", "keytrace://tick", payload.clone());
+            }
+            if popover_open {
+                let _ = app.emit_to("popover", "keytrace://tick", payload);
+            }
         }
     }
 
@@ -749,6 +757,8 @@ fn handle_key_event(app: &AppHandle, state: &Arc<AppState>, ev: KeyPressEvent) {
         let cfg = state.store.osd_config();
         let should_show = if ev.is_mouse {
             cfg.show_mouse
+        } else if ev.tap_only {
+            cfg.show_tap_mod
         } else if cfg.mode == "all" {
             !ev.is_modifier
         } else {
@@ -766,6 +776,7 @@ pub fn run() {
     let state = Arc::new(AppState {
         store,
         osd_enabled: AtomicBool::new(false),
+        osd_menu_item: std::sync::OnceLock::new(),
         quitting: AtomicBool::new(false),
         popover_last_hidden_ms: AtomicU64::new(0),
         popover_visible: AtomicBool::new(false),
@@ -846,7 +857,7 @@ pub fn run() {
                 ],
             )?;
 
-            let osd_item_clone = osd_item.clone();
+            let _ = state_for_setup.osd_menu_item.set(osd_item.clone());
             let autostart_clone = autostart_item.clone();
             let state_menu = Arc::clone(&state_for_setup);
 
@@ -880,11 +891,8 @@ pub fn run() {
                         let next = !state_menu.osd_enabled.load(Ordering::SeqCst);
                         let app_clone = app.clone();
                         let state_clone = Arc::clone(&state_menu);
-                        let osd_item_bg = osd_item_clone.clone();
                         std::thread::spawn(move || {
                             set_overlay_enabled(&app_clone, &state_clone, next);
-                            let final_state = state_clone.osd_enabled.load(Ordering::SeqCst);
-                            let _ = osd_item_bg.set_checked(final_state);
                         });
                     }
                     "autostart" => {

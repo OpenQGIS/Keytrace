@@ -28,8 +28,43 @@ pub struct KeyPressEvent {
     pub label: String,
     pub is_modifier: bool,
     pub is_mouse: bool,
+    #[serde(default)]
+    pub tap_only: bool,
     pub modifiers: Modifiers,
     pub is_mac: bool,
+}
+
+/// Tracks standalone modifier taps so `Ctrl+C` does not emit a stray `Ctrl`,
+/// while tapping/double-tapping `Ctrl` or `Shift` alone emits on release.
+#[derive(Debug, Default)]
+pub struct ModifierTapTracker {
+    candidate: Option<u16>,
+}
+
+impl ModifierTapTracker {
+    pub fn on_key_down(&mut self, vk: u16, is_mod: bool, active_key_count: usize) {
+        if is_mod && active_key_count == 1 {
+            self.candidate = Some(vk);
+        } else {
+            self.candidate = None;
+        }
+    }
+
+    pub fn on_mouse_down(&mut self) {
+        self.candidate = None;
+    }
+
+    pub fn on_key_up(&mut self, vk: u16) -> Option<u16> {
+        if self.candidate == Some(vk) {
+            self.candidate = None;
+            Some(vk)
+        } else {
+            if is_modifier_vk(vk) {
+                self.candidate = None;
+            }
+            None
+        }
+    }
 }
 
 pub fn is_mouse_vk(vk: u16) -> bool {
@@ -75,12 +110,12 @@ pub fn vk_to_osd_label(vk: u16, is_mac: bool) -> String {
         0x41..=0x5A => ((vk as u8) as char).to_string(),
         0x5B | 0x5C => if is_mac { "⌘" } else { "Win" }.into(),
         0x5D => "Menu".into(),
-        0x60..=0x69 => format!("Num{}", vk - 0x60),
-        0x6A => "Num*".into(),
-        0x6B => "Num+".into(),
-        0x6D => "Num-".into(),
-        0x6E => "Num.".into(),
-        0x6F => "Num/".into(),
+        0x60..=0x69 => format!("{}", vk - 0x60),
+        0x6A => "*".into(),
+        0x6B => "+".into(),
+        0x6D => "-".into(),
+        0x6E => ".".into(),
+        0x6F => "/".into(),
         0x70..=0x7B => format!("F{}", vk - 0x6F),
         0x90 => "NumLock".into(),
         0x91 => "ScrLk".into(),
@@ -103,5 +138,40 @@ pub fn vk_to_osd_label(vk: u16, is_mac: bool) -> String {
         0xDD => "]".into(),
         0xDE => "'".into(),
         _ => format!("Key({vk})"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numpad_osd_labels_are_simplified() {
+        assert_eq!(vk_to_osd_label(0x60, false), "0");
+        assert_eq!(vk_to_osd_label(0x69, true), "9");
+        assert_eq!(vk_to_osd_label(0x6A, false), "*");
+        assert_eq!(vk_to_osd_label(0x6B, false), "+");
+        assert_eq!(vk_to_osd_label(0x6D, false), "-");
+        assert_eq!(vk_to_osd_label(0x6E, false), ".");
+        assert_eq!(vk_to_osd_label(0x6F, false), "/");
+    }
+
+    #[test]
+    fn modifier_tap_tracker_distinguishes_tap_and_combo() {
+        let mut t = ModifierTapTracker::default();
+        // Standalone tap: Ctrl down -> Ctrl up => emits LCtrl
+        t.on_key_down(0xA2, true, 1);
+        assert_eq!(t.on_key_up(0xA2), Some(0xA2));
+
+        // Combo: Ctrl down -> C down -> C up -> Ctrl up => emits nothing
+        t.on_key_down(0xA2, true, 1);
+        t.on_key_down(0x43, false, 2);
+        assert_eq!(t.on_key_up(0x43), None);
+        assert_eq!(t.on_key_up(0xA2), None);
+
+        // Mouse combo: Shift down -> Mouse click -> Shift up => emits nothing
+        t.on_key_down(0xA0, true, 1);
+        t.on_mouse_down();
+        assert_eq!(t.on_key_up(0xA0), None);
     }
 }

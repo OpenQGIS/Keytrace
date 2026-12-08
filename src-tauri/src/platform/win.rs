@@ -1,6 +1,6 @@
 use crate::keys::{
-    is_modifier_vk, vk_to_osd_label, KeyPressEvent, Modifiers, MOUSE_LEFT, MOUSE_MIDDLE,
-    MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
+    is_modifier_vk, vk_to_osd_label, KeyPressEvent, ModifierTapTracker, Modifiers, MOUSE_LEFT,
+    MOUSE_MIDDLE, MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
 };
 use std::collections::HashSet;
 use std::mem::{size_of, zeroed};
@@ -23,6 +23,7 @@ type Callback = Box<dyn Fn(KeyPressEvent) + Send + Sync>;
 
 static CALLBACK: OnceLock<Callback> = OnceLock::new();
 static PRESSED: OnceLock<Mutex<HashSet<u16>>> = OnceLock::new();
+static TAP_TRACKER: OnceLock<Mutex<ModifierTapTracker>> = OnceLock::new();
 
 fn normalize(vk: u16, scan: u16, flags: u16) -> u16 {
     let e0 = (flags & RI_KEY_E0 as u16) != 0;
@@ -62,6 +63,9 @@ fn current_modifiers(pressed: &HashSet<u16>) -> Modifiers {
 }
 
 fn emit_mouse(vk: u16) {
+    if let Some(t) = TAP_TRACKER.get() {
+        t.lock().unwrap().on_mouse_down();
+    }
     let mods = PRESSED
         .get()
         .map(|p| current_modifiers(&p.lock().unwrap()))
@@ -72,6 +76,7 @@ fn emit_mouse(vk: u16) {
             label: vk_to_osd_label(vk, false),
             is_modifier: false,
             is_mouse: true,
+            tap_only: false,
             modifiers: mods,
             is_mac: false,
         });
@@ -99,15 +104,37 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                         let mut pressed = pressed_lock.lock().unwrap();
                         if is_break {
                             pressed.remove(&vk);
+                            drop(pressed);
+                            if let Some(tap_vk) =
+                                TAP_TRACKER.get().and_then(|t| t.lock().unwrap().on_key_up(vk))
+                            {
+                                if let Some(cb) = CALLBACK.get() {
+                                    cb(KeyPressEvent {
+                                        vk: tap_vk,
+                                        label: vk_to_osd_label(tap_vk, false),
+                                        is_modifier: true,
+                                        is_mouse: false,
+                                        tap_only: true,
+                                        modifiers: Modifiers::default(),
+                                        is_mac: false,
+                                    });
+                                }
+                            }
                         } else if pressed.insert(vk) {
+                            let is_mod = is_modifier_vk(vk);
+                            let count = pressed.len();
                             let mods = current_modifiers(&pressed);
                             drop(pressed);
+                            if let Some(t) = TAP_TRACKER.get() {
+                                t.lock().unwrap().on_key_down(vk, is_mod, count);
+                            }
                             if let Some(cb) = CALLBACK.get() {
                                 cb(KeyPressEvent {
                                     vk,
                                     label: vk_to_osd_label(vk, false),
-                                    is_modifier: is_modifier_vk(vk),
+                                    is_modifier: is_mod,
                                     is_mouse: false,
+                                    tap_only: false,
                                     modifiers: mods,
                                     is_mac: false,
                                 });
@@ -156,6 +183,7 @@ where
 {
     let _ = CALLBACK.set(Box::new(on_key));
     let _ = PRESSED.set(Mutex::new(HashSet::new()));
+    let _ = TAP_TRACKER.set(Mutex::new(ModifierTapTracker::default()));
 
     std::thread::spawn(|| unsafe {
         let class_name: Vec<u16> = "KeytraceRawInput\0".encode_utf16().collect();

@@ -575,11 +575,12 @@ function renderGrid() {
       btn.onclick = async () => {
         const payload = state.payloads.get(pid);
         if (!payload) { showToast("预设仍在加载中，请稍候"); return; }
+        const outJson = JSON.stringify(namedPresetPayload(item, payload), null, 2);
         if (btn.dataset.act === "copy") {
-          await copyText(JSON.stringify(payload, null, 2));
+          await copyText(outJson);
           showToast(`已复制 ${item.name} JSON！打开 Keytrace「导入配列」粘贴即可`);
         } else if (btn.dataset.act === "download") {
-          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+          const blob = new Blob([outJson], { type: "application/json" });
           const a = document.createElement("a");
           a.href = URL.createObjectURL(blob);
           a.download = item.file || `${pid}.json`;
@@ -591,6 +592,16 @@ function renderGrid() {
   });
 }
 
+function namedPresetPayload(item, payload) {
+  if (Array.isArray(payload)) {
+    const first = payload[0];
+    if (first && !Array.isArray(first) && first.name) return payload;
+    return [{ name: item.name }, ...payload];
+  }
+  const name = (payload && payload.name) || item.name;
+  const id = (payload && payload.id) || item.editId || item.id;
+  return { name, id, ...payload };
+}
 let lbCurrent = null, lbScale = 1, lbTx = 0, lbTy = 0, lbDrag = null;
 function applyLbTransform() {
   $("lbInner").style.transform = `translate(${lbTx.toFixed(1)}px, ${lbTy.toFixed(1)}px) scale(${lbScale.toFixed(3)})`;
@@ -646,12 +657,12 @@ $("lbZoomReset").onclick = resetLbView;
 window.addEventListener("keydown", e => { if (e.key === "Escape" && lbCurrent) closeLightbox(); });
 $("lbCopyBtn").onclick = async () => {
   if (!lbCurrent) return;
-  await copyText(JSON.stringify(lbCurrent.payload, null, 2));
+  await copyText(JSON.stringify(namedPresetPayload(lbCurrent.item, lbCurrent.payload), null, 2));
   showToast(`已复制 ${lbCurrent.item.name} JSON！打开 Keytrace「导入配列」粘贴即可`);
 };
 $("lbDownBtn").onclick = () => {
   if (!lbCurrent) return;
-  const blob = new Blob([JSON.stringify(lbCurrent.payload, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(namedPresetPayload(lbCurrent.item, lbCurrent.payload), null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = lbCurrent.item.file || `${lbCurrent.item.id}.json`;

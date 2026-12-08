@@ -1,8 +1,10 @@
 use crate::keys::is_mouse_vk;
 use chrono::{Local, Timelike};
 use serde::{Deserialize, Serialize};
+use std::collections::hash_map::RandomState;
 use std::collections::BTreeMap;
 use std::fs;
+use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -31,7 +33,7 @@ pub struct OsdConfig {
     #[serde(default)]
     pub show_mouse: bool,
     #[serde(default = "default_osd_pos")]
-    pub position: String, // "bottom-left" | "bottom-center" | "bottom-right"
+    pub position: String, // "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right"
     #[serde(default = "default_osd_style")]
     pub style: String, // "dark" | "light" | "contrast"
     #[serde(default = "default_osd_size")]
@@ -40,6 +42,14 @@ pub struct OsdConfig {
     pub duration_ms: u64,
     #[serde(default = "default_osd_lines")]
     pub max_lines: u8, // 1..=6 (1 = single line)
+    #[serde(default = "default_osd_opacity")]
+    pub opacity: u8, // 40..=100 (%)
+    #[serde(default = "default_osd_edge")]
+    pub edge_offset: u16, // 8..=160 (px)
+    #[serde(default = "default_true")]
+    pub show_tap_mod: bool,
+    #[serde(default = "default_true")]
+    pub merge_repeat: bool,
 }
 
 fn default_osd_mode() -> String { "shortcuts".into() }
@@ -48,6 +58,8 @@ fn default_osd_style() -> String { "dark".into() }
 fn default_osd_size() -> String { "md".into() }
 fn default_osd_duration() -> u64 { 1500 }
 fn default_osd_lines() -> u8 { 4 }
+fn default_osd_opacity() -> u8 { 92 }
+fn default_osd_edge() -> u16 { 28 }
 
 impl Default for OsdConfig {
     fn default() -> Self {
@@ -59,6 +71,10 @@ impl Default for OsdConfig {
             size: default_osd_size(),
             duration_ms: default_osd_duration(),
             max_lines: default_osd_lines(),
+            opacity: default_osd_opacity(),
+            edge_offset: default_osd_edge(),
+            show_tap_mod: true,
+            merge_repeat: true,
         }
     }
 }
@@ -138,24 +154,61 @@ impl Default for StyleConfig {
     }
 }
 
+fn generate_device_id() -> String {
+    let hi = {
+        let mut h = RandomState::new().build_hasher();
+        h.write_u8(0x4b);
+        h.finish()
+    };
+    let lo = {
+        let mut h = RandomState::new().build_hasher();
+        h.write_u8(0x54);
+        h.finish()
+    };
+    let mut bytes = [0u8; 16];
+    bytes[..8].copy_from_slice(&hi.to_le_bytes());
+    bytes[8..].copy_from_slice(&lo.to_le_bytes());
+    // Format as RFC 4122 UUID v4 (random, no hardware identifiers)
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    format!(
+        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        bytes[0], bytes[1], bytes[2], bytes[3],
+        bytes[4], bytes[5], bytes[6], bytes[7],
+        bytes[8], bytes[9], bytes[10], bytes[11],
+        bytes[12], bytes[13], bytes[14], bytes[15]
+    )
+}
+
 /// Stored exclusively in data/stats.json
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct StatsData {
     #[serde(default = "default_version")]
     version: u32,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    device_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    device_name: String,
     #[serde(default)]
     days: BTreeMap<String, DayBucket>,
 }
 
 impl Default for StatsData {
     fn default() -> Self {
-        Self { version: 2, days: BTreeMap::new() }
+        Self {
+            version: 2,
+            device_id: generate_device_id(),
+            device_name: String::new(),
+            days: BTreeMap::new(),
+        }
     }
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Snapshot {
     pub today: String,
+    pub device_id: String,
+    pub device_name: String,
     pub layout: String,
     pub lang: String,
     pub font: String,
@@ -210,10 +263,15 @@ impl Store {
         let (stats_path, style_path) = resolve_paths();
 
         let raw_stats = fs::read_to_string(&stats_path).ok();
-        let stats = raw_stats
+        let mut stats = raw_stats
             .as_deref()
             .and_then(|s| serde_json::from_str::<StatsData>(s).ok())
             .unwrap_or_default();
+        let mut stats_dirty = false;
+        if stats.device_id.trim().is_empty() {
+            stats.device_id = generate_device_id();
+            stats_dirty = stats_path.exists();
+        }
 
         // Load style/config.json; if absent, migrate any legacy settings from old stats.json
         let mut style = fs::read_to_string(&style_path)
@@ -235,16 +293,20 @@ impl Store {
             let _ = write_json_atomic(&style_path, &style);
         }
 
-        Arc::new(Self {
+        let store = Arc::new(Self {
             stats_path,
             style_path,
             inner: Mutex::new(Inner {
                 stats,
                 style,
-                stats_dirty: false,
+                stats_dirty,
             }),
             flush_scheduled: AtomicBool::new(false),
-        })
+        });
+        if stats_dirty {
+            store.flush_now();
+        }
+        store
     }
 
     pub fn data_dir(&self) -> PathBuf {
@@ -406,7 +468,10 @@ impl Store {
                 c.mode = next.mode;
             }
             c.show_mouse = next.show_mouse;
-            if matches!(next.position.as_str(), "bottom-left" | "bottom-center" | "bottom-right") {
+            if matches!(
+                next.position.as_str(),
+                "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right"
+            ) {
                 c.position = next.position;
             }
             if matches!(next.style.as_str(), "dark" | "light" | "contrast") {
@@ -417,6 +482,10 @@ impl Store {
             }
             c.duration_ms = next.duration_ms.clamp(600, 4000);
             c.max_lines = next.max_lines.clamp(1, 6);
+            c.opacity = next.opacity.clamp(40, 100);
+            c.edge_offset = next.edge_offset.clamp(8, 160);
+            c.show_tap_mod = next.show_tap_mod;
+            c.merge_repeat = next.merge_repeat;
             guard.style.osd = c.clone();
             (c, guard.style.clone())
         };
@@ -444,6 +513,8 @@ impl Store {
         let guard = self.inner.lock().unwrap();
         Snapshot {
             today: Local::now().format("%Y-%m-%d").to_string(),
+            device_id: guard.stats.device_id.clone(),
+            device_name: guard.stats.device_name.clone(),
             layout: guard.style.layout.clone(),
             lang: guard.style.lang.clone(),
             font: guard.style.font.clone(),
@@ -671,6 +742,36 @@ mod tests {
         let store = temp_store("merge_err");
         assert!(store.merge_stats_json("not json").is_err());
         assert!(store.merge_stats_json(r#"{"version":2,"days":{}}"#).is_err());
+        let _ = fs::remove_dir_all(store.stats_path.parent().unwrap().parent().unwrap());
+    }
+
+    #[test]
+    fn device_id_is_valid_uuid_v4_and_preserved_on_merge() {
+        let store = temp_store("device_id");
+        let original_id = store.snapshot().device_id;
+        assert_eq!(original_id.len(), 36);
+        assert_eq!(&original_id[14..15], "4");
+        let variant = original_id.chars().nth(19).unwrap();
+        assert!(matches!(variant, '8' | '9' | 'a' | 'b'));
+        assert_ne!(original_id, generate_device_id());
+
+        let incoming = r#"{
+            "version": 2,
+            "device_id": "11111111-1111-4111-8111-111111111111",
+            "device_name": "Work PC",
+            "days": {
+                "2026-12-08": {
+                    "total": 5,
+                    "mouse_total": 0,
+                    "hours": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+                    "keys": { "65": 5 },
+                    "mouse": {}
+                }
+            }
+        }"#;
+        store.merge_stats_json(incoming).unwrap();
+        assert_eq!(store.snapshot().device_id, original_id);
+
         let _ = fs::remove_dir_all(store.stats_path.parent().unwrap().parent().unwrap());
     }
 }

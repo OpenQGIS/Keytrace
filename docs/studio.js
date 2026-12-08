@@ -1093,7 +1093,7 @@ document.addEventListener("keydown", e => {
 
 /* ---------- Export (Copy JSON first + Download .json) & Import ---------- */
 function buildExportPayload() {
-  const name = $("layoutNameInp").value.trim() || "Custom Layout";
+  const name = $("layoutNameInp").value.trim() || `Custom ${state.keys.length}`;
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || ("custom-" + state.keys.length);
   const keys = state.keys.map(k => {
     const out = { id: k.id, x: round2(k.x), y: round2(k.y), w: round2(k.w), h: round2(k.h) };
@@ -1104,7 +1104,7 @@ function buildExportPayload() {
     }
     return out;
   });
-  return { id: slug, name, keys };
+  return { name, id: slug, keys };
 }
 
 function closeExportMenu() {

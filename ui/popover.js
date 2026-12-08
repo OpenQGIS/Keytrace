@@ -189,7 +189,9 @@
     const needPerm = platformInfo.is_mac && !platformInfo.has_permission;
     $("statusDot").classList.toggle("warn", needPerm);
     $("permChip").classList.toggle("show", needPerm);
-    $("osdBtn").classList.toggle("active", !!platformInfo.osd_enabled);
+    const osdOn = !!platformInfo.osd_enabled;
+    $("osdBtn").classList.toggle("active", osdOn);
+    $("osdBtn").title = osdOn ? "录屏按键浮层：已开启（点击关闭）" : "录屏按键浮层：已关闭（点击开启）";
   }
 
   async function refreshAll() {

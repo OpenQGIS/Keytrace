@@ -9,16 +9,31 @@
 
 极简、100% 离线、后台零功耗的跨平台键盘热力统计与录屏按键显示工具（Windows / macOS）。
 
-![Keytrace 键盘热力与 24 小时活跃视图](assets/screenshots/app-heatmap.png)
+![Keytrace 键鼠热力与 24 小时活跃柱状图](assets/screenshots/app-heatmap.png)
 
 ---
 
 ## 核心特性
 
-- **键盘热力图与多维趋势**：支持单日 / 7 天 / 30 天 / 1 年 / 全部时间维度切换，包含 24 小时活跃节律（贡献格 / 柱状 / 折线）、年度贡献图与 Top 10 高频按键排行。
-- **11 款内置配列 + 任意自定义布局**：内置 61 / 64 / 68 / **MacBook 78** / 82 / 84 / 87 / 98 / 100 / 104 / 108 键，自动适配 Windows / macOS 键帽；支持导入 **Keytrace JSON / KLE JSON**，完整支持分体、斜角旋转（如 ±8° 人体工学键盘）等异形配列。
-- **录屏按键显示（OSD 浮层）**：托盘或主界面一键开启透明、置顶、鼠标穿透的极简键帽浮层；默认「仅显示快捷键」防录屏泄密，支持切换「全按键」模式；关闭即彻底销毁浮层窗口。
-- **多主题与多语言**：跟随系统深浅色切换、多套热力配色、自定义字体、8 语言国际化（i18n），支持 `data/` 与 `style/` 外置目录分离管理。
+- **键鼠热力图与多维趋势**：支持今日 / 7 天 / 30 天 / 1 年 / 全部时间维度切换，包含键盘 / 鼠标 / 键鼠同色系堆叠柱、24 小时活跃节律（贡献格 / 柱状 / 折线 + 均值线）、年度贡献图与 Top 10 高频按键排行。
+- **11 款内置配列 + 任意自定义布局**：内置 61 / 64 / 68 / **MacBook 78** / 82 / 84 / 87 / 98 / 100 / 104 / 108 键，自动适配 Windows / macOS 键帽；支持导入 **Keytrace JSON / KLE JSON**，完整支持分体、斜角旋转（如 ±8° 人体工学键盘）与自定义 SVG / 文字键帽。
+- **托盘快速小窗与动态图标**：左键点击托盘或菜单栏图标弹出毛玻璃小窗，随时查看今日 / 7 天 / 30 天统计、Top 5 按键并一键开关浮层；桌面端与 Windows 托盘图标支持随主题配色实时换色（macOS 菜单栏为纯色自适应模板图标）。
+- **录屏按键显示（OSD 浮层）**：一键开启透明、置顶、鼠标穿透的极简键帽浮层；默认「仅显示快捷键」防录屏泄密，支持切换「全按键」模式；提供「代码录屏 / 演示讲解 / 极简轻量」一键预设与宽屏模拟桌面预览，关闭即彻底销毁浮层窗口。
+- **实时预览、多语言与数据导入合并**：设置页右侧支持实时预览当前配列今日热力图；支持跟随系统深浅色、多套热力配色、自定义字体、8 语言国际化（i18n）；支持 `data/` 与 `style/` 外置目录分离管理，以及在设置页直接选择旧版 `stats.json` 一键「导入合并」（兼容 v1/v2）。
+
+### 界面功能一览
+
+#### 趋势统计（键鼠堆叠趋势 / 24 小时节律 / Top 10 排行）
+
+![Keytrace 趋势统计与 Top 10 按键排行](assets/screenshots/app-trend.png)
+
+#### 录屏按键浮层（宽屏模拟桌面预览 / 一键场景预设）
+
+![Keytrace 录屏按键浮层设置与实时预览](assets/screenshots/app-osd.png)
+
+#### 外观与设置（实时热力预览 / 自定义配列 / 数据导入合并）
+
+![Keytrace 外观设置与实时热力预览](assets/screenshots/app-settings.png)
 
 ---
 
@@ -28,8 +43,8 @@
 
 | 在线工具 | 访问地址 | 功能说明 |
 | :--- | :--- | :--- |
-| **Keytrace Layout Studio** | [openqgis.github.io/Keytrace](https://openqgis.github.io/Keytrace/) | 浏览器端可视化配列编辑器：拖拽、框选、步长吸附、旋转角度、导入 KLE / Keytrace JSON、一键复制或下载 `.json` |
-| **在线配列预设库** | [openqgis.github.io/Keytrace/presets.html](https://openqgis.github.io/Keytrace/presets.html) | 浏览全部 11 款软件内置配列与社区扩展预设（如山业 SANWA MK8 人体工学 106 键），支持实时矢量预览、灯箱缩放与一键载入编辑 |
+| **Keytrace Layout Studio** | [openqgis.github.io/Keytrace](https://openqgis.github.io/Keytrace/) | 浏览器端可视化配列编辑器：拖拽、框选、步长吸附、旋转角度、实时搜索绑定键位、多选批量调整宽高、自定义键帽文字或精简 SVG 图标、导入 KLE / Keytrace JSON、一键复制或导出 `.json` |
+| **在线配列预设库** | [openqgis.github.io/Keytrace/presets.html](https://openqgis.github.io/Keytrace/presets.html) | 浏览全部 11 款软件内置配列与社区扩展预设（如山业 SANWA MK8 人体工学 106 键），支持标签分类筛选、折叠搜索、实时矢量预览、灯箱缩放与一键载入编辑 |
 
 ### 1. 可视化配列编辑器（Layout Studio）
 
@@ -41,9 +56,11 @@
 
 > [!TIP]
 > **如何将网站上的配列导入桌面端？**
-> 1. 在 [配列预设库](https://openqgis.github.io/Keytrace/presets.html) 或 [Layout Studio](https://openqgis.github.io/Keytrace/) 中点击 **「复制 JSON」**（或下载 `.json`）。
+> 1. 在 [配列预设库](https://openqgis.github.io/Keytrace/presets.html) 点击 **「复制 JSON」**（或在 [Layout Studio](https://openqgis.github.io/Keytrace/) 右上角点击一键复制 / **「导出」** 下载 `.json`）。
 > 2. 打开桌面端 Keytrace → 右上角配列下拉菜单底部点击 **「+ 导入配列」**（或「设置 → 导入配列」）。
-> 3. 粘贴保存即可生效，文件自动写入外置 `style/layouts/` 目录，软件升级永不覆盖。也欢迎通过预设库右上角 **「+ 投稿配列到 GitHub」** 分享你的键盘布局。
+> 3. 粘贴保存即可生效，文件自动写入外置 `style/layouts/` 目录，软件升级永不覆盖。也欢迎通过预设库右上角 **「投稿配列」** 分享你的键盘布局。
+
+![从在线预设库一键复制并导入桌面端演示](assets/screenshots/import-layout.gif)
 
 ---
 
@@ -58,15 +75,16 @@
 | **[macOS](https://github.com/OpenQGIS/Keytrace/releases/download/v0.1.5/Keytrace-v0.1.5-macOS-universal.dmg)** | [![Download macOS](https://img.shields.io/badge/macOS-点击下载%20.dmg-333333?logo=apple&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/v0.1.5/Keytrace-v0.1.5-macOS-universal.dmg) | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
 
 > [!NOTE]
+> - **升级前备份**：在软件「设置 → 统计数据目录（`data/`）」点击 **「导出」** 即可一键生成 `keytrace-backup-YYYY-MM-DD.json` 备份文件（也可点击「打开 data」直接备份目录），升级后随时可通过 **「导入合并」** 恢复或合并。
 > - **Windows SmartScreen 提示**：由于未购买商业代码签名证书，首次运行如遇系统拦截，点击「更多信息 → 仍要运行」即可。
-> - **macOS 权限说明**：首次在 macOS 上运行时，需在「系统设置 → 隐私与安全性 → 输入监控」中勾选 **Keytrace**，主界面会自动检测并提供一键跳转按钮。
+> - **macOS 权限说明**：首次运行（或覆盖升级后若系统提示重新授权），在「系统设置 → 隐私与安全性 → 输入监控」中勾选 **Keytrace** 即可，主界面会自动检测并提供一键跳转按钮。
 
 ---
 
 ## 隐私与低功耗设计
 
 - **100% 离线、零端口暴露**：纯本地 Tauri IPC 通信，**不开启任何网络或本地 HTTP 端口**（仅当用户主动点击「检查更新」或「在线配列库」时访问外部链接）。
-- **只记次数，不记内容**：仅保存「每天各按键的累计次数」到单个 `stats.json`（**绝不记录**按键顺序、输入文本、时间戳或前台窗口）；OSD 浮层纯内存瞬时渲染、绝不落盘。
+- **只记次数，不记内容**：仅保存「每天各按键的累计次数」到单个 `stats.json`（含用于多设备合并区分的随机本地 UUID `device_id`，**绝不读取**硬件指纹，也**绝不记录**按键顺序、输入文本、时间戳或前台窗口）；OSD 浮层纯内存瞬时渲染、绝不落盘。
 - **后台 0% CPU 占用**：
   - 关闭主窗口与录屏浮层后**彻底销毁 WebView**，仅保留原生 Rust 托盘进程。
   - Windows 使用 Raw Input (`RIDEV_INPUTSINK`)、macOS 使用 CoreGraphics (`CGEventTap`) 纯内核阻塞监听，空闲时 **0% CPU**。

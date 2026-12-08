@@ -83,13 +83,50 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .live.demo i{background:var(--muted)}
 
 /* primary navigation tabs */
-.tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:var(--plate);border:1px solid var(--border-strong)}
-.tabs button{position:relative;height:28px;padding:0 15px;border-radius:7px;font-size:13px;font-weight:500;color:var(--ink-2);transition:all .15s ease}
-.tabs button .tab-dot{display:none;position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.tabs{position:relative;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:var(--plate);border:1px solid var(--border-strong);user-select:none;-webkit-user-select:none;touch-action:none}
+.tabs .tab-pill{position:absolute;top:3px;left:0;height:28px;border-radius:7px;background:var(--accent);
+  box-shadow:0 2px 8px color-mix(in srgb, var(--accent) 32%, transparent);
+  transition:transform .24s cubic-bezier(.22,1,.36,1),width .24s cubic-bezier(.22,1,.36,1);pointer-events:none;z-index:0}
+.tabs.dragging .tab-pill{transition:width .12s ease;box-shadow:0 4px 12px color-mix(in srgb, var(--accent) 42%, transparent)}
+.tabs.dragging button{cursor:grabbing}
+.tabs button{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:7px;
+  font-size:13px;font-weight:500;color:var(--ink-2);white-space:nowrap;flex-shrink:0;transition:color .18s ease,background .15s ease}
+.tabs button svg{width:14px;height:14px;flex:none;transition:transform .24s cubic-bezier(.22,1,.36,1)}
+.tabs button svg.ico-heat{width:17px;height:13.5px}
+.tabs button svg.ico-set{width:15px;height:15px}
+.tabs button .tab-dot{display:none;position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .tabs button.on .tab-dot{background:#fff}
 .tabs button.has-dot .tab-dot{display:block}
-.tabs button:hover{color:var(--ink);background:rgba(128,128,128,.08)}
-.tabs button.on{background:var(--accent);color:#fff;font-weight:600;box-shadow:0 2px 8px color-mix(in srgb, var(--accent) 32%, transparent)}
+.tabs button:hover:not(.on){color:var(--ink);background:rgba(128,128,128,.08)}
+.tabs button.on{color:#fff;font-weight:600}
+.tabs button[data-tab="heat"].on svg{animation:tabKeyBounce .34s cubic-bezier(.22,1,.36,1)}
+.tabs button[data-tab="trend"]:hover svg,.tabs button[data-tab="trend"].on svg{transform:translateY(-1px) scale(1.06)}
+.tabs button[data-tab="osd"]:hover svg,.tabs button[data-tab="osd"].on svg{transform:translate(0,-1px) scale(1.06)}
+.tabs button[data-tab="settings"]:hover svg{transform:rotate(45deg)}
+.tabs button[data-tab="settings"].on svg{transform:rotate(60deg)}
+@keyframes tabKeyBounce{0%{transform:scale(1)}35%{transform:scale(.84)}75%{transform:scale(1.08)}100%{transform:scale(1)}}
+
+/* chart & contribution grid entry animations */
+@keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes lineDraw{from{stroke-dashoffset:var(--len,1000)}to{stroke-dashoffset:0}}
+@keyframes rankGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes cellPop{from{opacity:0;transform:scale(.58) translateY(4px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.svg-anim .anim-bar{transform-box:fill-box;transform-origin:center bottom;animation:barGrow .42s cubic-bezier(.22,1,.36,1) both}
+.svg-anim .anim-line{stroke-dasharray:var(--len,1000);stroke-dashoffset:var(--len,1000);animation:lineDraw .56s cubic-bezier(.22,1,.36,1) both}
+.rank-anim .rank-fill{transform-origin:left center;animation:rankGrow .44s cubic-bezier(.22,1,.36,1) both}
+.strip-anim .ov-cell{animation:cellPop .36s cubic-bezier(.22,1,.36,1) both}
+.cal-anim .day{animation:cellPop .34s cubic-bezier(.22,1,.36,1) both}
+
+/* OSD 2x3 position grid & compact preset chips */
+.pos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;border-radius:6px;background:var(--plate);border:1px solid var(--border)}
+.pos-grid button{height:22px;padding:0 8px;border-radius:4px;font-size:11.5px;font-weight:500;color:var(--ink-2);transition:all .12s;white-space:nowrap}
+.pos-grid button:hover{color:var(--ink)}
+.pos-grid button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.osd-num-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mini-chips{display:inline-flex;gap:3px}
+.mini-chips button{height:24px;padding:0 7px;border-radius:5px;border:1px solid var(--border);background:var(--plate);color:var(--ink-2);font-size:11px;font-weight:500;transition:all .12s}
+.mini-chips button:hover{color:var(--ink);border-color:var(--border-strong)}
+.mini-chips button.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent);font-weight:600}
 
 .h-right{display:flex;align-items:center;gap:6px;flex:none}
 .seg{display:inline-flex;align-items:center;padding:2px;border-radius:6px;background:var(--plate);border:1px solid var(--border)}
@@ -158,8 +195,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 :root[data-radius="normal"]{--card-r:10px}
 :root[data-radius="soft"]{--card-r:16px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--card-r);padding:clamp(10px,1.7vh,16px) clamp(14px,1.8vw,20px)}
-.card.kb{flex:1 1 56%;min-height:0;display:flex;flex-direction:column}
+.card.kb{flex:1 1 56%;min-height:290px;display:flex;flex-direction:column}
+.card.kb.kb-compact{min-height:0}
 .card.ov{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.card.ov.ov-collapsed .ov-body{display:none}
+.card.ov.ov-collapsed .head{margin-bottom:0}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:clamp(6px,1.2vh,12px);flex:none}
 .head>div:first-child{min-width:0}
 .title{font-size:clamp(13px,1.8vh,15px);font-weight:600;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
@@ -274,10 +314,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .rank-v{text-align:right;color:var(--ink-2);font-weight:500}
 
 /* osd tab */
-.osd-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
-.osd-preview-card{display:flex;flex-direction:column;gap:12px}
+.osd-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.1fr 1fr;gap:12px;align-items:stretch}
+.osd-preview-card,.osd-grid>section.card{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
 .desktop-mock{flex:0 0 auto;aspect-ratio:16/10;min-height:210px;max-height:310px;width:100%;border-radius:8px;border:1px solid var(--border);
-  position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:20px 22px 36px;transition:background .18s}
+  position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:28px 22px;transition:background .18s,padding .18s ease}
 .desktop-mock.bg-light{background:linear-gradient(145deg,#DDE7F3 0%,#EAE5F0 52%,#E8EFE7 100%)}
 .desktop-mock.bg-dark{background:linear-gradient(145deg,#151B26 0%,#1B1826 52%,#131C1B 100%)}
 .mock-win{position:absolute;top:16px;left:20px;right:20px;bottom:42px;border-radius:9px;
@@ -299,29 +339,59 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
   display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.08);pointer-events:none}
 .desktop-mock.bg-dark .mock-dock{background:rgba(20,22,28,.68);border-color:rgba(255,255,255,.10)}
 .mock-dock i{width:11px;height:11px;border-radius:3px;background:rgba(128,128,128,.35);display:block}
-.desktop-mock.pos-bottom-left{justify-content:flex-start}
-.desktop-mock.pos-bottom-center{justify-content:center}
+.desktop-mock.pos-top-left{align-items:flex-start;justify-content:flex-start}
+.desktop-mock.pos-top-center{align-items:flex-start;justify-content:center}
+.desktop-mock.pos-top-right{align-items:flex-start;justify-content:flex-end}
+.desktop-mock.pos-bottom-left{align-items:flex-end;justify-content:flex-start}
+.desktop-mock.pos-bottom-center{align-items:flex-end;justify-content:center}
 .desktop-mock.pos-bottom-right{justify-content:flex-end}
 .mock-stack{position:relative;z-index:2;display:flex;flex-direction:column;gap:6px;align-items:inherit}
-.mock-pill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;font-weight:600;border:1px solid rgba(255,255,255,.12);transition:opacity .15s}
+.mock-pill{display:inline-flex;align-items:center;gap:5px;padding:6px;border-radius:11px;font-weight:600;border:1px solid rgba(255,255,255,.12);transition:opacity .15s}
 .mock-pill.st-dark{background:rgba(20,20,22,.9);color:#F4F4F5;box-shadow:0 4px 12px rgba(0,0,0,.22)}
 .mock-pill.st-light{background:rgba(255,255,255,.94);color:#18181B;border-color:rgba(0,0,0,.12);box-shadow:0 4px 12px rgba(0,0,0,.10)}
 .mock-pill.st-contrast{background:#000;color:#FFF;border-color:rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,0,.28)}
-.mock-pill.sz-sm{font-size:12px;padding:5px 9px}
-.mock-pill.sz-md{font-size:15px;padding:7px 12px}
-.mock-pill.sz-lg{font-size:18px;padding:9px 15px}
-.mock-cap{padding:2px 6px;border-radius:4px;background:rgba(128,128,128,.22)}
+.mock-pill.sz-sm{font-size:12px;padding:5px;border-radius:10px}
+.mock-pill.sz-md{font-size:15px;padding:6px;border-radius:11px}
+.mock-pill.sz-lg{font-size:18px;padding:7px;border-radius:12px}
+.mock-cap{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:5px;background:rgba(128,128,128,.22)}
 .mock-cap.mod{background:var(--accent-soft);color:var(--accent-deep)}
 .mock-pill.st-dark .mock-cap.mod,.mock-pill.st-contrast .mock-cap.mod{background:rgba(128,204,40,.24);color:#C4F286}
 .osd-presets-box{display:flex;flex-direction:column;gap:8px;padding-top:4px}
-.osd-presets-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted)}
-.osd-presets-head b{color:var(--ink);font-weight:600;font-size:12.5px}
+.osd-presets-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.osd-presets-title{display:flex;align-items:center;gap:8px;min-width:0}
+.osd-presets-head b{color:var(--ink);font-weight:600;font-size:12.5px;white-space:nowrap}
+.osd-presets-hint{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.osd-presets-actions{display:flex;align-items:center;gap:6px;flex:none}
+.osd-preset-act{height:24px;padding:0 9px;border-radius:6px;border:1px solid var(--border);background:var(--plate);
+  font-size:11.5px;font-weight:500;color:var(--ink-2);transition:all .14s;white-space:nowrap}
+.osd-preset-act:hover{border-color:var(--border-strong);color:var(--ink)}
+.osd-preset-act.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep)}
+.osd-preset-form{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--border-strong);background:var(--plate)}
+.osd-preset-form.hide,.osd-preset-act.hide{display:none}
+.osd-preset-input{flex:1;min-width:0;height:26px;padding:0 8px;border-radius:5px;border:1px solid var(--border);background:var(--card);font-size:12.5px;color:var(--ink);user-select:text}
+.osd-preset-input:focus{outline:none;border-color:var(--accent)}
+.osd-preset-input.err{border-color:#C94A38}
+.osd-preset-btn{height:26px;padding:0 10px;border-radius:5px;border:1px solid var(--border);background:var(--card);font-size:12px;font-weight:500;color:var(--ink-2);flex:none}
+.osd-preset-btn:hover{border-color:var(--border-strong);color:var(--ink)}
+.osd-preset-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.osd-preset-btn.primary:hover{filter:brightness(1.04)}
 .osd-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.osd-preset{text-align:center;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--plate);
-  display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .14s,background .14s,transform .1s}
+.osd-preset{position:relative;text-align:center;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--plate);
+  display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:border-color .14s,background .14s,transform .1s;min-width:0}
 .osd-preset:hover{border-color:var(--border-strong);transform:translateY(-1px)}
 .osd-preset.on{border-color:var(--accent);background:var(--accent-soft)}
-.osd-preset strong{font-size:13px;font-weight:600;color:var(--ink)}
+.osd-preset.locked{opacity:.65}
+.osd-preset strong{font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.osd-preset-del{position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:4px;
+  display:none;align-items:center;justify-content:center;font-size:12px;line-height:1;color:var(--muted);transition:all .12s}
+.osd-preset:hover .osd-preset-del,.osd-presets.managing .osd-preset-del{display:inline-flex}
+.osd-preset-del:hover{background:rgba(201,74,56,.14);color:#C94A38}
+.osd-preset-tools{display:none;align-items:center;gap:2px;flex:none}
+.osd-presets.managing .osd-preset-tools{display:inline-flex}
+.osd-preset-tool{width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11.5px;color:var(--muted);transition:all .12s}
+.osd-preset-tool:hover{background:var(--card);color:var(--ink)}
+.osd-preset-tag{font-size:10px;color:var(--muted);padding:1px 4px;border-radius:4px;border:1px solid var(--border);flex:none}
 
 .form-list{display:flex;flex-direction:column;gap:14px}
 .frow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
@@ -344,7 +414,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .settings-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.05fr 1fr;gap:12px;align-items:stretch}
 .settings-left{min-height:0;overflow-y:auto}
 .settings-right{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
-@media (max-width:920px){.settings-grid,.osd-grid{grid-template-columns:1fr}.settings-left,.settings-right{overflow-y:visible}}
+@media (max-width:920px){.settings-grid,.osd-grid{grid-template-columns:1fr}.settings-left,.settings-right,.osd-preview-card,.osd-grid>section.card{overflow-y:visible}}
 .set-preview-stage{border-radius:var(--card-r);border:1px solid var(--border);background:color-mix(in srgb,var(--plate) 38%,var(--card));padding:12px 14px;
   display:flex;align-items:center;justify-content:center;min-height:132px;transition:background .15s,border-radius .15s}
 .set-mini-kb{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
@@ -408,10 +478,23 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
         <h1>Keytrace</h1>
       </div>
       <div class="tabs" id="navTabs">
-        <button data-tab="heat" class="on" data-i18n="tab_heat">热力</button>
-        <button data-tab="trend" data-i18n="tab_trend">趋势</button>
-        <button data-tab="osd" data-i18n="tab_osd">浮层</button>
-        <button data-tab="settings" id="settingsTabBtn"><span data-i18n="tab_settings">设置</span><i class="tab-dot"></i></button>
+        <i class="tab-pill" id="tabPill"></i>
+        <button data-tab="heat" class="on">
+          <svg class="ico-heat" viewBox="104 200 816 624" fill="currentColor" aria-hidden="true"><path d="M896 256v512H128V256h768zM298.666667 469.333333H213.333333v85.333334h85.333334v-85.333334z m128 0H341.333333v85.333334h85.333334v-85.333334z m128 0h-85.333334v85.333334h85.333334v-85.333334z m128 0h-85.333334v85.333334h85.333334v-85.333334z m128 0h-85.333334v85.333334h85.333334v-85.333334zM341.333333 341.333333H213.333333v85.333334h128V341.333333z m128 0H384v85.333334h85.333333V341.333333z m128 0h-85.333333v85.333334h85.333333V341.333333z m213.333334 0h-170.666667v85.333334h170.666667V341.333333zM341.333333 597.333333H213.333333v85.333334h128v-85.333334z m298.666667 0H384v85.333334h256v-85.333334z m170.666667 0h-128v85.333334h128v-85.333334z"/></svg>
+          <span data-i18n="tab_heat">热力</span>
+        </button>
+        <button data-tab="trend">
+          <svg viewBox="112 40 800 944" fill="currentColor" aria-hidden="true"><path d="M674.816 71.68h195.072v715.264h-195.072V71.68zM413.696 484.352h195.072v302.592H413.696V484.352zM154.112 266.752h195.072v520.192H154.112V266.752zM154.112 887.296h715.264V952.32H154.112v-65.024z"/></svg>
+          <span data-i18n="tab_trend">趋势</span>
+        </button>
+        <button data-tab="osd">
+          <svg viewBox="96 96 832 832" fill="currentColor" aria-hidden="true"><path d="M191.936 895.936a64 64 0 0 1-64-64v-640a64 64 0 0 1 64-64h640a64 64 0 0 1 64 64v320h-64v-320h-640v640h320v64h-320zM576 640v192a64 64 0 0 0 64 64h192a64 64 0 0 0 64-64V640a64 64 0 0 0-64-64H640a64 64 0 0 0-64 64z"/></svg>
+          <span data-i18n="tab_osd">浮层</span>
+        </button>
+        <button data-tab="settings" id="settingsTabBtn">
+          <svg class="ico-set" viewBox="144 144 736 736" fill="currentColor" aria-hidden="true"><path d="M512 576a64 64 0 1 0 0-128 64 64 0 0 0 0 128z m0 64a128 128 0 1 1 0-256 128 128 0 0 1 0 256z m246.112-95.2c6.048 10.08 14.624 18.24 24.992 23.936a32 32 0 0 1 12.032 44.48l-52.16 87.168a32 32 0 0 1-42.912 11.584c-33.6-18.56-76.32-7.552-95.168 23.936A62.08 62.08 0 0 0 596 768a32 32 0 0 1-32 32.064h-104.32a32 32 0 0 1-32-31.84c-0.192-36.064-30.784-65.632-68.928-65.632-12.48 0-24.384 3.136-34.752 8.96a32 32 0 0 1-43.2-11.424l-52.16-87.168a32 32 0 0 1 11.808-44.32c32.768-18.4 43.808-57.952 25.312-88.864a65.664 65.664 0 0 0-25.088-24.032 32 32 0 0 1-12.16-44.512l52.16-87.168a32 32 0 0 1 42.944-11.584c33.696 18.688 76.544 7.744 95.392-23.744a62.08 62.08 0 0 0 8.96-32.48 32 32 0 0 1 32-32.288h104.288a32 32 0 0 1 32 32c0 36.256 30.624 66.016 68.896 66.016 12.48 0 24.448-3.2 34.88-9.12a32 32 0 0 1 43.296 11.392l52.16 87.168a32 32 0 0 1-11.84 44.352c-32.928 18.4-44.032 58.048-25.536 88.96z m-54.912 32.864c-31.456-52.64-20.352-117.632 22.496-158.144l-23.168-38.72a135.488 135.488 0 0 1-37.376 5.216c-61.984 0-114.24-41.568-128.864-98.016H488c-3.008 11.648-7.68 22.944-14.048 33.6-31.392 52.416-94.944 75.2-152.416 58.88l-23.168 38.72c8.64 8.128 16.192 17.472 22.368 27.84 31.36 52.448 20.352 117.344-22.336 157.856l23.232 38.848c11.936-3.36 24.384-5.12 37.12-5.12 61.76 0 113.984 41.28 128.736 97.472h48.608c2.976-11.456 7.616-22.56 13.856-33.024 31.36-52.384 94.784-75.2 152.16-59.008l23.232-38.848a129.6 129.6 0 0 1-22.144-27.52z"/></svg>
+          <span data-i18n="tab_settings">设置</span><i class="tab-dot"></i>
+        </button>
       </div>
       <div class="live" id="live"><i></i><span id="liveText" data-i18n="live_on">记录中</span></div>
     </div>
@@ -587,6 +670,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           <div class="title" id="trendChartTitle">每日活跃趋势</div>
           <div class="sub" id="trendChartSub">键盘 + 鼠标总操作量（虚线为周期均值）</div>
         </div>
+        <div class="seg" id="trendChartStyleSeg">
+          <button data-tstyle="bar">柱状</button>
+          <button data-tstyle="line">折线</button>
+          <button data-tstyle="combo" class="on">柱+线</button>
+        </div>
       </div>
       <div class="svg-box" id="trendSvgBox"></div>
     </section>
@@ -667,20 +755,21 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
         </div>
         <div class="osd-presets-box">
           <div class="osd-presets-head">
-            <b>一键场景预设</b>
-            <span>在此页直接敲击键盘可实时测试预览</span>
+            <div class="osd-presets-title">
+              <b>一键场景预设</b>
+              <span class="osd-presets-hint">在此页直接敲击键盘可实时测试预览</span>
+            </div>
+            <div class="osd-presets-actions">
+              <button type="button" class="osd-preset-act" id="osdAddPresetBtn" title="将当前右侧浮层设置保存为自定义预设">+ 保存当前</button>
+              <button type="button" class="osd-preset-act hide" id="osdManagePresetBtn" title="管理自定义预设（重命名、更新或删除）">管理</button>
+            </div>
           </div>
-          <div class="osd-presets" id="osdPresets">
-            <button class="osd-preset" data-preset="code" title="深色 · 中字号 · 仅快捷键 · 左下">
-              <strong>代码录屏</strong>
-            </button>
-            <button class="osd-preset" data-preset="demo" title="高对比 · 大字号 · 含鼠标 · 右下">
-              <strong>演示讲解</strong>
-            </button>
-            <button class="osd-preset" data-preset="minimal" title="浅色 · 小字号 · 1.2s 快隐 · 中下">
-              <strong>极简轻量</strong>
-            </button>
+          <div class="osd-preset-form hide" id="osdPresetForm">
+            <input type="text" class="osd-preset-input" id="osdPresetNameInput" maxlength="24" placeholder="输入预设名称，例如：直播讲解 / 游戏录屏">
+            <button type="button" class="osd-preset-btn primary" id="osdPresetSaveBtn">保存</button>
+            <button type="button" class="osd-preset-btn" id="osdPresetCancelBtn">取消</button>
           </div>
+          <div class="osd-presets" id="osdPresets"></div>
         </div>
       </section>
 
@@ -702,12 +791,55 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <button class="switch" id="osdMouseSwitch"></button>
           </div>
           <div class="frow">
-            <div><div class="flabel">屏幕停靠位置</div><div class="fdesc">主显示器底部安全区</div></div>
-            <div class="seg" id="osdPosSeg">
+            <div><div class="flabel">屏幕停靠位置</div><div class="fdesc">支持顶部与底部 6 个安全停靠区</div></div>
+            <div class="pos-grid" id="osdPosSeg">
+              <button data-val="top-left">左上</button>
+              <button data-val="top-center">中上</button>
+              <button data-val="top-right">右上</button>
               <button data-val="bottom-left">左下</button>
               <button data-val="bottom-center" class="on">中下</button>
               <button data-val="bottom-right">右下</button>
             </div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">边缘安全距离</div><div class="fdesc">避开任务栏、Dock 或视频字幕（可自定义 px）</div></div>
+            <div class="osd-num-group">
+              <div class="mini-chips" id="osdEdgeChips">
+                <button type="button" data-val="14">紧凑</button>
+                <button type="button" data-val="28" class="on">标准</button>
+                <button type="button" data-val="64">抬高</button>
+              </div>
+              <div class="num-step">
+                <button type="button" id="osdEdgeDec" aria-label="减少">−</button>
+                <input type="number" id="osdEdgeInput" min="8" max="160" step="2" value="28">
+                <span class="unit">px</span>
+                <button type="button" id="osdEdgeInc" aria-label="增加">+</button>
+              </div>
+            </div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">浮层透明度</div><div class="fdesc">代码录屏建议 70%~85%，减少遮挡</div></div>
+            <div class="osd-num-group">
+              <div class="mini-chips" id="osdOpacityChips">
+                <button type="button" data-val="70">70%</button>
+                <button type="button" data-val="85">85%</button>
+                <button type="button" data-val="100">100%</button>
+              </div>
+              <div class="num-step">
+                <button type="button" id="osdOpDec" aria-label="减少">−</button>
+                <input type="number" id="osdOpInput" min="40" max="100" step="5" value="92">
+                <span class="unit">%</span>
+                <button type="button" id="osdOpInc" aria-label="增加">+</button>
+              </div>
+            </div>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">单按修饰键提示</div><div class="fdesc">单独轻按或双击 Ctrl / Shift 时显示（如 Ctrl ×2）</div></div>
+            <button class="switch on" id="osdTapModSwitch"></button>
+          </div>
+          <div class="frow">
+            <div><div class="flabel">连击合并显示（×2）</div><div class="fdesc">连续相同按键自动折叠计数，关闭则逐条滚动</div></div>
+            <button class="switch on" id="osdMergeRepSwitch"></button>
           </div>
           <div class="frow">
             <div><div class="flabel">浮层配色风格</div><div class="fdesc">适配浅色/深色演示画面</div></div>
@@ -889,12 +1021,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
               <div class="update-left">
                 <svg class="update-icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#kt-icon"/></svg>
                 <div class="update-info">
-                  <div class="update-ver">Keytrace <span id="appVersionText">0.1.5</span></div>
+                  <div class="update-ver">Keytrace <span id="appVersionText">0.2.0</span></div>
                   <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
                   <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
                 </div>
               </div>
               <div class="update-actions">
+                <button class="btn hide" id="updateBackupBtn" title="导出当前统计数据作为升级前备份">先备份数据</button>
                 <button class="btn" id="updateManualBtn" title="在浏览器打开 GitHub Releases 页面">前往下载</button>
                 <button class="btn" id="updateActionBtn">检查更新</button>
               </div>
