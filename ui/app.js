@@ -23,6 +23,26 @@ const MOUSE_NAMES = {1001:"鼠标左键",1002:"鼠标右键",1003:"鼠标中键"
 const POWER_KEY_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M12 3v8"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg>`;
 const WIN_KEY_PATH = "M419.84 540.16v400.384L0 883.2v-342.528h419.84z m0-457.216v405.504H0V140.8l419.84-57.856z m604.16 457.216V1024L465.92 947.2v-406.528h558.08zM1024 0v488.448H465.92V76.8L1024 0z";
 const WIN_KEY_SVG = `<svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true" style="display:block"><path d="${WIN_KEY_PATH}"/></svg>`;
+const MAC_ICON_PATHS = {
+  LWin: `<path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>`,
+  RWin: `<path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>`,
+  LAlt: `<path d="M3 7h5.5l6 10H21"/><path d="M14.5 7H21"/>`,
+  RAlt: `<path d="M3 7h5.5l6 10H21"/><path d="M14.5 7H21"/>`,
+  LCtrl: `<path d="M6 15l6-6 6 6"/>`,
+  RCtrl: `<path d="M6 15l6-6 6 6"/>`,
+  LShift: `<path d="M12 4l8 8h-4.5v7h-7v-7H4z"/>`,
+  RShift: `<path d="M12 4l8 8h-4.5v7h-7v-7H4z"/>`,
+  Backspace: `<path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1z"/><path d="M18 9l-6 6"/><path d="M12 9l6 6"/>`,
+  Enter: `<path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>`,
+  NumEnter: `<path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>`,
+  Tab: `<path d="M4 12h12"/><path d="M11 7l5 5-5 5"/><path d="M20 6v12"/>`,
+  Caps: `<path d="M12 4l7 7h-4v5H9v-5H5z"/><path d="M9 19h6"/>`,
+  Del: `<path d="M3 6h12l6 6-6 6H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M12 9l-5 6"/><path d="M7 9l5 6"/>`
+};
+function macKeySvg(id) {
+  const p = MAC_ICON_PATHS[id];
+  return p ? `<svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block">${p}</svg>` : null;
+}
 const SVG_ALLOWED_TAGS = new Set(["svg","g","path","circle","rect","ellipse","line","polyline","polygon"]);
 const SVG_ALLOWED_ATTRS = new Set(["viewBox","d","x","y","width","height","rx","ry","cx","cy","r","x1","y1","x2","y2","points","fill","stroke","stroke-width","stroke-linecap","stroke-linejoin","fill-rule","clip-rule","transform","opacity"]);
 const DARK_COLOR_RE = /^(#000|#000000|#040000|black)$/i;
@@ -738,6 +758,8 @@ function renderSettingsPreview() {
       lblHtml = `<g transform="translate(${cx.toFixed(1)} ${lblY.toFixed(1)}) scale(0.68)" fill="none" stroke="${tc}" stroke-width="2.6" stroke-linecap="round"><path d="M0 -9v8"/><path d="M5.66 -5.66a8 8 0 1 1-11.32 0"/></g>`;
     } else if ((k.id === "LWin" || k.id === "RWin") && effectiveKeyStyle() === "win") {
       lblHtml = `<g transform="translate(${cx.toFixed(1)} ${lblY.toFixed(1)}) scale(0.0125) translate(-512 -512)" fill="${tc}"><path d="${WIN_KEY_PATH}"/></g>`;
+    } else if (effectiveKeyStyle() === "mac-sym" && MAC_ICON_PATHS[k.id]) {
+      lblHtml = `<g transform="translate(${cx.toFixed(1)} ${lblY.toFixed(1)}) scale(0.56) translate(-12 -12)" fill="none" stroke="${tc}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MAC_ICON_PATHS[k.id]}</g>`;
     } else if (txt) {
       lblHtml = `<text x="${cx.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${tc}" font-size="${fs}" font-weight="600" font-family="var(--sans)">${escXml(txt)}</text>`;
     }
@@ -1193,8 +1215,9 @@ function buildBoard() {
     const txt = label(k.id);
     const isWinSvg = !custom && (k.id === "LWin" || k.id === "RWin") && effectiveKeyStyle() === "win";
     const isPowerSvg = !custom && k.id === "Power";
+    const macSvg = !custom && effectiveKeyStyle() === "mac-sym" ? macKeySvg(k.id) : null;
     const customSvg = custom ? sanitizeCustomSvg(custom, 14) : null;
-    const isWord = custom ? (!customSvg && custom.length > 1) : (!isWinSvg && !isPowerSvg && txt.length > 1);
+    const isWord = custom ? (!customSvg && custom.length > 1) : (!isWinSvg && !isPowerSvg && !macSvg && txt.length > 1);
     el.className = "key" + (k.vk ? "" : " fn") + (isWord ? " word" : "");
     let css = `left:calc(var(--u)*${k.x + P});top:calc(var(--u)*${k.y + P});width:calc(var(--u)*${k.w - 2 * P});height:calc(var(--u)*${k.h - 2 * P})`;
     if (k.r) {
@@ -1203,7 +1226,7 @@ function buildBoard() {
       css += `;transform-origin:calc(var(--u)*${ox}) calc(var(--u)*${oy});transform:rotate(${k.r}deg)`;
     }
     el.style.cssText = css;
-    const inner = custom ? (customSvg || escHtmlKey(custom)) : isPowerSvg ? POWER_KEY_SVG : isWinSvg ? WIN_KEY_SVG : escHtmlKey(txt);
+    const inner = custom ? (customSvg || escHtmlKey(custom)) : isPowerSvg ? POWER_KEY_SVG : isWinSvg ? WIN_KEY_SVG : macSvg || escHtmlKey(txt);
     el.innerHTML = `<span>${inner}</span><span class="n"></span>`;
     el.dataset.id = k.id;
     el.dataset.kidx = String(idx);
