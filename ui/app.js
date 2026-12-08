@@ -443,7 +443,7 @@ const state = {
   osdEnabled: false,
   mockBg: safeGet("kt.mockBg", "light"),
   trendStyle: safeGet("kt.trendStyle", "combo"),
-  osd: { mode: "shortcuts", show_mouse: false, position: "bottom-center", style: "dark", size: "md", duration_ms: 1500, max_lines: 4, opacity: 92, edge_offset: 28, show_tap_mod: true, merge_repeat: true }
+  osd: { mode: "shortcuts", show_mouse: false, position: "bottom-center", monitor: "cursor", style: "dark", size: "md", duration_ms: 1500, max_lines: 4, opacity: 92, edge_offset: 28, show_tap_mod: true, merge_repeat: true }
 };
 let layout = null, keyItems = [], cells = [];
 
@@ -486,7 +486,7 @@ function switchTab(tab) {
   hideTip();
   if (tab === "heat") { sizeBoard(); paintHeat(); }
   if (tab === "trend") paintTrends();
-  if (tab === "osd") renderOsdPreview();
+  if (tab === "osd") { loadOsdMonitors(); renderOsdPreview(); }
   if (tab === "settings") renderSettingsPreview();
 }
 (() => {
@@ -2201,10 +2201,38 @@ function submitOsdPresetForm() {
   closeOsdPresetForm();
   renderOsdPresets();
 }
+function loadOsdMonitors() {
+  const sel = $("osdMonitorSel");
+  if (!sel || !hasTauri()) return;
+  invoke("list_monitors").then(list => {
+    const cur = state.osd.monitor || "cursor";
+    sel.innerHTML = "";
+    const addOpt = (val, text) => {
+      const o = document.createElement("option");
+      o.value = val;
+      o.textContent = text;
+      sel.appendChild(o);
+    };
+    addOpt("cursor", "跟随鼠标（推荐）");
+    addOpt("primary", "仅主显示器");
+    if (Array.isArray(list)) {
+      list.forEach((m, idx) => {
+        const tag = m.is_primary ? " · 主屏" : "";
+        const label = `${m.name || ("显示器 " + (idx + 1))} (${m.width}×${m.height}${tag})`;
+        addOpt(String(m.id), label);
+      });
+    }
+    sel.value = [...sel.options].some(o => o.value === cur) ? cur : "cursor";
+  }).catch(() => {});
+}
 function syncOsdUI() {
   const on = state.osdEnabled;
   $("osdSwitch").classList.toggle("on", on);
   $("osdMouseSwitch").classList.toggle("on", !!state.osd.show_mouse);
+  if ($("osdMonitorSel")) {
+    const cur = state.osd.monitor || "cursor";
+    if ([...$("osdMonitorSel").options].some(o => o.value === cur)) $("osdMonitorSel").value = cur;
+  }
   if ($("osdTapModSwitch")) $("osdTapModSwitch").classList.toggle("on", state.osd.show_tap_mod !== false);
   if ($("osdMergeRepSwitch")) $("osdMergeRepSwitch").classList.toggle("on", state.osd.merge_repeat !== false);
   document.querySelectorAll("#osdModeSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === state.osd.mode));
@@ -2259,6 +2287,7 @@ $("osdSwitch").onclick = toggleOsdNow;
 $("osdModeSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ mode: b.dataset.val }); };
 $("osdMouseSwitch").onclick = () => updateOsd({ show_mouse: !state.osd.show_mouse });
 $("osdPosSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ position: b.dataset.val }); };
+if ($("osdMonitorSel")) $("osdMonitorSel").onchange = e => updateOsd({ monitor: e.target.value });
 $("osdStyleSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ style: b.dataset.val }); };
 $("osdSizeSeg").onclick = e => { const b = e.target.closest("button"); if (b) updateOsd({ size: b.dataset.val }); };
 const clampDurMs = sec => Math.round(Math.max(0.5, Math.min(10, Number(sec) || 1.5)) * 1000);

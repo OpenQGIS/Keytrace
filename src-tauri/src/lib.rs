@@ -29,6 +29,7 @@ pub(crate) struct AppState {
     main_creating: AtomicBool,
     popover_creating: AtomicBool,
     overlay_creating: AtomicBool,
+    last_overlay_pos: std::sync::Mutex<Option<(i32, i32)>>,
 }
 
 fn now_ms() -> u64 {
@@ -87,6 +88,16 @@ fn set_layout(layout: String, state: State<'_, Arc<AppState>>) -> bool {
     state.store.set_layout(&layout)
 }
 
+fn osd_accent_hex(state: &AppState) -> String {
+    let (r, g, b) = state.store.accent_rgb();
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+#[tauri::command]
+fn get_osd_accent(state: State<'_, Arc<AppState>>) -> String {
+    osd_accent_hex(&state)
+}
+
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn set_preferences(
@@ -120,7 +131,55 @@ fn set_preferences(
     );
     if color_changed {
         refresh_themed_icons(&app, &state);
+        if app.get_webview_window("overlay").is_some() {
+            let _ = app.emit_to("overlay", "keytrace://osd-accent", osd_accent_hex(&state));
+        }
     }
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct MonitorInfo {
+    id: String,
+    name: String,
+    is_primary: bool,
+    width: u32,
+    height: u32,
+}
+
+#[tauri::command]
+fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
+    let primary_key = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| (*m.position(), *m.size()));
+    let monitors = app.available_monitors().unwrap_or_default();
+    monitors
+        .into_iter()
+        .enumerate()
+        .map(|(idx, m)| {
+            let pos = *m.position();
+            let size = *m.size();
+            let is_primary = primary_key.map_or(idx == 0, |pk| pk == (pos, size));
+            let scale = m.scale_factor();
+            let lw = (size.width as f64 / scale).round() as u32;
+            let lh = (size.height as f64 / scale).round() as u32;
+            let raw_name = m.name().cloned().unwrap_or_default();
+            let clean_name = raw_name.trim().trim_start_matches(r"\\.\").to_string();
+            let label = if clean_name.is_empty() {
+                format!("显示器 {}", idx + 1)
+            } else {
+                clean_name
+            };
+            MonitorInfo {
+                id: idx.to_string(),
+                name: label,
+                is_primary,
+                width: lw,
+                height: lh,
+            }
+        })
+        .collect()
 }
 
 #[tauri::command]
@@ -131,7 +190,7 @@ async fn set_osd_config(
 ) -> Result<OsdConfig, String> {
     let cfg = state.store.set_osd(config);
     if state.osd_enabled.load(Ordering::SeqCst) {
-        reposition_overlay(&app, &cfg.position);
+        reposition_overlay(&app, &state, &cfg, true);
         let _ = app.emit_to("overlay", "keytrace://osd-config", &cfg);
     }
     Ok(cfg)
@@ -637,37 +696,108 @@ fn spawn_open_main_window(app: AppHandle) {
     });
 }
 
-fn calc_overlay_pos(app: &AppHandle, position: &str, w: i32, h: i32) -> (i32, i32) {
-    let (sw, sh, ox, oy) = app
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .map(|m| {
-            let s = m.size();
-            let p = m.position();
-            (s.width as i32, s.height as i32, p.x, p.y)
-        })
-        .unwrap_or((1920, 1080, 0, 0));
+const OVERLAY_W: f64 = 560.0;
+const OVERLAY_H: f64 = 320.0;
 
-    let margin_x = 48;
-    let margin_bottom = 72;
-    let x = match position {
-        "bottom-left" => ox + margin_x,
-        "bottom-right" => ox + sw - w - margin_x,
-        _ => ox + (sw - w) / 2,
-    };
-    let y = oy + sh - h - margin_bottom;
-    (x, y)
+fn resolve_overlay_monitor(app: &AppHandle, monitor_pref: &str) -> Option<tauri::Monitor> {
+    match monitor_pref {
+        "primary" => app.primary_monitor().ok().flatten(),
+        "cursor" => {
+            #[cfg(target_os = "macos")]
+            let mon = {
+                // On macOS, tao's cursor_position() is scaled by primary_monitor().scale_factor(),
+                // while monitor_from_point() compares against CGDisplayBounds (1x logical points).
+                let primary_scale = app
+                    .primary_monitor()
+                    .ok()
+                    .flatten()
+                    .map(|m| m.scale_factor())
+                    .unwrap_or(1.0);
+                app.cursor_position().ok().and_then(|pos| {
+                    app.monitor_from_point(pos.x / primary_scale, pos.y / primary_scale)
+                        .ok()
+                        .flatten()
+                })
+            };
+            #[cfg(not(target_os = "macos"))]
+            let mon = app
+                .cursor_position()
+                .ok()
+                .and_then(|pos| app.monitor_from_point(pos.x, pos.y).ok().flatten());
+            mon.or_else(|| app.primary_monitor().ok().flatten())
+        }
+        idx_str => idx_str
+            .parse::<usize>()
+            .ok()
+            .and_then(|idx| app.available_monitors().ok()?.into_iter().nth(idx))
+            .or_else(|| app.primary_monitor().ok().flatten()),
+    }
 }
 
-fn reposition_overlay(app: &AppHandle, position: &str) {
+fn calc_overlay_pos(app: &AppHandle, cfg: &OsdConfig) -> (i32, i32) {
+    let Some(mon) = resolve_overlay_monitor(app, &cfg.monitor) else {
+        return ((1920 - OVERLAY_W as i32) / 2, 1080 - OVERLAY_H as i32);
+    };
+    let scale = mon.scale_factor();
+    let area = mon.work_area();
+
+    #[cfg(target_os = "macos")]
+    {
+        // Convert target monitor's work_area back to macOS global logical points so
+        // LogicalPosition bypasses tao's old-window scale_factor division across mixed-DPI screens.
+        let ox = area.position.x as f64 / scale;
+        let oy = area.position.y as f64 / scale;
+        let sw = area.size.width as f64 / scale;
+        let sh = area.size.height as f64 / scale;
+        let lx = match cfg.position.as_str() {
+            "top-left" | "bottom-left" => ox,
+            "top-right" | "bottom-right" => ox + sw - OVERLAY_W,
+            _ => ox + (sw - OVERLAY_W) / 2.0,
+        };
+        let ly = if cfg.position.starts_with("top-") {
+            oy
+        } else {
+            oy + sh - OVERLAY_H
+        };
+        (lx.round() as i32, ly.round() as i32)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let w = (OVERLAY_W * scale).round() as i32;
+        let h = (OVERLAY_H * scale).round() as i32;
+        let sw = area.size.width as i32;
+        let sh = area.size.height as i32;
+        let ox = area.position.x;
+        let oy = area.position.y;
+        let x = match cfg.position.as_str() {
+            "top-left" | "bottom-left" => ox,
+            "top-right" | "bottom-right" => ox + sw - w,
+            _ => ox + (sw - w) / 2,
+        };
+        let y = if cfg.position.starts_with("top-") {
+            oy
+        } else {
+            oy + sh - h
+        };
+        (x, y)
+    }
+}
+
+fn reposition_overlay(app: &AppHandle, state: &Arc<AppState>, cfg: &OsdConfig, force: bool) {
     if let Some(win) = app.get_webview_window("overlay") {
-        let scale = win.scale_factor().unwrap_or(1.0);
-        let w = (560.0 * scale) as i32;
-        let h = (320.0 * scale) as i32;
-        let (x, y) = calc_overlay_pos(app, position, w, h);
-        let _ = win.set_size(tauri::LogicalSize::new(POPOVER_W, POPOVER_H));
-    let _ = win.set_position(PhysicalPosition::new(x, y));
+        let (x, y) = calc_overlay_pos(app, cfg);
+        let mut last = state.last_overlay_pos.lock().unwrap();
+        if !force && *last == Some((x, y)) {
+            return;
+        }
+        *last = Some((x, y));
+        drop(last);
+        #[cfg(target_os = "macos")]
+        let _ = win.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
+        #[cfg(not(target_os = "macos"))]
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+        let _ = win.set_size(tauri::LogicalSize::new(OVERLAY_W, OVERLAY_H));
     }
 }
 
@@ -687,7 +817,7 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
             let build_res =
                 WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
                     .title("Keytrace OSD")
-                    .inner_size(560.0, 320.0)
+                    .inner_size(OVERLAY_W, OVERLAY_H)
                     .transparent(true)
                     .decorations(false)
                     .always_on_top(true)
@@ -700,7 +830,7 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
             match build_res {
                 Ok(win) => {
                     let _ = win.set_ignore_cursor_events(true);
-                    reposition_overlay(app, &cfg.position);
+                    reposition_overlay(app, state, &cfg, true);
                     state.osd_enabled.store(true, Ordering::SeqCst);
                 }
                 Err(e) => {
@@ -711,6 +841,7 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
         }
     } else {
         state.osd_enabled.store(false, Ordering::SeqCst);
+        *state.last_overlay_pos.lock().unwrap() = None;
         if let Some(win) = app.get_webview_window("overlay") {
             let _ = win.destroy();
         }
@@ -766,6 +897,9 @@ fn handle_key_event(app: &AppHandle, state: &Arc<AppState>, ev: KeyPressEvent) {
                 && (ev.modifiers.has_shortcut_mod() || is_standalone_action_vk(ev.vk))
         };
         if should_show {
+            if cfg.monitor == "cursor" {
+                reposition_overlay(app, state, &cfg, false);
+            }
             let _ = app.emit_to("overlay", "keytrace://osd", &ev);
         }
     }
@@ -783,6 +917,7 @@ pub fn run() {
         main_creating: AtomicBool::new(false),
         popover_creating: AtomicBool::new(false),
         overlay_creating: AtomicBool::new(false),
+        last_overlay_pos: std::sync::Mutex::new(None),
     });
 
     let background_only = std::env::args().any(|a| a == "--background");
@@ -802,6 +937,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
             get_osd_config,
+            get_osd_accent,
+            list_monitors,
             get_platform_info,
             set_layout,
             set_preferences,

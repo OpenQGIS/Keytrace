@@ -1,6 +1,6 @@
 [package]
 name = "keytrace"
-version = "0.2.1"
+version = "0.2.2"
 description = "Keytrace — Minimalist offline keyboard heatmap & keystroke OSD for Windows and macOS"
 authors = ["Keytrace"]
 edition = "2021"

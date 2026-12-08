@@ -34,6 +34,8 @@ pub struct OsdConfig {
     pub show_mouse: bool,
     #[serde(default = "default_osd_pos")]
     pub position: String, // "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right"
+    #[serde(default = "default_osd_monitor")]
+    pub monitor: String, // "cursor" | "primary" | "0" | "1" | ...
     #[serde(default = "default_osd_style")]
     pub style: String, // "dark" | "light" | "contrast"
     #[serde(default = "default_osd_size")]
@@ -54,6 +56,7 @@ pub struct OsdConfig {
 
 fn default_osd_mode() -> String { "shortcuts".into() }
 fn default_osd_pos() -> String { "bottom-center".into() }
+fn default_osd_monitor() -> String { "cursor".into() }
 fn default_osd_style() -> String { "dark".into() }
 fn default_osd_size() -> String { "md".into() }
 fn default_osd_duration() -> u64 { 1500 }
@@ -67,6 +70,7 @@ impl Default for OsdConfig {
             mode: default_osd_mode(),
             show_mouse: false,
             position: default_osd_pos(),
+            monitor: default_osd_monitor(),
             style: default_osd_style(),
             size: default_osd_size(),
             duration_ms: default_osd_duration(),
@@ -473,6 +477,10 @@ impl Store {
                 "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right"
             ) {
                 c.position = next.position;
+            }
+            let mon = next.monitor.trim();
+            if mon == "cursor" || mon == "primary" || mon.parse::<usize>().is_ok() {
+                c.monitor = mon.to_string();
             }
             if matches!(next.style.as_str(), "dark" | "light" | "contrast") {
                 c.style = next.style;

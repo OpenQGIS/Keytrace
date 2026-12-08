@@ -8,6 +8,12 @@ function isTopPos() {
   return String(cfg.position || "").startsWith("top-");
 }
 
+function applyAccent(hex) {
+  if (typeof hex === "string" && /^#[0-9a-fA-F]{6}$/.test(hex)) {
+    document.documentElement.style.setProperty("--accent", hex);
+  }
+}
+
 function applyConfig(next) {
   if (!next) return;
   cfg = { ...cfg, ...next };
@@ -51,7 +57,7 @@ function formatCaps(ev) {
   if (m.alt) parts.push({ text: ev.is_mac ? "⌥" : "Alt", mod: true });
   if (m.shift) parts.push({ text: ev.is_mac ? "⇧" : "Shift", mod: true });
   if (m.meta) parts.push({ text: ev.is_mac ? "⌘" : "Win", mod: true });
-  parts.push({ text: label, mod: false });
+  parts.push({ text: label, mod: !!ev.is_modifier });
   return parts;
 }
 
@@ -117,9 +123,11 @@ function showEvent(ev) {
 
 if (window.__TAURI__ && window.__TAURI__.core) {
   window.__TAURI__.core.invoke("get_osd_config").then(applyConfig).catch(() => {});
+  window.__TAURI__.core.invoke("get_osd_accent").then(applyAccent).catch(() => {});
 }
 if (window.__TAURI__ && window.__TAURI__.event) {
   window.__TAURI__.event.listen("keytrace://osd", ({ payload }) => showEvent(payload));
   window.__TAURI__.event.listen("keytrace://osd-config", ({ payload }) => applyConfig(payload));
+  window.__TAURI__.event.listen("keytrace://osd-accent", ({ payload }) => applyAccent(payload));
 }
 })();

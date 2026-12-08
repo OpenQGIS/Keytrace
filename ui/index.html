@@ -375,8 +375,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .mock-pill.sz-md{font-size:15px;padding:6px;border-radius:11px}
 .mock-pill.sz-lg{font-size:18px;padding:7px;border-radius:12px}
 .mock-cap{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:5px;background:rgba(128,128,128,.22)}
-.mock-cap.mod{background:var(--accent-soft);color:var(--accent-deep)}
-.mock-pill.st-dark .mock-cap.mod,.mock-pill.st-contrast .mock-cap.mod{background:rgba(128,204,40,.24);color:#C4F286}
+.mock-cap.mod{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.mock-pill.st-dark .mock-cap.mod,.mock-pill.st-contrast .mock-cap.mod{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)}
 .osd-presets-box{display:flex;flex-direction:column;gap:8px;padding-top:4px}
 .osd-presets-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
 .osd-presets-title{display:flex;align-items:center;gap:8px;min-width:0}
@@ -832,6 +832,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
             <button class="switch" id="osdMouseSwitch"></button>
           </div>
           <div class="frow">
+            <div><div class="flabel">显示屏幕</div><div class="fdesc">多屏时可自动跟随鼠标，或固定到指定显示器</div></div>
+            <select class="sel-box" id="osdMonitorSel" style="min-width:176px">
+              <option value="cursor">跟随鼠标（推荐）</option>
+              <option value="primary">仅主显示器</option>
+            </select>
+          </div>
+          <div class="frow">
             <div><div class="flabel">屏幕停靠位置</div><div class="fdesc">支持顶部与底部 6 个安全停靠区</div></div>
             <div class="pos-grid" id="osdPosSeg">
               <button data-val="top-left">左上</button>
@@ -1065,7 +1072,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
               <div class="update-left">
                 <svg class="update-icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#kt-icon"/></svg>
                 <div class="update-info">
-                  <div class="update-ver">Keytrace <span id="appVersionText">0.2.1</span></div>
+                  <div class="update-ver">Keytrace <span id="appVersionText">0.2.2</span></div>
                   <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
                   <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
                 </div>
