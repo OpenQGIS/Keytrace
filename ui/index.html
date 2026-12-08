@@ -70,8 +70,13 @@ button{cursor:pointer}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;height:36px;flex:none}
 .h-left{display:flex;align-items:center;gap:14px;min-width:0}
 .brand{display:flex;align-items:center;gap:8px;flex:none}
-.logo{width:22px;height:22px;display:block;flex:none}
-.logo img{width:100%;height:100%;display:block;-webkit-user-drag:none}
+.logo{width:24px;height:24px;display:block;flex:none}
+.logo img,.logo svg{width:100%;height:100%;display:block;-webkit-user-drag:none}
+.kt-top{fill:var(--accent)}
+.kt-light{fill:color-mix(in srgb,var(--accent) 42%,#fff)}
+.kt-dark1{fill:color-mix(in srgb,var(--accent) 68%,#777)}
+.kt-dark2{fill:color-mix(in srgb,var(--accent) 54%,#333)}
+.kt-logo{fill:#fff}
 .brand h1{font-size:15px;font-weight:600;letter-spacing:-.02em}
 .live{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;font-weight:500}
 .live i{width:6px;height:6px;border-radius:50%;background:#3D9970}
@@ -351,7 +356,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .path-box{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink-2);background:var(--plate);padding:6px 10px;border-radius:6px;border:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px}
 .update-box{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:8px;background:var(--plate);border:1px solid var(--border)}
 .update-left{display:flex;align-items:center;gap:11px;min-width:0;flex:1 1 auto}
-.update-icon{width:36px;height:36px;border-radius:8px;flex:none;display:block;-webkit-user-drag:none}
+.update-icon{width:38px;height:38px;flex:none;display:block;-webkit-user-drag:none}
 .update-info{min-width:0;flex:1 1 auto}
 .update-ver{font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.25}
 .update-status{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -372,17 +377,33 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="kt-icon" viewBox="0 0 512 512">
+    <path class="kt-dark2" fill-rule="evenodd" d="m 361.14844,94.662109 -64.47071,229.828121 63.86133,165.67774 c 10.33166,-3.79001 18.97145,-11.95325 23.04688,-23.15039 L 487.38672,181.82812 c 2.84133,-7.80648 3.03519,-15.90988 1.03515,-23.33593 L 375.42969,99.859375 Z"/>
+    <path class="kt-dark1" fill-rule="evenodd" d="m 375.42969,99.859375 112.99218,58.630855 c -2.70925,-10.05742 -9.44284,-18.87225 -19.07031,-24.02539 L 371.70312,79.353516 Z"/>
+    <path class="kt-dark1" fill-rule="evenodd" d="m 164.45898,26.039062 c -4.82135,0.159366 -9.52463,1.22355 -13.88281,3.083985 l 1.29102,1.611328 5.54883,2.853516 -6.85743,8.101562 21.55274,14.773438 -54.43164,160.814449 -30.390628,44.96485 15.156248,10.41211 -63.019529,108.82031 c 2.802761,1.99845 5.922777,3.65722 9.322266,4.89453 L 333.9375,490.16992 c 8.96749,3.2639 18.32723,3.03336 26.60156,-0.002 L 296.67773,324.49023 361.14844,94.662109 179.04492,28.380859 c -4.82495,-1.756139 -9.76458,-2.501162 -14.58594,-2.341797 z"/>
+    <path class="kt-light" fill-rule="evenodd" d="M 150.57617 29.123047 C 147.08775 30.612205 143.82099 32.610999 140.89453 35.066406 C 135.8535 39.295998 131.81981 44.878593 129.39844 51.53125 L 25.597656 336.7207 C 23.233441 343.21633 22.702175 349.91646 23.742188 356.26172 L 23.742188 356.26367 C 25.386837 366.29464 30.959491 375.4379 39.425781 381.47461 L 102.44531 272.6543 L 87.289062 262.24219 L 117.67969 217.27734 L 172.11133 56.462891 L 150.55859 41.689453 L 157.41602 33.587891 L 151.86719 30.734375 L 150.57617 29.123047 z"/>
+    <path class="kt-top" fill-rule="evenodd" d="m 210.23503,20.584305 c -16.09747,-5.859 -33.01733,-4.376741 -47.12629,2.757069 l -12.53312,5.781089 1.29238,1.611405 c -7.78331,6.495842 -14.0084,15.087134 -17.73923,25.337511 L 76.490371,214.43157 c -11.251062,30.91204 4.577275,64.85602 35.489309,76.10708 l 158.36021,57.6384 c 30.91203,11.25106 64.85601,-4.57727 76.10707,-35.48931 l 57.6384,-158.3602 c 11.25106,-30.91203 -4.57809,-64.853772 -35.49013,-76.104833 z"/>
+    <g class="kt-logo" fill-rule="evenodd" transform="matrix(0.50297716,0,0,0.50297716,-294.122,260.22119)">
+      <path d="m 1020.9088,-411.81475 -104.30138,286.56561 139.79998,-68.75993 65.8489,-180.91821 z"/>
+      <path d="M 898.10672,-75.123803 867.84985,7.8425204 969.51063,44.844018 1032.4429,-128.06085 Z"/>
+      <path d="m 1046.4864,-132.4389 34.361,217.806182 73.7909,26.857718 -43.8779,-278.57995 z"/>
+      <rect width="121.31638" height="9.2711582" x="811.75922" y="-739.65216" transform="rotate(20)"/>
+      <rect width="121.31638" height="9.2711582" x="811.75922" y="-295.1181" transform="rotate(20)"/>
+      <rect width="99.668549" height="8.9548397" x="1031.1697" y="-295.1181" transform="rotate(20)"/>
+      <path d="m 1315.8779,-299.48699 -53.161,24.78941 26.438,12.35794 36.1776,-16.86875 z m -59.6071,27.79529 -15.5583,7.25494 26.438,12.35793 15.5583,-7.25494 z m -22.0019,10.25966 -5.2671,2.45606 9.4554,20.27709 22.2497,-10.37522 z"/>
+      <path d="m 1240.2617,-224.7925 -8.1898,3.81896 -4.0354,-8.65369 -3.7324,21.1612 14.422,30.92812 32.5482,22.79051 -47.7638,4.17832 1.3313,-15.20322 -16.9388,-36.32522 -389.74363,181.740472 -58.18708,-7.564254 44.89723,-20.935901 191.75746,-84.964977 157.43442,-73.17154 31.4599,1.90214 6.7237,-19.70749 23.9028,-11.14603 -1.798,-3.85587 15.5353,-7.24421 z"/>
+      <path d="m 1219.5085,-269.29787 -8.1898,3.819 4.0352,8.65367 -18.6096,-10.74293 -14.422,-30.92811 3.4631,-39.58273 -33.9027,33.90335 12.5019,8.75261 16.9388,36.32522 -389.74373,181.740441 -31.60738,49.436047 44.89723,-20.935901 188.34631,-92.280227 157.24957,-73.56798 18.7649,-25.32236 19.4187,7.51701 23.9028,-11.14604 1.798,3.85583 15.5353,-7.24421 z"/>
+      <rect width="44.814037" height="44.814037" x="-735.76624" y="-1154.6584" transform="rotate(110)"/>
+    </g>
+  </symbol>
+</svg>
 <div class="app">
   <header>
     <div class="h-left">
       <div class="brand">
         <div class="logo" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
-            <rect x="2" y="2" width="28" height="28" rx="7" fill="var(--accent)"/>
-            <rect x="6.5" y="6.5" width="19" height="15.5" rx="3.5" fill="rgba(255,255,255,.22)"/>
-            <rect x="9" y="9" width="14" height="10.5" rx="2.2" fill="#FFF"/>
-            <rect x="12" y="24.2" width="8" height="2" rx="1" fill="rgba(255,255,255,.55)"/>
-          </svg>
+          <svg viewBox="0 0 512 512" width="24" height="24"><use href="#kt-icon"/></svg>
         </div>
         <h1>Keytrace</h1>
       </div>
@@ -820,10 +841,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
               <div style="min-width:0"><div class="flabel">统计数据目录（data/）</div></div>
               <div style="display:flex;gap:6px;flex-shrink:0">
                 <button class="btn" id="openDirBtn">打开 data</button>
+                <button class="btn" id="mergeDataBtn">导入合并</button>
                 <button class="btn" id="exportBtn">导出</button>
+                <input type="file" id="mergeDataInput" accept=".json,application/json" style="display:none">
               </div>
             </div>
             <div class="path-box" id="dataPathBox">便携预览模式（未连接后台）</div>
+            <div class="fdesc" id="mergeDataMsg" style="margin-top:6px;display:none"></div>
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -863,14 +887,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
           <div class="update-box" style="flex-direction:column;align-items:stretch;gap:10px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
               <div class="update-left">
-                <svg class="update-icon" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                  <rect width="36" height="36" rx="8" fill="var(--accent)"/>
-                  <rect x="7" y="7" width="22" height="17.5" rx="4" fill="rgba(255,255,255,.22)"/>
-                  <rect x="10" y="10" width="16" height="11.5" rx="2.5" fill="#FFF"/>
-                  <rect x="13.5" y="27.5" width="9" height="2.2" rx="1.1" fill="rgba(255,255,255,.55)"/>
-                </svg>
+                <svg class="update-icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#kt-icon"/></svg>
                 <div class="update-info">
-                  <div class="update-ver">Keytrace <span id="appVersionText">0.1.4</span></div>
+                  <div class="update-ver">Keytrace <span id="appVersionText">0.1.5</span></div>
                   <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
                   <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
                 </div>

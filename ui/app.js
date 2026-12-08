@@ -20,16 +20,64 @@ for (const [k, v] of Object.entries(VK)) VK_TO_ID[v] = k;
 
 const MOUSE_NAMES = {1001:"鼠标左键",1002:"鼠标右键",1003:"鼠标中键",1004:"后退侧键",1005:"前进侧键",1006:"滚轮向上",1007:"滚轮向下"};
 
+const POWER_KEY_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M12 3v8"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg>`;
+const WIN_KEY_PATH = "M419.84 540.16v400.384L0 883.2v-342.528h419.84z m0-457.216v405.504H0V140.8l419.84-57.856z m604.16 457.216V1024L465.92 947.2v-406.528h558.08zM1024 0v488.448H465.92V76.8L1024 0z";
+const WIN_KEY_SVG = `<svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true" style="display:block"><path d="${WIN_KEY_PATH}"/></svg>`;
+const SVG_ALLOWED_TAGS = new Set(["svg","g","path","circle","rect","ellipse","line","polyline","polygon"]);
+const SVG_ALLOWED_ATTRS = new Set(["viewBox","d","x","y","width","height","rx","ry","cx","cy","r","x1","y1","x2","y2","points","fill","stroke","stroke-width","stroke-linecap","stroke-linejoin","fill-rule","clip-rule","transform","opacity"]);
+const DARK_COLOR_RE = /^(#000|#000000|#040000|black)$/i;
+
+function escHtmlKey(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+function sanitizeCustomSvg(raw, size = 14, embedPos = null) {
+  const s = String(raw || "").trim();
+  if (!/^<svg[\s>]/i.test(s)) return null;
+  try {
+    const doc = new DOMParser().parseFromString(s, "image/svg+xml");
+    if (doc.querySelector("parsererror")) return null;
+    const root = doc.documentElement;
+    if (!root || root.tagName.toLowerCase() !== "svg") return null;
+    const colorVal = embedPos ? embedPos.color : "currentColor";
+    const cleanNode = node => {
+      const tag = node.tagName.toLowerCase();
+      if (!SVG_ALLOWED_TAGS.has(tag)) return "";
+      let attrs = "";
+      let hasViewBox = false;
+      for (const a of Array.from(node.attributes)) {
+        const name = a.name, lname = name.toLowerCase();
+        if (tag === "svg" && (lname === "width" || lname === "height" || lname === "x" || lname === "y")) continue;
+        if (!SVG_ALLOWED_ATTRS.has(name) && !SVG_ALLOWED_ATTRS.has(lname)) continue;
+        let val = a.value.trim();
+        if (/javascript:|data:/i.test(val)) continue;
+        if ((lname === "fill" || lname === "stroke") && DARK_COLOR_RE.test(val)) val = colorVal;
+        if (lname === "viewbox") hasViewBox = true;
+        attrs += ` ${lname === "viewbox" ? "viewBox" : name}="${escHtmlKey(val)}"`;
+      }
+      if (tag === "svg") {
+        if (!hasViewBox) attrs += ` viewBox="0 0 24 24"`;
+        if (embedPos) {
+          attrs += ` x="${(embedPos.cx - size / 2).toFixed(1)}" y="${(embedPos.cy - size / 2).toFixed(1)}" width="${size}" height="${size}" style="color:${colorVal}"`;
+        } else {
+          attrs += ` width="${size}" height="${size}" aria-hidden="true" style="display:block;flex:none"`;
+        }
+      }
+      return `<${tag}${attrs}>${Array.from(node.children).map(cleanNode).join("")}</${tag}>`;
+    };
+    return cleanNode(root);
+  } catch { return null; }
+}
 const LABEL_WIN = {LShift:"Shift",RShift:"Shift",LCtrl:"Ctrl",RCtrl:"Ctrl",LAlt:"Alt",RAlt:"Alt",LWin:"Win",RWin:"Win",
-  Space:"",Left:"←",Right:"→",Up:"↑",Down:"↓",NumLock:"Num",NumEnter:"Enter",Scroll:"ScrLk",Mute:"Mute",VolDn:"Vol-",VolUp:"Vol+",Calc:"Calc",TouchID:"◎"};
+  Space:"",Left:"←",Right:"→",Up:"↑",Down:"↓",NumLock:"Num",NumEnter:"Enter",Scroll:"ScrLk",Mute:"Mute",VolDn:"Vol-",VolUp:"Vol+",Calc:"Calc",TouchID:"◎",Power:"Power"};
 const LABEL_MAC_SYM = {LShift:"⇧",RShift:"⇧",LCtrl:"⌃",RCtrl:"⌃",LAlt:"⌥",RAlt:"⌥",LWin:"⌘",RWin:"⌘",
   Backspace:"⌫",Enter:"↩",Tab:"⇥",Caps:"⇪",Del:"⌦",Space:"",Left:"←",Right:"→",Up:"↑",Down:"↓",
-  NumLock:"Clear",NumEnter:"↩",Scroll:"ScrLk",Mute:"Mute",VolDn:"Vol-",VolUp:"Vol+",Calc:"Calc",TouchID:"◎"};
+  NumLock:"Clear",NumEnter:"↩",Scroll:"ScrLk",Mute:"Mute",VolDn:"Vol-",VolUp:"Vol+",Calc:"Calc",TouchID:"◎",Power:"Power"};
 const LABEL_MAC_TEXT = {...LABEL_WIN, LAlt:"Opt", RAlt:"Opt", LWin:"Cmd", RWin:"Cmd", Backspace:"Del", Enter:"Return"};
 
 const NAME_WIN = {LShift:"左 Shift",RShift:"右 Shift",LCtrl:"左 Ctrl",RCtrl:"右 Ctrl",LAlt:"左 Alt",RAlt:"右 Alt",
   LWin:"左 Win",RWin:"右 Win",Space:"空格",Left:"←",Right:"→",Up:"↑",Down:"↓",NumEnter:"小键盘 Enter",Fn:"Fn",
-  Mute:"静音",VolDn:"音量 -",VolUp:"音量 +",Calc:"计算器",TouchID:"Touch ID"};
+  Mute:"静音",VolDn:"音量 -",VolUp:"音量 +",Calc:"计算器",TouchID:"Touch ID",Power:"电源"};
 const NAME_MAC = {...NAME_WIN, LAlt:"左 Option", RAlt:"右 Option", LWin:"左 Command", RWin:"右 Command", LCtrl:"左 Control", RCtrl:"右 Control"};
 
 function effectiveKeyStyle() {
@@ -144,7 +192,7 @@ const KLE_MAP = {
   scroll:"Scroll", "scroll lock":"Scroll", scrlk:"Scroll", pause:"Pause", break:"Pause",
   left:"Left", right:"Right", up:"Up", down:"Down", "↑":"Up", "↓":"Down", "→":"Right",
   numlock:"NumLock", "num lock":"NumLock", num:"NumLock",
-  mute:"Mute", voldn:"VolDn", volup:"VolUp", calc:"Calc"
+  mute:"Mute", voldn:"VolDn", volup:"VolUp", calc:"Calc", power:"Power", pwr:"Power", "⏻":"Power"
 };
 
 function mapKleLabelToId(raw, rowX, rowMaxX) {
@@ -252,6 +300,7 @@ function parseLayout(def) {
       x: Number(k.x || 0), y: Number(k.y || 0),
       w: Number(k.w || 1), h: Number(k.h || 1),
       r: Number(k.r || 0), rx: Number(k.rx || 0), ry: Number(k.ry || 0),
+      ...(typeof k.label === "string" && k.label.trim() ? { label: k.label.trim() } : {}),
       vk: typeof k.vk === "number" ? k.vk : VK[k.id]
     }));
     return normalizeBounds(keys);
@@ -352,7 +401,7 @@ const state = {
   showCounts: safeGet("kt.showCounts", "false") === "true",
   trackMouse: safeGet("kt.trackMouse", "true") === "true",
   autoCheckUpdate: safeGet("kt.autoCheckUpdate", "false") === "true",
-  appVersion: "0.1.4",
+  appVersion: "0.1.5",
   update: {
     phase: "idle", // "idle" | "checking" | "uptodate" | "available" | "error"
     latestVersion: null,
@@ -599,15 +648,25 @@ function renderSettingsPreview() {
     const x = k.x * U + P, y = k.y * U + P;
     const w = Math.max(6, k.w * U - 2 * P), h = Math.max(6, k.h * U - 2 * P);
     const tf = k.r ? ` transform="rotate(${k.r} ${((k.rx || 0) * U).toFixed(1)} ${((k.ry || 0) * U).toFixed(1)})"` : "";
-    const txt = k.id === "Space" ? "" : (label(k.id) || "");
-    const fs = txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
+    const custom = typeof k.label === "string" ? k.label.trim() : "";
+    const txt = custom || (k.id === "Space" ? "" : (label(k.id) || ""));
+    const fs = txt.length > 5 ? 8 : txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
     const cntHtml = state.showCounts && c > 0
       ? `<text x="${(x + 4).toFixed(1)}" y="${(y + 11).toFixed(1)}" fill="${tc}" opacity="0.82" font-size="8.5" font-weight="700" font-family="var(--sans)">${shortFmt(c)}</text>`
       : "";
     const lblY = state.showCounts && c > 0 ? y + h * 0.64 : y + h * 0.56;
-    const lblHtml = txt
-      ? `<text x="${(x + w / 2).toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${tc}" font-size="${fs}" font-weight="600" font-family="var(--sans)">${escXml(txt)}</text>`
-      : "";
+    const cx = x + w / 2;
+    let lblHtml = "";
+    if (custom) {
+      lblHtml = sanitizeCustomSvg(custom, 13, { cx, cy: lblY, color: tc })
+        || `<text x="${cx.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${tc}" font-size="${fs}" font-weight="600" font-family="var(--sans)">${escXml(custom)}</text>`;
+    } else if (k.id === "Power") {
+      lblHtml = `<g transform="translate(${cx.toFixed(1)} ${lblY.toFixed(1)}) scale(0.68)" fill="none" stroke="${tc}" stroke-width="2.6" stroke-linecap="round"><path d="M0 -9v8"/><path d="M5.66 -5.66a8 8 0 1 1-11.32 0"/></g>`;
+    } else if ((k.id === "LWin" || k.id === "RWin") && effectiveKeyStyle() === "win") {
+      lblHtml = `<g transform="translate(${cx.toFixed(1)} ${lblY.toFixed(1)}) scale(0.0125) translate(-512 -512)" fill="${tc}"><path d="${WIN_KEY_PATH}"/></g>`;
+    } else if (txt) {
+      lblHtml = `<text x="${cx.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${tc}" font-size="${fs}" font-weight="600" font-family="var(--sans)">${escXml(txt)}</text>`;
+    }
     return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${keyRx}" fill="${fill}" stroke="${c ? "rgba(0,0,0,.08)" : "var(--border-strong)"}" stroke-width="1"/>${cntHtml}${lblHtml}</g>`;
   }).join("");
 
@@ -818,6 +877,76 @@ $("exportBtn").onclick = () => {
   a.download = `keytrace-backup-${state.today}.json`;
   a.click();
 };
+if ($("mergeDataBtn") && $("mergeDataInput")) {
+  const showMergeMsg = (text, isErr) => {
+    const el = $("mergeDataMsg");
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = isErr ? "#dc2626" : "var(--accent-deep)";
+    el.style.display = "block";
+  };
+  $("mergeDataBtn").onclick = () => $("mergeDataInput").click();
+  $("mergeDataInput").onchange = e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const content = String(reader.result || "");
+      try {
+        if (hasTauri()) {
+          const res = await invoke("merge_stats_json", { content });
+          const data = await invoke("get_snapshot");
+          state.days = data.days || {};
+          buildCalendar();
+          paintAll();
+          showMergeMsg(`合并成功：新增 ${res.added_days} 天，累加 ${res.merged_days} 天（+${fmt(res.added_keys)} 键 / +${fmt(res.added_mouse)} 鼠标）`, false);
+        } else {
+          const parsed = JSON.parse(content);
+          const days = parsed && parsed.days;
+          if (!days || typeof days !== "object" || !Object.keys(days).length) {
+            throw new Error("文件中未找到有效的统计数据（days 为空）");
+          }
+          let addedDays = 0, mergedDays = 0, addedKeys = 0, addedMouse = 0;
+          for (const [day, b] of Object.entries(days)) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !b || typeof b !== "object") continue;
+            const kt = Number(b.total || 0), mt = Number(b.mouse_total || 0);
+            addedKeys += kt; addedMouse += mt;
+            if (!state.days[day]) {
+              state.days[day] = {
+                total: kt,
+                mouse_total: mt,
+                hours: Array.isArray(b.hours) && b.hours.length === 24 ? b.hours.map(Number) : new Array(24).fill(0),
+                keys: { ...(b.keys || {}) },
+                mouse: { ...(b.mouse || {}) },
+              };
+              addedDays++;
+            } else {
+              const ex = state.days[day];
+              ex.total = (ex.total || 0) + kt;
+              ex.mouse_total = (ex.mouse_total || 0) + mt;
+              if (!Array.isArray(ex.hours) || ex.hours.length !== 24) ex.hours = new Array(24).fill(0);
+              if (Array.isArray(b.hours)) {
+                for (let h = 0; h < 24; h++) ex.hours[h] = (ex.hours[h] || 0) + Number(b.hours[h] || 0);
+              }
+              ex.keys = ex.keys || {};
+              for (const [k, v] of Object.entries(b.keys || {})) ex.keys[k] = (ex.keys[k] || 0) + Number(v || 0);
+              ex.mouse = ex.mouse || {};
+              for (const [m, v] of Object.entries(b.mouse || {})) ex.mouse[m] = (ex.mouse[m] || 0) + Number(v || 0);
+              mergedDays++;
+            }
+          }
+          buildCalendar();
+          paintAll();
+          showMergeMsg(`合并成功（预览模式）：新增 ${addedDays} 天，累加 ${mergedDays} 天（+${fmt(addedKeys)} 键 / +${fmt(addedMouse)} 鼠标）`, false);
+        }
+      } catch (err) {
+        showMergeMsg(`合并失败：${err?.message || err}`, true);
+      }
+    };
+    reader.readAsText(f);
+  };
+}
 
 /* ---------- layout picker & import modal ---------- */
 const picker = $("picker");
@@ -946,8 +1075,13 @@ function buildBoard() {
   const P = .05;
   layout.keys.forEach((k, idx) => {
     const el = document.createElement("button");
+    const custom = typeof k.label === "string" ? k.label.trim() : "";
     const txt = label(k.id);
-    el.className = "key" + (k.vk ? "" : " fn") + (txt.length > 1 ? " word" : "");
+    const isWinSvg = !custom && (k.id === "LWin" || k.id === "RWin") && effectiveKeyStyle() === "win";
+    const isPowerSvg = !custom && k.id === "Power";
+    const customSvg = custom ? sanitizeCustomSvg(custom, 14) : null;
+    const isWord = custom ? (!customSvg && custom.length > 1) : (!isWinSvg && !isPowerSvg && txt.length > 1);
+    el.className = "key" + (k.vk ? "" : " fn") + (isWord ? " word" : "");
     let css = `left:calc(var(--u)*${k.x + P});top:calc(var(--u)*${k.y + P});width:calc(var(--u)*${k.w - 2 * P});height:calc(var(--u)*${k.h - 2 * P})`;
     if (k.r) {
       const ox = (k.rx || 0) - (k.x + P);
@@ -955,7 +1089,8 @@ function buildBoard() {
       css += `;transform-origin:calc(var(--u)*${ox}) calc(var(--u)*${oy});transform:rotate(${k.r}deg)`;
     }
     el.style.cssText = css;
-    el.innerHTML = `<span>${txt}</span><span class="n"></span>`;
+    const inner = custom ? (customSvg || escHtmlKey(custom)) : isPowerSvg ? POWER_KEY_SVG : isWinSvg ? WIN_KEY_SVG : escHtmlKey(txt);
+    el.innerHTML = `<span>${inner}</span><span class="n"></span>`;
     el.dataset.id = k.id;
     el.dataset.kidx = String(idx);
     keyItems.push({ el, k });

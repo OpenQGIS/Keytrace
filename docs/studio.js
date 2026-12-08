@@ -11,16 +11,83 @@ const KEY_GROUPS = [
   { group: "符号键", ids: ["`","-","=","[","]","\\",";","'",",",".","/"] },
   { group: "导航与方向", ids: ["PrtSc","Scroll","Pause","Ins","Del","Home","End","PgUp","PgDn","Up","Down","Left","Right"] },
   { group: "小键盘", ids: ["NumLock","Num/","Num*","Num-","Num+","NumEnter","Num.","Num0","Num1","Num2","Num3","Num4","Num5","Num6","Num7","Num8","Num9"] },
-  { group: "多媒体 / 特殊", ids: ["Mute","VolDn","VolUp","Calc","TouchID"] }
+  { group: "多媒体 / 特殊", ids: ["Mute","VolDn","VolUp","Calc","TouchID","Power"] }
 ];
 const ALL_IDS = new Set(KEY_GROUPS.flatMap(g => g.ids));
 
 const DISPLAY_LABEL = {
   LShift:"Shift", RShift:"Shift", LCtrl:"Ctrl", RCtrl:"Ctrl", LAlt:"Alt", RAlt:"Alt",
   LWin:"Win", RWin:"Win", Space:"Space", Left:"←", Right:"→", Up:"↑", Down:"↓",
-  NumLock:"Num", NumEnter:"Enter", Scroll:"ScrLk", Backspace:"Bksp", TouchID:"◎"
+  NumLock:"Num", NumEnter:"Enter", Scroll:"ScrLk", TouchID:"◎", Power:"电源"
 };
+const POWER_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M12 3v8"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg>`;
+const WIN_SVG = `<svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true" style="display:block"><path d="M419.84 540.16v400.384L0 883.2v-342.528h419.84z m0-457.216v405.504H0V140.8l419.84-57.856z m604.16 457.216V1024L465.92 947.2v-406.528h558.08zM1024 0v488.448H465.92V76.8L1024 0z"/></svg>`;
+const SVG_ALLOWED_TAGS = new Set(["svg","g","path","circle","rect","ellipse","line","polyline","polygon"]);
+const SVG_ALLOWED_ATTRS = new Set(["viewBox","d","x","y","width","height","rx","ry","cx","cy","r","x1","y1","x2","y2","points","fill","stroke","stroke-width","stroke-linecap","stroke-linejoin","fill-rule","clip-rule","transform","opacity"]);
+const DARK_COLOR_RE = /^(#000|#000000|#040000|black)$/i;
+
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+function sanitizeCustomSvg(raw, size = 14, forStorage = false) {
+  let s = String(raw || "").trim();
+  const idx = s.search(/<svg[\s>]/i);
+  if (idx < 0) return null;
+  s = s.slice(idx);
+  try {
+    const doc = new DOMParser().parseFromString(s, "image/svg+xml");
+    if (doc.querySelector("parsererror")) return null;
+    const root = doc.documentElement;
+    if (!root || root.tagName.toLowerCase() !== "svg") return null;
+    const cleanNode = node => {
+      const tag = node.tagName.toLowerCase();
+      if (!SVG_ALLOWED_TAGS.has(tag)) return "";
+      let attrs = "";
+      let hasViewBox = false;
+      for (const a of Array.from(node.attributes)) {
+        const name = a.name;
+        const lname = name.toLowerCase();
+        if (tag === "svg" && (lname === "width" || lname === "height")) continue;
+        if (!SVG_ALLOWED_ATTRS.has(name) && !SVG_ALLOWED_ATTRS.has(lname)) continue;
+        let val = a.value.trim();
+        if (/javascript:|data:/i.test(val)) continue;
+        if ((lname === "fill" || lname === "stroke") && DARK_COLOR_RE.test(val)) val = "currentColor";
+        if (lname === "viewbox") hasViewBox = true;
+        attrs += ` ${lname === "viewbox" ? "viewBox" : name}="${escHtml(val)}"`;
+      }
+      if (tag === "svg") {
+        if (!hasViewBox) attrs += ` viewBox="0 0 24 24"`;
+        if (!forStorage) attrs += ` width="${size}" height="${size}" aria-hidden="true" style="display:block;flex:none"`;
+      }
+      const children = Array.from(node.children).map(cleanNode).join("");
+      return `<${tag}${attrs}>${children}</${tag}>`;
+    };
+    return cleanNode(root);
+  } catch {
+    return null;
+  }
+}
+
 const dispLabel = id => id in DISPLAY_LABEL ? DISPLAY_LABEL[id] : (id.startsWith("Num") && id.length === 4 ? id.slice(3) : id);
+function dispHtml(k) {
+  const custom = typeof k === "object" && k && typeof k.label === "string" ? k.label.trim() : "";
+  if (custom) {
+    const svg = sanitizeCustomSvg(custom, 14);
+    return svg || escHtml(custom);
+  }
+  const id = typeof k === "object" && k ? k.id : k;
+  if (id === "Power") return POWER_SVG;
+  if (id === "LWin" || id === "RWin") return WIN_SVG;
+  return escHtml(dispLabel(id));
+}
+function isWordKey(k) {
+  const custom = typeof k === "object" && k && typeof k.label === "string" ? k.label.trim() : "";
+  if (custom) return !/^<svg[\s>]/i.test(custom) && custom.length > 1;
+  const id = typeof k === "object" && k ? k.id : k;
+  if (id === "Power" || id === "LWin" || id === "RWin") return false;
+  return dispLabel(id).length > 1;
+}
 
 const CODE_TO_ID = {
   Escape:"Esc", Backquote:"`", Minus:"-", Equal:"=", Backspace:"Backspace", Tab:"Tab",
@@ -32,7 +99,7 @@ const CODE_TO_ID = {
   Home:"Home", End:"End", PageUp:"PgUp", PageDown:"PgDn",
   ArrowLeft:"Left", ArrowUp:"Up", ArrowRight:"Right", ArrowDown:"Down",
   NumLock:"NumLock", NumpadDivide:"Num/", NumpadMultiply:"Num*", NumpadSubtract:"Num-",
-  NumpadAdd:"Num+", NumpadEnter:"NumEnter", NumpadDecimal:"Num."
+  NumpadAdd:"Num+", NumpadEnter:"NumEnter", NumpadDecimal:"Num.", Power:"Power"
 };
 for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") CODE_TO_ID["Key" + c] = c;
 for (const d of "0123456789") { CODE_TO_ID["Digit" + d] = d; CODE_TO_ID["Numpad" + d] = "Num" + d; }
@@ -197,7 +264,7 @@ const KLE_MAP = {
   home:"Home", end:"End", pgup:"PgUp", "page up":"PgUp", pgdn:"PgDn", "page down":"PgDn",
   prtsc:"PrtSc", print:"PrtSc", "print screen":"PrtSc", scroll:"Scroll", "scroll lock":"Scroll", pause:"Pause",
   left:"Left", right:"Right", up:"Up", down:"Down", "↑":"Up", "↓":"Down", "→":"Right",
-  numlock:"NumLock", "num lock":"NumLock", num:"NumLock", mute:"Mute", voldn:"VolDn", volup:"VolUp", calc:"Calc"
+  numlock:"NumLock", "num lock":"NumLock", num:"NumLock", mute:"Mute", voldn:"VolDn", volup:"VolUp", calc:"Calc", power:"Power", pwr:"Power", "⏻":"Power"
 };
 function mapKleLabel(raw, rowX, rowMaxX) {
   const s = String(raw || "").trim();
@@ -264,7 +331,8 @@ function parseAnyJson(parsed) {
         id: String(k.id || "Fn"),
         x: Number(k.x || 0), y: Number(k.y || 0),
         w: Number(k.w || 1), h: Number(k.h || 1),
-        r: Number(k.r || 0), rx: Number(k.rx || 0), ry: Number(k.ry || 0)
+        r: Number(k.r || 0), rx: Number(k.rx || 0), ry: Number(k.ry || 0),
+        ...(typeof k.label === "string" && k.label.trim() ? { label: k.label.trim() } : {})
       }))
     };
   }
@@ -347,10 +415,161 @@ function showToast(msg) {
   toastT = setTimeout(() => el.classList.remove("show"), 2000);
 }
 
-/* ---------- Populate key ID dropdown ---------- */
-$("keyIdSel").innerHTML = KEY_GROUPS.map(g =>
-  `<optgroup label="${g.group}">${g.ids.map(id => `<option value="${id}">${id}${dispLabel(id) !== id ? " (" + dispLabel(id) + ")" : ""}</option>`).join("")}</optgroup>`
-).join("");
+/* ---------- Searchable key ID combobox ---------- */
+const keyCombo = { open: false, items: [], hi: -1 };
+
+function commitKeyId(rawId) {
+  const k = singleKey();
+  const val = String(rawId || "").trim();
+  if (!k || !val) return;
+  // Normalize case if it matches a canonical key ID
+  let finalId = val;
+  for (const id of ALL_IDS) {
+    if (id.toLowerCase() === val.toLowerCase()) { finalId = id; break; }
+  }
+  if (k.id !== finalId) {
+    pushHistory();
+    k.id = finalId;
+    render();
+  }
+  $("keyIdInp").value = finalId;
+  closeKeyCombo();
+}
+
+function renderKeyComboMenu(query) {
+  const q = (query || "").trim().toLowerCase();
+  const k = singleKey();
+  const curId = k ? k.id : "";
+  const menu = $("keyIdMenu");
+  keyCombo.items = [];
+  let html = "";
+
+  for (const g of KEY_GROUPS) {
+    const grpMatch = q && g.group.toLowerCase().includes(q);
+    const matched = g.ids.filter(id => {
+      if (!q || grpMatch) return true;
+      const lbl = dispLabel(id).toLowerCase();
+      return id.toLowerCase().includes(q) || lbl.includes(q);
+    });
+    if (!matched.length) continue;
+    html += `<div class="combo-grp">${g.group}</div>`;
+    for (const id of matched) {
+      const idx = keyCombo.items.length;
+      keyCombo.items.push(id);
+      const lbl = dispLabel(id);
+      const sub = id === "Power"
+        ? `<span class="sub" style="display:inline-flex;align-items:center;gap:4px">${POWER_SVG.replace('width="15" height="15"', 'width="12" height="12"')}电源</span>`
+        : (id === "LWin" || id === "RWin")
+          ? `<span class="sub" style="display:inline-flex;align-items:center;gap:4px">${WIN_SVG.replace('width="13" height="13"', 'width="11" height="11"')}Win</span>`
+          : (lbl !== id ? `<span class="sub">${lbl}</span>` : "");
+      const isCur = id === curId ? " cur" : "";
+      html += `<button type="button" class="combo-opt${isCur}" data-idx="${idx}" data-id="${id.replace(/"/g, "&quot;")}"><span>${id}</span>${sub}</button>`;
+    }
+  }
+
+  if (!keyCombo.items.length && q) {
+    const raw = query.trim();
+    keyCombo.items.push(raw);
+    html = `<button type="button" class="combo-opt hi" data-idx="0" data-id="${raw.replace(/"/g, "&quot;")}"><span>使用自定义 ID：${raw.replace(/</g, "&lt;")}</span><span class="sub">Enter</span></button>`;
+  } else if (!keyCombo.items.length) {
+    html = `<div class="combo-empty">无匹配键位</div>`;
+  }
+
+  menu.innerHTML = html;
+
+  // Highlight exact match, current key, or first match
+  let defaultHi = -1;
+  if (q) {
+    defaultHi = keyCombo.items.findIndex(id => id.toLowerCase() === q);
+    if (defaultHi < 0) defaultHi = 0;
+  } else {
+    defaultHi = keyCombo.items.indexOf(curId);
+  }
+  setKeyComboHi(defaultHi, !q);
+}
+
+function setKeyComboHi(idx, scrollToCenter) {
+  const opts = $("keyIdMenu").querySelectorAll(".combo-opt");
+  opts.forEach(el => el.classList.remove("hi"));
+  if (!opts.length || idx < 0) { keyCombo.hi = -1; return; }
+  keyCombo.hi = ((idx % opts.length) + opts.length) % opts.length;
+  const target = opts[keyCombo.hi];
+  if (target) {
+    target.classList.add("hi");
+    target.scrollIntoView({ block: scrollToCenter ? "center" : "nearest" });
+  }
+}
+
+function openKeyCombo(showAll) {
+  keyCombo.open = true;
+  $("keyIdCombo").classList.add("open");
+  renderKeyComboMenu(showAll ? "" : $("keyIdInp").value);
+}
+
+function closeKeyCombo(restore) {
+  keyCombo.open = false;
+  $("keyIdCombo").classList.remove("open");
+  if (restore) {
+    const k = singleKey();
+    if (k) $("keyIdInp").value = k.id;
+  }
+}
+
+$("keyIdInp").addEventListener("focus", () => {
+  $("keyIdInp").select();
+  openKeyCombo(true);
+});
+$("keyIdInp").addEventListener("input", e => {
+  if (!keyCombo.open) {
+    keyCombo.open = true;
+    $("keyIdCombo").classList.add("open");
+  }
+  renderKeyComboMenu(e.target.value);
+});
+$("keyIdInp").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    if (!keyCombo.open) openKeyCombo(true);
+    else setKeyComboHi(keyCombo.hi + 1, false);
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!keyCombo.open) openKeyCombo(true);
+    else setKeyComboHi(keyCombo.hi - 1, false);
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (keyCombo.open && keyCombo.hi >= 0 && keyCombo.items[keyCombo.hi]) {
+      commitKeyId(keyCombo.items[keyCombo.hi]);
+    } else if ($("keyIdInp").value.trim()) {
+      commitKeyId($("keyIdInp").value);
+    }
+    $("keyIdInp").blur();
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    closeKeyCombo(true);
+    $("keyIdInp").blur();
+  }
+});
+$("keyIdToggle").addEventListener("mousedown", e => {
+  e.preventDefault();
+  if (keyCombo.open) {
+    closeKeyCombo(true);
+  } else {
+    $("keyIdInp").focus();
+    openKeyCombo(true);
+  }
+});
+$("keyIdMenu").addEventListener("mousedown", e => {
+  const opt = e.target.closest(".combo-opt");
+  if (!opt) return;
+  e.preventDefault();
+  commitKeyId(opt.dataset.id);
+  $("keyIdInp").blur();
+});
+document.addEventListener("mousedown", e => {
+  if (keyCombo.open && !$("keyIdCombo").contains(e.target)) {
+    closeKeyCombo(true);
+  }
+});
 
 /* ---------- Render stage & inspector ---------- */
 function stageSizeU() {
@@ -389,8 +608,7 @@ function renderStage() {
   const P = 0.05;
   state.keys.forEach((k, idx) => {
     const el = document.createElement("div");
-    const txt = dispLabel(k.id);
-    el.className = "kcap" + (txt.length > 1 ? " word" : "") + (state.sel.has(idx) ? " sel" : "");
+    el.className = "kcap" + (isWordKey(k) ? " word" : "") + (state.sel.has(idx) ? " sel" : "");
     el.dataset.idx = String(idx);
     const left = (k.x + pad + P) * u;
     const top = (k.y + pad + P) * u;
@@ -403,7 +621,7 @@ function renderStage() {
       css += `;transform-origin:${ox}px ${oy}px;transform:rotate(${k.r}deg)`;
     }
     el.style.cssText = css;
-    el.innerHTML = `<span>${txt}</span>${k.r ? `<span class="ksub">${k.r}°</span>` : ""}`;
+    el.innerHTML = `<span>${dispHtml(k)}</span>${k.r ? `<span class="ksub">${k.r}°</span>` : ""}`;
     stage.appendChild(el);
   });
 
@@ -429,13 +647,15 @@ function renderInspector() {
 
   if (n === 0) {
     $("selTitle").textContent = "未选中按键";
-    $("selSub").textContent = "点击画布中的按键，或拖拽框选一组按键进行批量移动与旋转。";
+    $("selSub").textContent = "点击画布中的按键，或拖拽框选一组按键进行批量移动、改尺寸与旋转。";
     $("keyBindSec").style.display = "none";
+    $("sizeSec").style.display = "none";
     $("rotSec").style.display = "none";
     return;
   }
 
   const selKeys = [...state.sel].map(i => state.keys[i]).filter(Boolean);
+  $("sizeSec").style.display = "flex";
   $("rotSec").style.display = "flex";
 
   if (n === 1) {
@@ -443,19 +663,26 @@ function renderInspector() {
     $("selTitle").textContent = `已选：${k.id}`;
     $("selSub").textContent = "可拖拽调整位置，或修改键位 ID、宽高与角度。";
     $("keyBindSec").style.display = "flex";
-    $("keyIdSel").value = ALL_IDS.has(k.id) ? k.id : "Fn";
+    if (document.activeElement !== $("keyIdInp")) $("keyIdInp").value = k.id;
+    if (document.activeElement !== $("inpLabel")) $("inpLabel").value = k.label || "";
     $("inpX").value = k.x;
     $("inpY").value = k.y;
-    $("inpW").value = k.w;
-    $("inpH").value = k.h;
-    document.querySelectorAll("#widthChips button").forEach(b => b.classList.toggle("on", Number(b.dataset.w) === k.w));
+    $("sizeTitle").textContent = "尺寸 W / H";
     $("rotTitle").textContent = "单键旋转";
   } else {
     $("selTitle").textContent = `已多选 ${n} 个按键`;
-    $("selSub").textContent = "拖动任意选中按键可整体平移；在下方调节角度可围绕选区中心整体旋转。";
+    $("selSub").textContent = "拖动任意选中按键可整体平移；在下方可批量调整宽高或围绕选区中心旋转。";
     $("keyBindSec").style.display = "none";
+    $("sizeTitle").textContent = `批量尺寸（${n} 个按键）`;
     $("rotTitle").textContent = `批量旋转（${n} 键编组）`;
   }
+
+  const sameW = selKeys.every(k => k.w === selKeys[0].w);
+  const sameH = selKeys.every(k => k.h === selKeys[0].h);
+  $("inpW").value = sameW ? selKeys[0].w : "";
+  $("inpH").value = sameH ? selKeys[0].h : "";
+  document.querySelectorAll("#widthChips button").forEach(b => b.classList.toggle("on", sameW && Number(b.dataset.w) === selKeys[0].w));
+  document.querySelectorAll("#heightChips button").forEach(b => b.classList.toggle("on", sameH && Number(b.dataset.h) === selKeys[0].h));
 
   const ref = selKeys[0];
   const rVal = Math.round(ref.r || 0);
@@ -685,15 +912,74 @@ $("templateSel").onchange = e => {
 
 // Single key fields
 function singleKey() { return state.sel.size === 1 ? state.keys[[...state.sel][0]] : null; }
-$("keyIdSel").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.id = e.target.value; render(); };
+$("inpLabel").oninput = e => {
+  const k = singleKey(); if (!k) return;
+  const v = e.target.value.trim();
+  if (!v) { delete k.label; render(); return; }
+  const compact = /<svg[\s>]/i.test(v) ? sanitizeCustomSvg(v, 14, true) : null;
+  k.label = compact || v;
+  render();
+};
+$("inpLabel").onchange = e => {
+  const k = singleKey(); if (!k) return;
+  if (k.label && /<svg[\s>]/i.test(k.label)) e.target.value = k.label;
+  pushHistory();
+};
+$("uploadSvgBtn").onclick = () => {
+  if (!singleKey()) return;
+  $("svgFileInp").value = "";
+  $("svgFileInp").click();
+};
+$("svgFileInp").onchange = async e => {
+  const file = e.target.files && e.target.files[0];
+  const k = singleKey();
+  if (!file || !k) return;
+  try {
+    const raw = await file.text();
+    const compact = sanitizeCustomSvg(raw, 14, true);
+    if (!compact) { showToast("无法解析该 SVG 文件，请检查格式"); return; }
+    pushHistory();
+    k.label = compact;
+    $("inpLabel").value = compact;
+    render();
+    showToast(`已导入 SVG 图标：${file.name}`);
+  } catch {
+    showToast("读取 SVG 文件失败");
+  }
+};
 $("inpX").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.x = round2(Number(e.target.value) || 0); render(); };
 $("inpY").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.y = round2(Number(e.target.value) || 0); render(); };
-$("inpW").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.w = Math.max(0.5, round2(Number(e.target.value) || 1)); render(); };
-$("inpH").onchange = e => { const k = singleKey(); if (!k) return; pushHistory(); k.h = Math.max(0.5, round2(Number(e.target.value) || 1)); render(); };
+
+// Size controls (single + multi-select!)
+function applySizeToSelection(prop, val) {
+  if (!state.sel.size) return;
+  const clamped = Math.max(0.25, round2(val));
+  pushHistory();
+  for (const i of state.sel) {
+    const k = state.keys[i];
+    if (k) k[prop] = clamped;
+  }
+  render();
+}
+$("inpW").onchange = e => {
+  const v = Number(e.target.value);
+  if (!Number.isFinite(v) || v <= 0) return;
+  applySizeToSelection("w", v);
+};
+$("inpH").onchange = e => {
+  const v = Number(e.target.value);
+  if (!Number.isFinite(v) || v <= 0) return;
+  applySizeToSelection("h", v);
+};
 $("widthChips").onclick = e => {
-  const b = e.target.closest("button"); const k = singleKey();
-  if (!b || !k) return;
-  pushHistory(); k.w = Number(b.dataset.w); render();
+  const b = e.target.closest("button");
+  if (!b || !state.sel.size) return;
+  applySizeToSelection("w", Number(b.dataset.w));
+};
+$("heightChips").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b || !state.sel.size) return;
+  applySizeToSelection("h", Number(b.dataset.h));
 };
 
 // Rotation controls (single + multi-select!)
@@ -777,25 +1063,56 @@ function buildExportPayload() {
   const keys = state.keys.map(k => {
     const out = { id: k.id, x: round2(k.x), y: round2(k.y), w: round2(k.w), h: round2(k.h) };
     if (k.r) { out.r = round2(k.r); out.rx = round2(k.rx); out.ry = round2(k.ry); }
+    if (k.label) {
+      const compact = /<svg[\s>]/i.test(k.label) ? sanitizeCustomSvg(k.label, 14, true) : null;
+      out.label = compact || k.label;
+    }
     return out;
   });
   return { id: slug, name, keys };
 }
 
-$("copyBtn").onclick = async () => {
+function closeExportMenu() {
+  $("exportWrap").classList.remove("open");
+  $("exportMenuBtn").setAttribute("aria-expanded", "false");
+}
+
+async function copyExportJson(toastMsg) {
   const text = JSON.stringify(buildExportPayload(), null, 2);
   try {
     await navigator.clipboard.writeText(text);
-    showToast("已复制 JSON！打开 Keytrace「导入配列」直接粘贴即可");
   } catch {
     const ta = document.createElement("textarea");
     ta.value = text; document.body.appendChild(ta); ta.select();
     document.execCommand("copy"); document.body.removeChild(ta);
-    showToast("已复制 JSON！打开 Keytrace「导入配列」直接粘贴即可");
   }
+  showToast(toastMsg || "已复制 JSON！打开 Keytrace「导入配列」直接粘贴即可");
+}
+
+$("exportMenuBtn").onclick = e => {
+  e.stopPropagation();
+  const open = $("exportWrap").classList.toggle("open");
+  $("exportMenuBtn").setAttribute("aria-expanded", String(open));
+};
+
+document.addEventListener("mousedown", e => {
+  if ($("exportWrap").classList.contains("open") && !$("exportWrap").contains(e.target)) {
+    closeExportMenu();
+  }
+});
+
+$("copyBtn").onclick = async () => {
+  closeExportMenu();
+  await copyExportJson();
+};
+
+$("menuCopyBtn").onclick = async () => {
+  closeExportMenu();
+  await copyExportJson();
 };
 
 $("downloadBtn").onclick = () => {
+  closeExportMenu();
   const payload = buildExportPayload();
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
@@ -803,6 +1120,17 @@ $("downloadBtn").onclick = () => {
   a.download = `${payload.id}.json`;
   a.click();
   showToast(`已下载 ${payload.id}.json`);
+};
+
+$("submitPresetBtn").onclick = async () => {
+  closeExportMenu();
+  const payload = buildExportPayload();
+  await copyExportJson("已复制 JSON，正在打开 GitHub 投稿页（直接粘贴即可）");
+  const title = encodeURIComponent(`[预设投稿] ${payload.name}`);
+  const body = encodeURIComponent(
+    `### 键盘型号 / 配列名称\n${payload.name}\n\n### 配列 JSON（已自动复制到剪贴板，请直接 Ctrl+V 粘贴到下方代码块中）\n\`\`\`json\n\n\`\`\`\n`
+  );
+  window.open(`https://github.com/OpenQGIS/Keytrace/issues/new?labels=preset&title=${title}&body=${body}`, "_blank", "noopener");
 };
 
 // Import modal

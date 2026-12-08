@@ -53,7 +53,8 @@
 
 | 平台 | 直接下载 | 使用说明 |
 | :--- | :--- | :--- |
-| **[Windows](https://github.com/OpenQGIS/Keytrace/releases/download/v0.1.4/Keytrace-v0.1.4-Windows-x64-portable.zip)** | [![Download Windows](https://img.shields.io/badge/Windows-点击下载%20.zip-0078D6?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/v0.1.4/Keytrace-v0.1.4-Windows-x64-portable.zip) | **绿色免安装便携版**：解压后双击 `Keytrace.exe` 直接运行（内置 `data/` 与 `style/` 目录，数据全存本地） |
+| **[Windows 安装版（推荐）](https://github.com/OpenQGIS/Keytrace/releases/latest/download/Keytrace-Windows-x64-setup.exe)** | [![Download Windows Setup](https://img.shields.io/badge/Windows%20安装版-点击下载%20.exe-0078D6?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/latest/download/Keytrace-Windows-x64-setup.exe) | **标准安装版（推荐）**：数据统一保存在 `%LOCALAPPDATA%\Keytrace\`，后续覆盖升级自动延续历史统计与样式配置 |
+| **[Windows 绿色便携版](https://github.com/OpenQGIS/Keytrace/releases/download/v0.1.4/Keytrace-v0.1.4-Windows-x64-portable.zip)** | [![Download Windows Portable](https://img.shields.io/badge/Windows%20便携版-点击下载%20.zip-005A9E?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/v0.1.4/Keytrace-v0.1.4-Windows-x64-portable.zip) | **绿色免安装**：解压后双击 `Keytrace.exe` 直接运行，数据保存在同级 `data/` 目录；换目录升级可在「设置 → 导入合并」一键合并旧 `stats.json` |
 | **[macOS](https://github.com/OpenQGIS/Keytrace/releases/download/v0.1.4/Keytrace-v0.1.4-macOS-universal.dmg)** | [![Download macOS](https://img.shields.io/badge/macOS-点击下载%20.dmg-333333?logo=apple&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/v0.1.4/Keytrace-v0.1.4-macOS-universal.dmg) | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |
 
 > [!NOTE]

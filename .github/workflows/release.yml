@@ -23,12 +23,18 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
-      - name: Build Windows release binary
-        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - name: Build Windows installer & binary
+        uses: tauri-apps/tauri-action@v0
+        with:
+          args: "--bundles nsis"
 
-      - name: Package portable zip
+      - name: Package Windows installer & portable zip
         shell: pwsh
         run: |
+          $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $nsis) { throw "NSIS setup.exe not found" }
+          Copy-Item $nsis.FullName "Keytrace-Windows-x64-setup.exe"
+
           $stage = "dist_portable/Keytrace"
           New-Item -ItemType Directory -Force -Path "$stage/data", "$stage/style" | Out-Null
           Copy-Item "src-tauri/target/release/keytrace.exe" "$stage/Keytrace.exe"
@@ -36,11 +42,13 @@ jobs:
           Set-Content -Path "$stage/style/.keep" -Value "" -NoNewline
           Compress-Archive -Path "$stage" -DestinationPath "Keytrace-Windows-x64-portable.zip" -Force
 
-      - name: Upload Windows artifact
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Keytrace-Windows-x64-portable
-          path: Keytrace-Windows-x64-portable.zip
+          name: Keytrace-Windows-x64
+          path: |
+            Keytrace-Windows-x64-setup.exe
+            Keytrace-Windows-x64-portable.zip
           if-no-files-found: error
 
   build-macos:
@@ -99,6 +107,7 @@ jobs:
       - name: Rename versioned release assets
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
+          mv release-assets/Keytrace-Windows-x64-setup.exe "release-assets/Keytrace-${TAG}-Windows-x64-setup.exe"
           mv release-assets/Keytrace-Windows-x64-portable.zip "release-assets/Keytrace-${TAG}-Windows-x64-portable.zip"
           mv release-assets/Keytrace-macOS-universal.dmg "release-assets/Keytrace-${TAG}-macOS-universal.dmg"
           ls -lh release-assets
@@ -134,7 +143,8 @@ jobs:
               "",
               "| 平台 | 直接下载 | 说明 |",
               "| :--- | :--- | :--- |",
-              f"| **[Windows](https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-Windows-x64-portable.zip)** | [![Download Windows](https://img.shields.io/badge/Windows-点击下载%20.zip-0078D6?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-Windows-x64-portable.zip) | **绿色免安装便携版**：解压后双击 `Keytrace.exe` 直接运行，数据保存在同级 `data/` 目录 |",
+              f"| **[Windows 安装版（推荐）](https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-Windows-x64-setup.exe)** | [![Download Windows Setup](https://img.shields.io/badge/Windows%20安装版-点击下载%20.exe-0078D6?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-Windows-x64-setup.exe) | **标准安装版（推荐）**：数据保存在 `%LOCALAPPDATA%\\Keytrace\\`，覆盖升级自动延续历史统计与配置 |",
+              f"| **[Windows 绿色便携版](https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-Windows-x64-portable.zip)** | [![Download Windows Portable](https://img.shields.io/badge/Windows%20便携版-点击下载%20.zip-005A9E?logo=windows&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-Windows-x64-portable.zip) | **绿色免安装**：解压即用，数据保存在同级 `data/`；升级时覆盖 `Keytrace.exe` 或在设置页「导入合并」旧 `stats.json` |",
               f"| **[macOS](https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-macOS-universal.dmg)** | [![Download macOS](https://img.shields.io/badge/macOS-点击下载%20.dmg-333333?logo=apple&logoColor=white)](https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-macOS-universal.dmg) | Universal 通用包，同时支持 Apple Silicon（M 系列）与 Intel 芯片 |",
               "",
               "<details>",
@@ -164,6 +174,7 @@ jobs:
           fail_on_unmatched_files: true
           body_path: release-body.md
           files: |
+            release-assets/Keytrace-${{ steps.meta.outputs.tag }}-Windows-x64-setup.exe
             release-assets/Keytrace-${{ steps.meta.outputs.tag }}-Windows-x64-portable.zip
             release-assets/Keytrace-${{ steps.meta.outputs.tag }}-macOS-universal.dmg
 
@@ -178,6 +189,11 @@ jobs:
           tag = os.environ["TAG"]
           with open("README.md", "r", encoding="utf-8") as f:
               text = f.read()
+          text = re.sub(
+              r"https://github\.com/OpenQGIS/Keytrace/releases/(?:latest/download|download/v[^/]+)/Keytrace-(?:v[^-]+-)?Windows-x64-setup\.exe",
+              f"https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-Windows-x64-setup.exe",
+              text,
+          )
           text = re.sub(
               r"https://github\.com/OpenQGIS/Keytrace/releases/(?:latest/download|download/v[^/]+)/Keytrace-(?:v[^-]+-)?Windows-x64-portable\.zip",
               f"https://github.com/OpenQGIS/Keytrace/releases/download/{tag}/Keytrace-{tag}-Windows-x64-portable.zip",

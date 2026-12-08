@@ -99,6 +99,17 @@ fn default_layout() -> String {
     if cfg!(target_os = "macos") { "78-mac".into() } else { "68".into() }
 }
 fn default_lang() -> String { "auto".into() }
+fn parse_hex_rgb(hex: &str) -> Option<(u8, u8, u8)> {
+    let s = hex.strip_prefix('#').unwrap_or(hex);
+    if s.len() != 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&s[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&s[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&s[4..6], 16).ok()?;
+    Some((r, g, b))
+}
+
 fn default_font() -> String { "misans".into() }
 fn default_theme() -> String { "auto".into() }
 fn default_palette() -> String { "lime".into() }
@@ -161,6 +172,14 @@ pub struct Snapshot {
     pub style_path: String,
     pub osd: OsdConfig,
     pub days: BTreeMap<String, DayBucket>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MergeStatsResult {
+    pub added_days: usize,
+    pub merged_days: usize,
+    pub added_keys: u64,
+    pub added_mouse: u64,
 }
 
 pub struct AddResult {
@@ -409,6 +428,18 @@ impl Store {
         self.inner.lock().unwrap().style.osd.clone()
     }
 
+    pub fn accent_rgb(&self) -> (u8, u8, u8) {
+        let guard = self.inner.lock().unwrap();
+        match guard.style.palette.as_str() {
+            "terracotta" => (200, 90, 50),
+            "forest" => (46, 125, 91),
+            "slate" => (59, 102, 156),
+            "mono" => (63, 63, 70),
+            "custom" => parse_hex_rgb(&guard.style.custom_color).unwrap_or((128, 204, 40)),
+            _ => (128, 204, 40),
+        }
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         let guard = self.inner.lock().unwrap();
         Snapshot {
@@ -445,6 +476,63 @@ impl Store {
                 store.flush_now();
             });
         }
+    }
+
+    pub fn merge_stats_json(&self, raw: &str) -> Result<MergeStatsResult, String> {
+        let incoming: StatsData =
+            serde_json::from_str(raw).map_err(|e| format!("JSON 格式无效: {e}"))?;
+        if incoming.days.is_empty() {
+            return Err("文件中未找到有效的统计数据（days 为空）".into());
+        }
+
+        let mut added_days = 0usize;
+        let mut merged_days = 0usize;
+        let mut added_keys = 0u64;
+        let mut added_mouse = 0u64;
+
+        {
+            let mut guard = self.inner.lock().unwrap();
+            for (day, in_bucket) in incoming.days {
+                let bytes = day.as_bytes();
+                if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+                    continue;
+                }
+                added_keys = added_keys.saturating_add(in_bucket.total);
+                added_mouse = added_mouse.saturating_add(in_bucket.mouse_total);
+                if let Some(existing) = guard.stats.days.get_mut(&day) {
+                    existing.total = existing.total.saturating_add(in_bucket.total);
+                    existing.mouse_total = existing.mouse_total.saturating_add(in_bucket.mouse_total);
+                    for (dst, src) in existing.hours.iter_mut().zip(in_bucket.hours.iter()) {
+                        *dst = dst.saturating_add(*src);
+                    }
+                    for (k, v) in in_bucket.keys {
+                        let e = existing.keys.entry(k).or_insert(0);
+                        *e = e.saturating_add(v);
+                    }
+                    for (m, v) in in_bucket.mouse {
+                        let e = existing.mouse.entry(m).or_insert(0);
+                        *e = e.saturating_add(v);
+                    }
+                    merged_days += 1;
+                } else {
+                    guard.stats.days.insert(day, in_bucket);
+                    added_days += 1;
+                }
+            }
+            if added_days == 0 && merged_days == 0 {
+                return Err("文件中未找到合法日期格式的统计记录".into());
+            }
+            guard.stats_dirty = true;
+        }
+
+        self.flush_now();
+
+        Ok(MergeStatsResult {
+            added_days,
+            merged_days,
+            added_keys,
+            added_mouse,
+        })
     }
 
     pub fn flush_now(&self) {
@@ -495,4 +583,94 @@ fn resolve_paths() -> (PathBuf, PathBuf) {
         base.join("data").join("stats.json"),
         base.join("style").join("config.json"),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_store(name: &str) -> Store {
+        let dir = std::env::temp_dir().join(format!("keytrace_test_{}_{}", std::process::id(), name));
+        let _ = fs::remove_dir_all(&dir);
+        Store {
+            stats_path: dir.join("data").join("stats.json"),
+            style_path: dir.join("style").join("config.json"),
+            inner: Mutex::new(Inner {
+                stats: StatsData::default(),
+                style: StyleConfig::default(),
+                stats_dirty: false,
+            }),
+            flush_scheduled: AtomicBool::new(false),
+        }
+    }
+
+    #[test]
+    fn merge_adds_new_days_and_sums_overlapping_days() {
+        let store = temp_store("merge_ok");
+        let v1_json = r#"{
+            "version": 1,
+            "layout": "68",
+            "days": {
+                "2026-12-07": {
+                    "total": 100,
+                    "mouse_total": 20,
+                    "hours": [0,0,0,0,0,0,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+                    "keys": { "65": 60, "66": 40 },
+                    "mouse": { "1001": 20 }
+                }
+            }
+        }"#;
+        let r1 = store.merge_stats_json(v1_json).unwrap();
+        assert_eq!(r1.added_days, 1);
+        assert_eq!(r1.merged_days, 0);
+        assert_eq!(r1.added_keys, 100);
+        assert_eq!(r1.added_mouse, 20);
+
+        let v2_json = r#"{
+            "version": 2,
+            "days": {
+                "2026-12-07": {
+                    "total": 50,
+                    "mouse_total": 5,
+                    "hours": [0,0,0,0,0,0,0,0,0,4,1,0,0,0,0,0,0,0,0,0,0,0,0,0],
+                    "keys": { "65": 30, "67": 20 },
+                    "mouse": { "1001": 5 }
+                },
+                "2026-12-08": {
+                    "total": 12,
+                    "mouse_total": 3,
+                    "hours": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+                    "keys": { "32": 12 },
+                    "mouse": { "1002": 3 }
+                }
+            }
+        }"#;
+        let r2 = store.merge_stats_json(v2_json).unwrap();
+        assert_eq!(r2.added_days, 1);
+        assert_eq!(r2.merged_days, 1);
+        assert_eq!(r2.added_keys, 62);
+        assert_eq!(r2.added_mouse, 8);
+
+        let snap = store.snapshot();
+        let d7 = &snap.days["2026-12-07"];
+        assert_eq!(d7.total, 150);
+        assert_eq!(d7.mouse_total, 25);
+        assert_eq!(d7.hours[9], 14);
+        assert_eq!(d7.hours[10], 1);
+        assert_eq!(d7.keys["65"], 90);
+        assert_eq!(d7.keys["66"], 40);
+        assert_eq!(d7.keys["67"], 20);
+        assert_eq!(d7.mouse["1001"], 25);
+        assert_eq!(snap.days["2026-12-08"].total, 12);
+
+        let _ = fs::remove_dir_all(store.stats_path.parent().unwrap().parent().unwrap());
+    }
+
+    #[test]
+    fn merge_rejects_empty_or_invalid_json() {
+        let store = temp_store("merge_err");
+        assert!(store.merge_stats_json("not json").is_err());
+        assert!(store.merge_stats_json(r#"{"version":2,"days":{}}"#).is_err());
+        let _ = fs::remove_dir_all(store.stats_path.parent().unwrap().parent().unwrap());
+    }
 }

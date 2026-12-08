@@ -1,6 +1,7 @@
 /src-tauri/target/
 /dist/
 /data/
+/dev/
 .DS_Store
 Thumbs.db
 *.tmp

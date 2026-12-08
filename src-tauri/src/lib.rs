@@ -9,7 +9,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
-use store::{OsdConfig, Snapshot, Store};
+use store::{MergeStatsResult, OsdConfig, Snapshot, Store};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -24,6 +24,10 @@ pub(crate) struct AppState {
     osd_enabled: AtomicBool,
     pub(crate) quitting: AtomicBool,
     popover_last_hidden_ms: AtomicU64,
+    popover_visible: AtomicBool,
+    main_creating: AtomicBool,
+    popover_creating: AtomicBool,
+    overlay_creating: AtomicBool,
 }
 
 fn now_ms() -> u64 {
@@ -96,9 +100,10 @@ fn set_preferences(
     show_counts: Option<bool>,
     track_mouse: Option<bool>,
     auto_check_update: Option<bool>,
-    _app: AppHandle,
+    app: AppHandle,
     state: State<'_, Arc<AppState>>,
 ) {
+    let color_changed = palette.is_some() || custom_color.is_some();
     state.store.set_preferences(
         lang,
         font,
@@ -112,6 +117,9 @@ fn set_preferences(
         track_mouse,
         auto_check_update,
     );
+    if color_changed {
+        refresh_themed_icons(&app, &state);
+    }
 }
 
 #[tauri::command]
@@ -151,6 +159,17 @@ fn set_autostart(enabled: bool, app: AppHandle) -> bool {
     } else {
         manager.is_enabled().unwrap_or(false)
     }
+}
+
+#[tauri::command]
+fn merge_stats_json(
+    content: String,
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<MergeStatsResult, String> {
+    let res = state.store.merge_stats_json(&content)?;
+    let _ = app.emit_to("popover", "keytrace://popover-refresh", true);
+    Ok(res)
 }
 
 #[tauri::command]
@@ -303,19 +322,19 @@ fn open_mac_permission_settings() {
 }
 
 #[tauri::command]
-fn open_main_from_popover(app: AppHandle) {
-    if let Some(pop) = app.get_webview_window("popover") {
-        let _ = pop.hide();
-    }
+async fn open_main_from_popover(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<(), String> {
+    hide_popover_window(&app, &state);
     open_main_window(&app);
+    Ok(())
 }
 
 #[tauri::command]
-fn hide_popover(app: AppHandle, state: State<'_, Arc<AppState>>) {
-    if let Some(pop) = app.get_webview_window("popover") {
-        let _ = pop.hide();
-        state.popover_last_hidden_ms.store(now_ms(), Ordering::SeqCst);
-    }
+async fn hide_popover(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    hide_popover_window(&app, &state);
+    Ok(())
 }
 
 #[tauri::command]
@@ -325,94 +344,88 @@ fn quit_app(app: AppHandle, state: State<'_, Arc<AppState>>) {
     app.exit(0);
 }
 
-/// Generate a crisp 32x32 RGBA rounded-keycap icon tinted with the active accent color (Windows).
+/// Generate a crisp 64x64 RGBA icon tinted with the active accent color (Windows).
+/// Uses 5 pre-rendered anti-aliased semantic layer masks from `icon/icon.svg`:
+/// [top, light, dark1, dark2, logo(white)].
 #[cfg(not(target_os = "macos"))]
 fn render_themed_icon(r: u8, g: u8, b: u8) -> Image<'static> {
-    let size: u32 = 32;
-    let mut rgba = vec![0u8; (size * size * 4) as usize];
-    let cx = 15.5f32;
-    let cy = 15.5f32;
-    for y in 0..size {
-        for x in 0..size {
-            let fx = x as f32;
-            let fy = y as f32;
-            // Signed distance to rounded square (half-size 13.5, radius 6.5)
-            let qx = (fx - cx).abs() - 7.0;
-            let qy = (fy - cy).abs() - 7.0;
-            let sdf = (qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0)) - 6.5;
-            let alpha = (0.5 - sdf).clamp(0.0, 1.0);
-            if alpha <= 0.0 {
-                continue;
-            }
-            let dist = (fx - cx).hypot(fy - cy);
-            // Warm cream keycap base blended with concentric accent heat core
-            let mut pr = 247.0f32;
-            let mut pg = 243.0f32;
-            let mut pb = 236.0f32;
-            // Outer border subtle shade
-            if sdf > -1.4 {
-                pr = 216.0;
-                pg = 210.0;
-                pb = 200.0;
-            }
-            // Soft outer halo (r <= 10.5)
-            let halo = ((10.5 - dist) / 4.0).clamp(0.0, 1.0) * 0.42;
-            // Core heat dot (r <= 6.2)
-            let core = (6.2 - dist).clamp(0.0, 1.0);
-            let mix = (halo + core * (1.0 - halo)).clamp(0.0, 1.0);
-            let dr = (r as f32 * 0.86).min(255.0);
-            let dg = (g as f32 * 0.86).min(255.0);
-            let db = (b as f32 * 0.86).min(255.0);
-            let rr = pr + (r as f32 - pr) * mix;
-            let gg = pg + (g as f32 - pg) * mix;
-            let bb = pb + (b as f32 - pb) * mix;
-            // Deeper center point (r <= 3.2)
-            let center = (3.2 - dist).clamp(0.0, 1.0) * 0.45;
-            let idx = ((y * size + x) * 4) as usize;
-            rgba[idx] = (rr + (dr - rr) * center).round().clamp(0.0, 255.0) as u8;
-            rgba[idx + 1] = (gg + (dg - gg) * center).round().clamp(0.0, 255.0) as u8;
-            rgba[idx + 2] = (bb + (db - bb) * center).round().clamp(0.0, 255.0) as u8;
-            rgba[idx + 3] = (alpha * 255.0).round() as u8;
+    const SIZE: u32 = 64;
+    const MASKS: &[u8] = include_bytes!("../icons/tray_masks.bin");
+
+    let tr = r as f32;
+    let tg = g as f32;
+    let tb = b as f32;
+
+    // Derive 4-tone sculpted keycap shades matching the original #80cc28 proportions
+    let lr = tr + (255.0 - tr) * 0.60;
+    let lg = tg + (255.0 - tg) * 0.60;
+    let lb = tb + (255.0 - tb) * 0.60;
+
+    let luma = 0.299 * tr + 0.587 * tg + 0.114 * tb;
+    let d1r = (tr + (luma - tr) * 0.35) * 0.93;
+    let d1g = (tg + (luma - tg) * 0.35) * 0.93;
+    let d1b = (tb + (luma - tb) * 0.35) * 0.93;
+
+    let d2r = d1r * 0.76;
+    let d2g = d1g * 0.76;
+    let d2b = d1b * 0.76;
+
+    let px_count = (SIZE * SIZE) as usize;
+    let mut rgba = vec![0u8; px_count * 4];
+
+    for i in 0..px_count {
+        let base = i * 5;
+        let w_top = MASKS[base] as f32 / 255.0;
+        let w_light = MASKS[base + 1] as f32 / 255.0;
+        let w_dark1 = MASKS[base + 2] as f32 / 255.0;
+        let w_dark2 = MASKS[base + 3] as f32 / 255.0;
+        let w_logo = MASKS[base + 4] as f32 / 255.0;
+
+        let a_sum = w_top + w_light + w_dark1 + w_dark2 + w_logo;
+        if a_sum <= 1e-6 {
+            continue;
         }
+        let inv_a = 1.0 / a_sum;
+        let pr = (w_top * tr + w_light * lr + w_dark1 * d1r + w_dark2 * d2r + w_logo * 255.0) * inv_a;
+        let pg = (w_top * tg + w_light * lg + w_dark1 * d1g + w_dark2 * d2g + w_logo * 255.0) * inv_a;
+        let pb = (w_top * tb + w_light * lb + w_dark1 * d1b + w_dark2 * d2b + w_logo * 255.0) * inv_a;
+
+        let out = i * 4;
+        rgba[out] = pr.round().clamp(0.0, 255.0) as u8;
+        rgba[out + 1] = pg.round().clamp(0.0, 255.0) as u8;
+        rgba[out + 2] = pb.round().clamp(0.0, 255.0) as u8;
+        rgba[out + 3] = (a_sum.min(1.0) * 255.0).round().clamp(0.0, 255.0) as u8;
     }
-    Image::new_owned(rgba, size, size)
+
+    Image::new_owned(rgba, SIZE, SIZE)
 }
 
-/// Generate a crisp 36x36 (@2x Retina) monochrome template keycap icon for macOS menu bar.
-/// Uses pure black with anti-aliased alpha so macOS automatically tints it pure white/black.
+#[cfg(not(target_os = "macos"))]
+fn refresh_themed_icons(app: &AppHandle, state: &AppState) {
+    let (r, g, b) = state.store.accent_rgb();
+    let icon = render_themed_icon(r, g, b);
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let _ = tray.set_icon(Some(icon.clone()));
+    }
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_icon(icon);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn refresh_themed_icons(_app: &AppHandle, _state: &AppState) {}
+
+/// Generate a crisp 36x36 (@2x Retina) monochrome layered-opacity template keyboard icon for macOS menu bar.
+/// Uses pure black with layered alpha from `icon/keyboard.svg` so macOS automatically tints it pure white/black.
 #[cfg(target_os = "macos")]
 fn render_mac_template_icon() -> Image<'static> {
-    let size: u32 = 36;
-    let mut rgba = vec![0u8; (size * size * 4) as usize];
-    let cx = 17.5f32;
-    let cy = 17.5f32;
-    for y in 0..size {
-        for x in 0..size {
-            let fx = x as f32;
-            let fy = y as f32;
-            // Rounded square outline: outer half-size 12.6, corner radius 4.8, stroke 2.5px
-            let qx = (fx - cx).abs() - 7.8;
-            let qy = (fy - cy).abs() - 7.8;
-            let outer_sdf = (qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0)) - 4.8;
-            let outer_alpha = (0.5 - outer_sdf).clamp(0.0, 1.0);
-            let inner_alpha = (0.5 - (outer_sdf + 2.5)).clamp(0.0, 1.0);
-            let ring_alpha = (outer_alpha - inner_alpha).clamp(0.0, 1.0);
-
-            // Crisp center dot (radius 4.0)
-            let dist = (fx - cx).hypot(fy - cy);
-            let dot_alpha = (4.0 - dist + 0.5).clamp(0.0, 1.0);
-
-            let a = ring_alpha.max(dot_alpha);
-            if a > 0.0 {
-                let idx = ((y * size + x) * 4) as usize;
-                rgba[idx] = 0;
-                rgba[idx + 1] = 0;
-                rgba[idx + 2] = 0;
-                rgba[idx + 3] = (a * 255.0).round() as u8;
-            }
-        }
+    const SIZE: u32 = 36;
+    const ALPHA: &[u8] = include_bytes!("../icons/mac_tray_alpha.bin");
+    let mut rgba = vec![0u8; (SIZE * SIZE * 4) as usize];
+    for (i, &a) in ALPHA.iter().enumerate() {
+        rgba[i * 4 + 3] = a;
     }
-    Image::new_owned(rgba, size, size)
+    Image::new_owned(rgba, SIZE, SIZE)
 }
 
 #[cfg(target_os = "macos")]
@@ -495,30 +508,49 @@ fn position_popover_near_tray(app: &AppHandle, win: &tauri::WebviewWindow, rect:
     let _ = app.emit_to("popover", "keytrace://popover-anchor", PopoverAnchorPayload { edge, arrow_x });
 }
 
+fn hide_popover_window(app: &AppHandle, state: &Arc<AppState>) {
+    state.popover_visible.store(false, Ordering::SeqCst);
+    state.popover_last_hidden_ms.store(now_ms(), Ordering::SeqCst);
+    if let Some(pop) = app.get_webview_window("popover") {
+        let _ = pop.hide();
+    }
+}
+
 fn toggle_popover_window(app: &AppHandle, rect: Rect) {
-    if let Some(state) = app.try_state::<Arc<AppState>>() {
-        let last_hidden = state.popover_last_hidden_ms.load(Ordering::SeqCst);
-        if now_ms().saturating_sub(last_hidden) < 250 {
-            return;
-        }
+    let Some(state) = app.try_state::<Arc<AppState>>() else {
+        return;
+    };
+    let state = Arc::clone(state.inner());
+
+    let last_hidden = state.popover_last_hidden_ms.load(Ordering::SeqCst);
+    if now_ms().saturating_sub(last_hidden) < 250 {
+        return;
     }
 
     if let Some(win) = app.get_webview_window("popover") {
-        if win.is_visible().unwrap_or(false) {
-            let _ = win.hide();
-            if let Some(state) = app.try_state::<Arc<AppState>>() {
-                state.popover_last_hidden_ms.store(now_ms(), Ordering::SeqCst);
-            }
+        let is_vis = state.popover_visible.load(Ordering::SeqCst)
+            || win.is_visible().unwrap_or(false);
+        if is_vis {
+            hide_popover_window(app, &state);
             return;
         }
         position_popover_near_tray(app, &win, rect);
         let _ = win.show();
         let _ = win.set_focus();
+        state.popover_visible.store(true, Ordering::SeqCst);
         let _ = app.emit_to("popover", "keytrace://popover-refresh", true);
         return;
     }
 
-    if let Ok(win) = WebviewWindowBuilder::new(app, "popover", WebviewUrl::App("popover.html".into()))
+    if state
+        .popover_creating
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+
+    let build_res = WebviewWindowBuilder::new(app, "popover", WebviewUrl::App("popover.html".into()))
         .title("Keytrace Quick")
         .inner_size(POPOVER_W, POPOVER_H)
         .transparent(true)
@@ -528,12 +560,24 @@ fn toggle_popover_window(app: &AppHandle, rect: Rect) {
         .resizable(false)
         .shadow(false)
         .visible(false)
-        .build()
-    {
+        .build();
+
+    state.popover_creating.store(false, Ordering::SeqCst);
+
+    if let Ok(win) = build_res {
         position_popover_near_tray(app, &win, rect);
         let _ = win.show();
         let _ = win.set_focus();
+        state.popover_visible.store(true, Ordering::SeqCst);
     }
+}
+
+/// Spawn `toggle_popover_window` on a worker thread so `WebviewWindowBuilder::build()`
+/// never deadlocks WebView2 when invoked from Windows tray event handlers.
+fn spawn_toggle_popover_window(app: AppHandle, rect: Rect) {
+    std::thread::spawn(move || {
+        toggle_popover_window(&app, rect);
+    });
 }
 
 fn open_main_window(app: &AppHandle) {
@@ -545,6 +589,17 @@ fn open_main_window(app: &AppHandle) {
         return;
     }
 
+    let state = app.try_state::<Arc<AppState>>().map(|s| Arc::clone(s.inner()));
+    if let Some(ref st) = state {
+        if st
+            .main_creating
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return;
+        }
+    }
+
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Keytrace")
         .inner_size(1160.0, 760.0)
@@ -553,14 +608,31 @@ fn open_main_window(app: &AppHandle) {
         .decorations(true)
         .resizable(true);
 
-    if let Ok(win) = builder.build() {
+    let build_res = builder.build();
+    if let Some(ref st) = state {
+        st.main_creating.store(false, Ordering::SeqCst);
+    }
+
+    if let Ok(win) = build_res {
         #[cfg(not(target_os = "macos"))]
         {
-            let _ = win.set_icon(render_themed_icon(128, 204, 40));
+            let (r, g, b) = state
+                .as_ref()
+                .map(|st| st.store.accent_rgb())
+                .unwrap_or((128, 204, 40));
+            let _ = win.set_icon(render_themed_icon(r, g, b));
         }
         #[cfg(target_os = "macos")]
         let _ = win;
     }
+}
+
+/// Spawn `open_main_window` on a worker thread so `WebviewWindowBuilder::build()`
+/// never deadlocks WebView2 when invoked from Windows menu/event handlers.
+fn spawn_open_main_window(app: AppHandle) {
+    std::thread::spawn(move || {
+        open_main_window(&app);
+    });
 }
 
 fn calc_overlay_pos(app: &AppHandle, position: &str, w: i32, h: i32) -> (i32, i32) {
@@ -601,19 +673,28 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
         if app.get_webview_window("overlay").is_some() {
             state.osd_enabled.store(true, Ordering::SeqCst);
         } else {
-            let cfg = state.store.osd_config();
-            match WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
-                .title("Keytrace OSD")
-                .inner_size(560.0, 320.0)
-                .transparent(true)
-                .decorations(false)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .focusable(false)
-                .resizable(false)
-                .shadow(false)
-                .build()
+            if state
+                .overlay_creating
+                .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                .is_err()
             {
+                return;
+            }
+            let cfg = state.store.osd_config();
+            let build_res =
+                WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
+                    .title("Keytrace OSD")
+                    .inner_size(560.0, 320.0)
+                    .transparent(true)
+                    .decorations(false)
+                    .always_on_top(true)
+                    .skip_taskbar(true)
+                    .focusable(false)
+                    .resizable(false)
+                    .shadow(false)
+                    .build();
+            state.overlay_creating.store(false, Ordering::SeqCst);
+            match build_res {
                 Ok(win) => {
                     let _ = win.set_ignore_cursor_events(true);
                     reposition_overlay(app, &cfg.position);
@@ -643,10 +724,7 @@ fn handle_key_event(app: &AppHandle, state: &Arc<AppState>, ev: KeyPressEvent) {
     let added = state.store.add(ev.vk);
 
     let main_open = app.get_webview_window("main").is_some();
-    let popover_open = app
-        .get_webview_window("popover")
-        .map(|w| w.is_visible().unwrap_or(false))
-        .unwrap_or(false);
+    let popover_open = state.popover_visible.load(Ordering::Relaxed);
 
     if main_open || popover_open {
         let payload = TickPayload {
@@ -690,6 +768,10 @@ pub fn run() {
         osd_enabled: AtomicBool::new(false),
         quitting: AtomicBool::new(false),
         popover_last_hidden_ms: AtomicU64::new(0),
+        popover_visible: AtomicBool::new(false),
+        main_creating: AtomicBool::new(false),
+        popover_creating: AtomicBool::new(false),
+        overlay_creating: AtomicBool::new(false),
     });
 
     let background_only = std::env::args().any(|a| a == "--background");
@@ -698,7 +780,7 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            open_main_window(app);
+            spawn_open_main_window(app.clone());
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -715,6 +797,7 @@ pub fn run() {
             set_osd_config,
             toggle_osd,
             set_autostart,
+            merge_stats_json,
             open_data_folder,
             open_style_folder,
             open_fonts_folder,
@@ -771,7 +854,10 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             let tray_builder = tray_builder.icon_templated(render_mac_template_icon());
             #[cfg(not(target_os = "macos"))]
-            let tray_builder = tray_builder.icon(render_themed_icon(128, 204, 40));
+            let tray_builder = {
+                let (r, g, b) = state_for_setup.store.accent_rgb();
+                tray_builder.icon(render_themed_icon(r, g, b))
+            };
 
             let tray_builder = tray_builder
                 .menu(&menu)
@@ -785,15 +871,21 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        toggle_popover_window(tray.app_handle(), rect);
+                        spawn_toggle_popover_window(tray.app_handle().clone(), rect);
                     }
                 })
                 .on_menu_event(move |app, event| match event.id.as_ref() {
-                    "open" => open_main_window(app),
+                    "open" => spawn_open_main_window(app.clone()),
                     "osd" => {
                         let next = !state_menu.osd_enabled.load(Ordering::SeqCst);
-                        set_overlay_enabled(app, &state_menu, next);
-                        let _ = osd_item_clone.set_checked(next);
+                        let app_clone = app.clone();
+                        let state_clone = Arc::clone(&state_menu);
+                        let osd_item_bg = osd_item_clone.clone();
+                        std::thread::spawn(move || {
+                            set_overlay_enabled(&app_clone, &state_clone, next);
+                            let final_state = state_clone.osd_enabled.load(Ordering::SeqCst);
+                            let _ = osd_item_bg.set_checked(final_state);
+                        });
                     }
                     "autostart" => {
                         let manager = app.autolaunch();
@@ -837,12 +929,14 @@ pub fn run() {
     app.run(move |app_handle, event| match event {
         RunEvent::WindowEvent { label, event, .. } => match event {
             WindowEvent::Focused(false) if label == "popover" => {
-                if let Some(win) = app_handle.get_webview_window("popover") {
-                    let _ = win.hide();
-                    state_for_run
-                        .popover_last_hidden_ms
-                        .store(now_ms(), Ordering::SeqCst);
-                }
+                hide_popover_window(app_handle, &state_for_run);
+            }
+            WindowEvent::CloseRequested { api, .. } if label == "popover" => {
+                api.prevent_close();
+                hide_popover_window(app_handle, &state_for_run);
+            }
+            WindowEvent::Destroyed if label == "popover" => {
+                state_for_run.popover_visible.store(false, Ordering::SeqCst);
             }
             WindowEvent::Destroyed if label == "main" => {
                 set_mac_dock_visible(app_handle, false);

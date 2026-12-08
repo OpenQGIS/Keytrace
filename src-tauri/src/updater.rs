@@ -54,23 +54,44 @@ struct GhLatestRelease {
     assets: Vec<GhReleaseAsset>,
 }
 
-fn pick_platform_asset_url(assets: &[GhReleaseAsset]) -> Option<String> {
-    let want_ext = if cfg!(target_os = "macos") {
-        ".dmg"
-    } else if cfg!(windows) {
-        ".zip"
-    } else {
-        return None;
-    };
+#[cfg(windows)]
+fn is_portable_install() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("data").is_dir() || dir.join("style").is_dir()))
+        .unwrap_or(false)
+}
+
+fn find_asset_by_ext(assets: &[GhReleaseAsset], ext: &str) -> Option<String> {
     assets
         .iter()
         .find(|a| {
-            a.name.to_ascii_lowercase().ends_with(want_ext)
+            a.name.to_ascii_lowercase().ends_with(ext)
                 && ALLOWED_URL_PREFIXES
                     .iter()
                     .any(|p| a.browser_download_url.starts_with(p))
         })
         .map(|a| a.browser_download_url.clone())
+}
+
+fn pick_platform_asset_url(assets: &[GhReleaseAsset]) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        return find_asset_by_ext(assets, ".dmg");
+    }
+    #[cfg(windows)]
+    {
+        if is_portable_install() {
+            return find_asset_by_ext(assets, ".zip").or_else(|| find_asset_by_ext(assets, ".exe"));
+        } else {
+            return find_asset_by_ext(assets, ".exe").or_else(|| find_asset_by_ext(assets, ".zip"));
+        }
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let _ = assets;
+        None
+    }
 }
 
 fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {

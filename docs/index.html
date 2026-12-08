@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Keytrace Layout Studio · 键盘配列可视化编辑器</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
 :root{
   --bg:#F6F6F5;
@@ -158,6 +159,41 @@ header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px
   padding:8px 14px;border-radius:8px;background:#18181B;color:#FAFAFA;font-size:12.5px;font-weight:500;
   box-shadow:0 8px 24px rgba(0,0,0,.26);opacity:0;pointer-events:none;transition:all .16s}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.kt-top{fill:var(--accent)}
+.kt-light{fill:color-mix(in srgb,var(--accent) 42%,#fff)}
+.kt-dark1{fill:color-mix(in srgb,var(--accent) 68%,#777)}
+.kt-dark2{fill:color-mix(in srgb,var(--accent) 54%,#333)}
+.kt-logo{fill:#fff}
+.combo{position:relative}
+.combo-inp{padding-right:28px !important}
+.combo-arrow{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);border-radius:4px;font-size:11px;transition:transform .15s,color .12s}
+.combo-arrow:hover{color:var(--ink)}
+.combo.open .combo-arrow{transform:translateY(-50%) rotate(180deg);color:var(--accent-deep)}
+.combo-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);max-height:240px;overflow-y:auto;z-index:40;background:var(--card);border:1px solid var(--border-strong);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:4px;display:none}
+.combo.open .combo-menu{display:block}
+.combo-grp{padding:5px 8px 3px;font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.02em;user-select:none}
+.combo-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 8px;border-radius:5px;font-size:12.5px;color:var(--ink);text-align:left;cursor:pointer}
+.combo-opt .sub{font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+.combo-opt.hi,.combo-opt:hover{background:var(--plate)}
+.combo-opt.cur{background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
+.combo-empty{padding:10px 8px;font-size:12px;color:var(--muted);text-align:center}
+.split-wrap{position:relative;display:inline-flex}
+.split-btn{display:inline-flex;align-items:stretch;height:30px;border-radius:7px;background:var(--accent);border:1px solid var(--accent);overflow:hidden}
+.split-btn>button{height:100%;display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#142606;font-size:12.5px;font-weight:600;transition:filter .12s,background .12s}
+.split-btn>button:hover{background:rgba(0,0,0,.07)}
+.split-main{padding:0 9px 0 11px}
+.split-caret{font-size:10px;opacity:.75;transition:transform .15s}
+.split-wrap.open .split-caret{transform:rotate(180deg)}
+.split-div{width:1px;background:rgba(20,38,6,.18);margin:5px 0}
+.split-copy{width:30px;padding:0}
+.export-menu{position:absolute;right:0;top:calc(100% + 5px);min-width:196px;z-index:50;background:var(--card);border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.15);padding:4px;display:none}
+.split-wrap.open .export-menu{display:block}
+.export-item{width:100%;display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;font-size:12.5px;color:var(--ink);text-align:left;cursor:pointer;transition:background .1s}
+.export-item:hover{background:var(--plate)}
+.export-item svg{flex:none;color:var(--ink-2)}
+.export-item .ei-txt{display:flex;flex-direction:column;gap:1px}
+.export-item .ei-sub{font-size:10.5px;color:var(--muted)}
+.btn.icon-only{width:30px;padding:0;justify-content:center}
 </style>
 </head>
 <body>
@@ -165,11 +201,24 @@ header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px
   <header>
     <div class="h-left">
       <a class="brand" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener">
-        <svg viewBox="0 0 32 32" width="24" height="24" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="28" height="28" rx="7" fill="var(--accent)"/>
-          <rect x="6.5" y="6.5" width="19" height="15.5" rx="3.5" fill="rgba(255,255,255,.22)"/>
-          <rect x="9" y="9" width="14" height="10.5" rx="2.2" fill="#FFF"/>
-          <rect x="12" y="24.2" width="8" height="2" rx="1" fill="rgba(255,255,255,.55)"/>
+        <svg viewBox="0 0 512 512" width="24" height="24" aria-hidden="true">
+          <path class="kt-dark2" fill-rule="evenodd" d="m 361.14844,94.662109 -64.47071,229.828121 63.86133,165.67774 c 10.33166,-3.79001 18.97145,-11.95325 23.04688,-23.15039 L 487.38672,181.82812 c 2.84133,-7.80648 3.03519,-15.90988 1.03515,-23.33593 L 375.42969,99.859375 Z"/>
+          <path class="kt-dark1" fill-rule="evenodd" d="m 375.42969,99.859375 112.99218,58.630855 c -2.70925,-10.05742 -9.44284,-18.87225 -19.07031,-24.02539 L 371.70312,79.353516 Z"/>
+          <path class="kt-dark1" fill-rule="evenodd" d="m 164.45898,26.039062 c -4.82135,0.159366 -9.52463,1.22355 -13.88281,3.083985 l 1.29102,1.611328 5.54883,2.853516 -6.85743,8.101562 21.55274,14.773438 -54.43164,160.814449 -30.390628,44.96485 15.156248,10.41211 -63.019529,108.82031 c 2.802761,1.99845 5.922777,3.65722 9.322266,4.89453 L 333.9375,490.16992 c 8.96749,3.2639 18.32723,3.03336 26.60156,-0.002 L 296.67773,324.49023 361.14844,94.662109 179.04492,28.380859 c -4.82495,-1.756139 -9.76458,-2.501162 -14.58594,-2.341797 z"/>
+          <path class="kt-light" fill-rule="evenodd" d="M 150.57617 29.123047 C 147.08775 30.612205 143.82099 32.610999 140.89453 35.066406 C 135.8535 39.295998 131.81981 44.878593 129.39844 51.53125 L 25.597656 336.7207 C 23.233441 343.21633 22.702175 349.91646 23.742188 356.26172 L 23.742188 356.26367 C 25.386837 366.29464 30.959491 375.4379 39.425781 381.47461 L 102.44531 272.6543 L 87.289062 262.24219 L 117.67969 217.27734 L 172.11133 56.462891 L 150.55859 41.689453 L 157.41602 33.587891 L 151.86719 30.734375 L 150.57617 29.123047 z"/>
+          <path class="kt-top" fill-rule="evenodd" d="m 210.23503,20.584305 c -16.09747,-5.859 -33.01733,-4.376741 -47.12629,2.757069 l -12.53312,5.781089 1.29238,1.611405 c -7.78331,6.495842 -14.0084,15.087134 -17.73923,25.337511 L 76.490371,214.43157 c -11.251062,30.91204 4.577275,64.85602 35.489309,76.10708 l 158.36021,57.6384 c 30.91203,11.25106 64.85601,-4.57727 76.10707,-35.48931 l 57.6384,-158.3602 c 11.25106,-30.91203 -4.57809,-64.853772 -35.49013,-76.104833 z"/>
+          <g class="kt-logo" fill-rule="evenodd" transform="matrix(0.50297716,0,0,0.50297716,-294.122,260.22119)">
+            <path d="m 1020.9088,-411.81475 -104.30138,286.56561 139.79998,-68.75993 65.8489,-180.91821 z"/>
+            <path d="M 898.10672,-75.123803 867.84985,7.8425204 969.51063,44.844018 1032.4429,-128.06085 Z"/>
+            <path d="m 1046.4864,-132.4389 34.361,217.806182 73.7909,26.857718 -43.8779,-278.57995 z"/>
+            <rect width="121.31638" height="9.2711582" x="811.75922" y="-739.65216" transform="rotate(20)"/>
+            <rect width="121.31638" height="9.2711582" x="811.75922" y="-295.1181" transform="rotate(20)"/>
+            <rect width="99.668549" height="8.9548397" x="1031.1697" y="-295.1181" transform="rotate(20)"/>
+            <path d="m 1315.8779,-299.48699 -53.161,24.78941 26.438,12.35794 36.1776,-16.86875 z m -59.6071,27.79529 -15.5583,7.25494 26.438,12.35793 15.5583,-7.25494 z m -22.0019,10.25966 -5.2671,2.45606 9.4554,20.27709 22.2497,-10.37522 z"/>
+            <path d="m 1240.2617,-224.7925 -8.1898,3.81896 -4.0354,-8.65369 -3.7324,21.1612 14.422,30.92812 32.5482,22.79051 -47.7638,4.17832 1.3313,-15.20322 -16.9388,-36.32522 -389.74363,181.740472 -58.18708,-7.564254 44.89723,-20.935901 191.75746,-84.964977 157.43442,-73.17154 31.4599,1.90214 6.7237,-19.70749 23.9028,-11.14603 -1.798,-3.85587 15.5353,-7.24421 z"/>
+            <path d="m 1219.5085,-269.29787 -8.1898,3.819 4.0352,8.65367 -18.6096,-10.74293 -14.422,-30.92811 3.4631,-39.58273 -33.9027,33.90335 12.5019,8.75261 16.9388,36.32522 -389.74373,181.740441 -31.60738,49.436047 44.89723,-20.935901 188.34631,-92.280227 157.24957,-73.56798 18.7649,-25.32236 19.4187,7.51701 23.9028,-11.14604 1.798,3.85583 15.5353,-7.24421 z"/>
+            <rect width="44.814037" height="44.814037" x="-735.76624" y="-1154.6584" transform="rotate(110)"/>
+          </g>
         </svg>
         <h1>Keytrace</h1>
         <small>Layout Studio</small>
@@ -192,9 +241,30 @@ header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px
 
     <div class="h-right">
       <button class="btn" id="importBtn">导入 JSON / KLE</button>
-      <button class="btn" id="downloadBtn">下载 .json</button>
-      <button class="btn primary" id="copyBtn">复制 JSON（去软件粘贴）</button>
-      <a class="btn" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" title="返回 Keytrace GitHub 仓库" style="text-decoration:none"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
+      <div class="split-wrap" id="exportWrap">
+        <div class="split-btn">
+          <button type="button" class="split-main" id="exportMenuBtn" aria-haspopup="menu" aria-expanded="false">导出<span class="split-caret">▾</span></button>
+          <span class="split-div" aria-hidden="true"></span>
+          <button type="button" class="split-copy" id="copyBtn" title="一键复制 JSON（去软件粘贴）" aria-label="一键复制 JSON">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></svg>
+          </button>
+        </div>
+        <div class="export-menu" id="exportMenu" role="menu">
+          <button type="button" class="export-item" id="menuCopyBtn" role="menuitem">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></svg>
+            <span class="ei-txt"><span>复制 JSON</span><span class="ei-sub">打开 Keytrace 直接粘贴导入</span></span>
+          </button>
+          <button type="button" class="export-item" id="downloadBtn" role="menuitem">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0-2.8-2.8M8 10l2.8-2.8M2.5 12.5h11"/></svg>
+            <span class="ei-txt"><span>下载配置</span><span class="ei-sub">保存为 .json 配列文件</span></span>
+          </button>
+          <button type="button" class="export-item" id="submitPresetBtn" role="menuitem">
+            <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M513.7 816.8L321 703.6v320.2l192.7-207zM1024 0.2L0 444.7 341.2 629l670.9-611.2-569.2 665.8 390.7 211.5L1024 0.2z"/></svg>
+            <span class="ei-txt"><span>投稿配置</span><span class="ei-sub">自动复制并前往 GitHub 投稿</span></span>
+          </button>
+        </div>
+      </div>
+      <a class="btn icon-only" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" title="返回 Keytrace GitHub 仓库" aria-label="GitHub 仓库" style="text-decoration:none"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
       <div class="seg" id="themeSeg">
         <button data-val="auto" class="on">自动</button>
         <button data-val="light">浅</button>
@@ -261,16 +331,37 @@ header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px
         </div>
         <div class="field">
           <label>Keytrace 键位 ID（双 B / 分裂空格直接选相同 ID）</label>
-          <select class="sel" id="keyIdSel"></select>
+          <div class="combo" id="keyIdCombo">
+            <input type="text" class="inp combo-inp" id="keyIdInp" placeholder="输入搜索键位 ID，或点击选择..." autocomplete="off" spellcheck="false">
+            <button type="button" class="combo-arrow" id="keyIdToggle" tabindex="-1" aria-label="展开键位列表">▾</button>
+            <div class="combo-menu" id="keyIdMenu" role="listbox"></div>
+          </div>
+        </div>
+        <div class="field">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <label style="margin:0">自定义键帽显示（文字 / SVG，留空默认）</label>
+            <button type="button" class="btn" id="uploadSvgBtn" style="height:22px;padding:0 7px;font-size:11px" title="选择本地 .svg 文件作为键帽图标">上传 SVG</button>
+            <input type="file" id="svgFileInp" accept=".svg,image/svg+xml" hidden>
+          </div>
+          <input type="text" class="inp" id="inpLabel" placeholder="例如：?、截图，或粘贴 &lt;svg&gt;...&lt;/svg&gt;" autocomplete="off" spellcheck="false">
         </div>
         <div class="grid2">
           <div class="field"><label>X (u)</label><input type="number" step="0.25" class="inp" id="inpX"></div>
           <div class="field"><label>Y (u)</label><input type="number" step="0.25" class="inp" id="inpY"></div>
-          <div class="field"><label>宽度 W (u)</label><input type="number" step="0.25" min="0.5" max="10" class="inp" id="inpW"></div>
-          <div class="field"><label>高度 H (u)</label><input type="number" step="0.25" min="0.5" max="4" class="inp" id="inpH"></div>
+        </div>
+      </div>
+
+      <!-- Size (works for single OR multi-select!) -->
+      <div class="sec" id="sizeSec" style="display:none">
+        <div class="sec-title">
+          <span id="sizeTitle">尺寸 W / H</span>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>宽度 W (u)</label><input type="number" step="0.25" min="0.25" max="10" class="inp" id="inpW" placeholder="多值"></div>
+          <div class="field"><label>高度 H (u)</label><input type="number" step="0.25" min="0.25" max="4" class="inp" id="inpH" placeholder="多值"></div>
         </div>
         <div class="field">
-          <label>常用键帽宽度</label>
+          <label>常用宽度</label>
           <div class="chip-row" id="widthChips">
             <button class="chip-btn" data-w="1">1u</button>
             <button class="chip-btn" data-w="1.25">1.25u</button>
@@ -280,6 +371,17 @@ header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px
             <button class="chip-btn" data-w="2.25">2.25u</button>
             <button class="chip-btn" data-w="2.75">2.75u</button>
             <button class="chip-btn" data-w="6.25">6.25u</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>常用高度</label>
+          <div class="chip-row" id="heightChips">
+            <button class="chip-btn" data-h="0.5">0.5u</button>
+            <button class="chip-btn" data-h="0.75">0.75u</button>
+            <button class="chip-btn" data-h="1">1u</button>
+            <button class="chip-btn" data-h="1.25">1.25u</button>
+            <button class="chip-btn" data-h="1.5">1.5u</button>
+            <button class="chip-btn" data-h="2">2u</button>
           </div>
         </div>
       </div>

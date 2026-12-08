@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Keytrace 配列预设库 · 全部内置与社区键盘布局</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
 :root{
   --bg:#F8F7F4;
@@ -76,11 +77,20 @@ header{position:sticky;top:0;z-index:30;min-height:56px;padding:10px 24px;backgr
 
 /* main container */
 main{max-width:1520px;margin:0 auto;padding:22px 24px 48px}
-.filter-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
-.search-inp{flex:1 1 280px;max-width:460px;height:36px;padding:0 12px;border-radius:8px;background:var(--card);
-  border:1px solid var(--border-strong);font-size:13px;color:var(--ink)}
-.search-inp:focus{outline:none;border-color:var(--accent)}
-.tags{display:flex;flex-wrap:wrap;gap:6px}
+.filter-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:20px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}
+.search-box{flex:none;display:inline-flex;align-items:center;width:32px;height:32px;border-radius:999px;background:var(--card);
+  border:1px solid var(--border-strong);overflow:hidden;transition:width .22s cubic-bezier(.4,0,.2,1),border-color .15s,box-shadow .15s}
+.search-box:hover{border-color:var(--ink-2)}
+.search-box.open{width:260px;max-width:52vw;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.search-toggle{flex:none;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink-2);border-radius:999px;transition:color .12s}
+.search-box:hover .search-toggle,.search-box.open .search-toggle{color:var(--ink)}
+.search-inp{flex:1 1 auto;min-width:0;width:0;height:100%;opacity:0;border:none;background:transparent;font-size:12.5px;color:var(--ink);padding:0;pointer-events:none;transition:opacity .14s}
+.search-inp:focus{outline:none}
+.search-box.open .search-inp{width:100%;opacity:1;padding:0 2px;pointer-events:auto}
+.search-clear{flex:none;width:0;height:26px;opacity:0;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:15px;border-radius:999px;overflow:hidden;pointer-events:none;transition:opacity .14s,color .12s}
+.search-box.open .search-clear{width:26px;margin-right:3px;opacity:1;pointer-events:auto}
+.search-clear:hover{color:var(--ink)}
 .chip{height:30px;padding:0 11px;border-radius:7px;font-size:12px;font-weight:500;
   background:var(--card);border:1px solid var(--border);color:var(--ink-2);transition:all .12s}
 .chip:hover{border-color:var(--border-strong);color:var(--ink)}
@@ -91,18 +101,21 @@ main{max-width:1520px;margin:0 auto;padding:22px 24px 48px}
 .card{break-inside:avoid;margin-bottom:18px;background:var(--card);border:1px solid var(--border);border-radius:12px;
   padding:14px;display:flex;flex-direction:column;gap:10px;transition:border-color .14s,box-shadow .14s}
 .card:hover{border-color:var(--border-strong);box-shadow:0 8px 24px rgba(0,0,0,.07)}
-.preview{background:var(--plate);border:1px solid var(--border);border-radius:9px;padding:12px;
+.preview{position:relative;background:var(--plate);border:1px solid var(--border);border-radius:9px;padding:24px 12px 20px;
   display:flex;align-items:center;justify-content:center;min-height:110px;cursor:zoom-in;transition:border-color .14s}
 .preview:hover{border-color:var(--accent)}
 .preview svg{width:100%;height:auto;max-height:210px;display:block}
+.preview-badge{position:absolute;top:7px;right:8px;pointer-events:none}
+.preview-author{position:absolute;bottom:5px;right:9px;font-size:11px;color:var(--muted);pointer-events:none;line-height:1.2}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.head-tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;max-width:58%}
 .title{font-size:14.5px;font-weight:650;color:var(--ink);line-height:1.3}
 .model{font-size:11.5px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;margin-top:2px}
-.meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.tag{font-size:11px;padding:2px 7px;border-radius:5px;background:var(--plate);border:1px solid var(--border);color:var(--muted)}
+.tag{font-size:11px;padding:2px 7px;border-radius:5px;background:var(--card);border:1px solid var(--border);color:var(--muted);white-space:nowrap}
 .author{font-size:11.5px;color:var(--muted)}
 .actions{display:flex;gap:7px;padding-top:6px;border-top:1px solid var(--border)}
-.actions .btn{flex:1 1 auto;height:30px;font-size:12px}
+.actions .btn{flex:1 1 auto;height:30px;font-size:12px;background:var(--plate);border-color:var(--border)}
+.actions .btn:hover{border-color:var(--border-strong);background:var(--plate);filter:brightness(.97)}
 
 .empty{padding:64px 16px;text-align:center;color:var(--muted);font-size:13.5px}
 footer{max-width:1520px;margin:0 auto;padding:0 24px 32px;display:flex;align-items:center;justify-content:space-between;
@@ -130,17 +143,36 @@ footer a{color:var(--accent-deep)}
 .lb-zoom-bar button{width:22px;height:22px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
 .lb-zoom-bar button:hover{background:var(--plate);color:var(--ink)}
 .lb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.kt-top{fill:var(--accent)}
+.kt-light{fill:color-mix(in srgb,var(--accent) 42%,#fff)}
+.kt-dark1{fill:color-mix(in srgb,var(--accent) 68%,#777)}
+.kt-dark2{fill:color-mix(in srgb,var(--accent) 54%,#333)}
+.kt-logo{fill:#fff}
+.btn.icon-only{width:30px;padding:0;justify-content:center}
 </style>
 </head>
 <body>
 <header>
   <div class="h-left">
     <a class="brand" href="index.html">
-      <svg viewBox="0 0 32 32" width="24" height="24" fill="none" aria-hidden="true">
-        <rect x="2" y="2" width="28" height="28" rx="7" fill="var(--accent)"/>
-        <rect x="6.5" y="6.5" width="19" height="15.5" rx="3.5" fill="rgba(255,255,255,.22)"/>
-        <rect x="9" y="9" width="14" height="10.5" rx="2.2" fill="#FFF"/>
-        <rect x="12" y="24.2" width="8" height="2" rx="1" fill="rgba(255,255,255,.55)"/>
+      <svg viewBox="0 0 512 512" width="24" height="24" aria-hidden="true">
+        <path class="kt-dark2" fill-rule="evenodd" d="m 361.14844,94.662109 -64.47071,229.828121 63.86133,165.67774 c 10.33166,-3.79001 18.97145,-11.95325 23.04688,-23.15039 L 487.38672,181.82812 c 2.84133,-7.80648 3.03519,-15.90988 1.03515,-23.33593 L 375.42969,99.859375 Z"/>
+        <path class="kt-dark1" fill-rule="evenodd" d="m 375.42969,99.859375 112.99218,58.630855 c -2.70925,-10.05742 -9.44284,-18.87225 -19.07031,-24.02539 L 371.70312,79.353516 Z"/>
+        <path class="kt-dark1" fill-rule="evenodd" d="m 164.45898,26.039062 c -4.82135,0.159366 -9.52463,1.22355 -13.88281,3.083985 l 1.29102,1.611328 5.54883,2.853516 -6.85743,8.101562 21.55274,14.773438 -54.43164,160.814449 -30.390628,44.96485 15.156248,10.41211 -63.019529,108.82031 c 2.802761,1.99845 5.922777,3.65722 9.322266,4.89453 L 333.9375,490.16992 c 8.96749,3.2639 18.32723,3.03336 26.60156,-0.002 L 296.67773,324.49023 361.14844,94.662109 179.04492,28.380859 c -4.82495,-1.756139 -9.76458,-2.501162 -14.58594,-2.341797 z"/>
+        <path class="kt-light" fill-rule="evenodd" d="M 150.57617 29.123047 C 147.08775 30.612205 143.82099 32.610999 140.89453 35.066406 C 135.8535 39.295998 131.81981 44.878593 129.39844 51.53125 L 25.597656 336.7207 C 23.233441 343.21633 22.702175 349.91646 23.742188 356.26172 L 23.742188 356.26367 C 25.386837 366.29464 30.959491 375.4379 39.425781 381.47461 L 102.44531 272.6543 L 87.289062 262.24219 L 117.67969 217.27734 L 172.11133 56.462891 L 150.55859 41.689453 L 157.41602 33.587891 L 151.86719 30.734375 L 150.57617 29.123047 z"/>
+        <path class="kt-top" fill-rule="evenodd" d="m 210.23503,20.584305 c -16.09747,-5.859 -33.01733,-4.376741 -47.12629,2.757069 l -12.53312,5.781089 1.29238,1.611405 c -7.78331,6.495842 -14.0084,15.087134 -17.73923,25.337511 L 76.490371,214.43157 c -11.251062,30.91204 4.577275,64.85602 35.489309,76.10708 l 158.36021,57.6384 c 30.91203,11.25106 64.85601,-4.57727 76.10707,-35.48931 l 57.6384,-158.3602 c 11.25106,-30.91203 -4.57809,-64.853772 -35.49013,-76.104833 z"/>
+        <g class="kt-logo" fill-rule="evenodd" transform="matrix(0.50297716,0,0,0.50297716,-294.122,260.22119)">
+          <path d="m 1020.9088,-411.81475 -104.30138,286.56561 139.79998,-68.75993 65.8489,-180.91821 z"/>
+          <path d="M 898.10672,-75.123803 867.84985,7.8425204 969.51063,44.844018 1032.4429,-128.06085 Z"/>
+          <path d="m 1046.4864,-132.4389 34.361,217.806182 73.7909,26.857718 -43.8779,-278.57995 z"/>
+          <rect width="121.31638" height="9.2711582" x="811.75922" y="-739.65216" transform="rotate(20)"/>
+          <rect width="121.31638" height="9.2711582" x="811.75922" y="-295.1181" transform="rotate(20)"/>
+          <rect width="99.668549" height="8.9548397" x="1031.1697" y="-295.1181" transform="rotate(20)"/>
+          <path d="m 1315.8779,-299.48699 -53.161,24.78941 26.438,12.35794 36.1776,-16.86875 z m -59.6071,27.79529 -15.5583,7.25494 26.438,12.35793 15.5583,-7.25494 z m -22.0019,10.25966 -5.2671,2.45606 9.4554,20.27709 22.2497,-10.37522 z"/>
+          <path d="m 1240.2617,-224.7925 -8.1898,3.81896 -4.0354,-8.65369 -3.7324,21.1612 14.422,30.92812 32.5482,22.79051 -47.7638,4.17832 1.3313,-15.20322 -16.9388,-36.32522 -389.74363,181.740472 -58.18708,-7.564254 44.89723,-20.935901 191.75746,-84.964977 157.43442,-73.17154 31.4599,1.90214 6.7237,-19.70749 23.9028,-11.14603 -1.798,-3.85587 15.5353,-7.24421 z"/>
+          <path d="m 1219.5085,-269.29787 -8.1898,3.819 4.0352,8.65367 -18.6096,-10.74293 -14.422,-30.92811 3.4631,-39.58273 -33.9027,33.90335 12.5019,8.75261 16.9388,36.32522 -389.74373,181.740441 -31.60738,49.436047 44.89723,-20.935901 188.34631,-92.280227 157.24957,-73.56798 18.7649,-25.32236 19.4187,7.51701 23.9028,-11.14604 1.798,3.85583 15.5353,-7.24421 z"/>
+          <rect width="44.814037" height="44.814037" x="-735.76624" y="-1154.6584" transform="rotate(110)"/>
+        </g>
       </svg>
       <h1>Keytrace</h1>
       <small>配列预设库</small>
@@ -149,8 +181,8 @@ footer a{color:var(--accent-deep)}
   </div>
   <div class="h-right">
     <a class="btn" href="index.html">可视化编辑器</a>
-    <a class="btn primary" id="submitBtn" href="https://github.com/OpenQGIS/Keytrace/issues/new?labels=preset&title=%5B%E9%A2%84%E8%AE%BE%E6%8A%95%E7%A8%BF%5D%20" target="_blank" rel="noopener">＋ 投稿配列到 GitHub</a>
-    <a class="btn" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" title="返回 Keytrace GitHub 仓库" style="text-decoration:none"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
+    <a class="btn primary" id="submitBtn" href="https://github.com/OpenQGIS/Keytrace/issues/new?labels=preset&title=%5B%E9%A2%84%E8%AE%BE%E6%8A%95%E7%A8%BF%5D%20" target="_blank" rel="noopener"><svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M513.7 816.8L321 703.6v320.2l192.7-207zM1024 0.2L0 444.7 341.2 629l670.9-611.2-569.2 665.8 390.7 211.5L1024 0.2z"/></svg>投稿配列</a>
+    <a class="btn icon-only" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" title="返回 Keytrace GitHub 仓库" aria-label="GitHub 仓库" style="text-decoration:none"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     <div class="seg" id="themeSeg">
       <button data-theme="auto" class="on">自动</button>
       <button data-theme="light">浅</button>
@@ -161,8 +193,14 @@ footer a{color:var(--accent-deep)}
 
 <main>
   <div class="filter-bar">
-    <input class="search-inp" id="searchInp" placeholder="搜索品牌、型号、配列名（如 MK8 / Alice / MacBook / 87 / 分体）...">
     <div class="tags" id="tagBar"></div>
+    <div class="search-box" id="searchBox">
+      <button type="button" class="search-toggle" id="searchToggle" title="搜索品牌、型号或配列名" aria-label="展开搜索">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.2" cy="7.2" r="4.6"/><path d="m10.8 10.8 3.2 3.2"/></svg>
+      </button>
+      <input class="search-inp" id="searchInp" placeholder="搜索品牌、型号、配列名..." autocomplete="off">
+      <button type="button" class="search-clear" id="searchClear" title="清空并收起" aria-label="清空并收起">×</button>
+    </div>
   </div>
   <div class="waterfall" id="grid"></div>
 </main>
@@ -194,7 +232,7 @@ footer a{color:var(--accent-deep)}
     <div class="lb-foot">
       <div style="display:flex;gap:5px;flex-wrap:wrap" id="lbTags"></div>
       <div style="display:flex;gap:8px">
-        <a class="btn primary" id="lbEditBtn" href="#">加载编辑</a>
+        <a class="btn" id="lbEditBtn" href="#"><svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M674.92049 167.601633l3.343673 3.176489 147.748572 147.748572a83.591837 83.591837 0 0 1 3.176489 114.896979l-3.155591 3.343674-431.083102 431.062204a83.591837 83.591837 0 0 1-54.355592 24.346122l-4.743837 0.125388H167.183673a62.693878 62.693878 0 0 1-62.589387-58.994939L104.489796 829.607184v-168.646531a83.591837 83.591837 0 0 1 21.232326-55.672163l3.260082-3.448163L560.044408 170.778122a83.591837 83.591837 0 0 1 114.876082-3.155591z m243.231347 639.414857a20.897959 20.897959 0 0 1 20.897959 20.897959v41.795918a20.897959 20.897959 0 0 1-20.897959 20.89796h-334.367347a20.897959 20.897959 0 0 1-20.897959-20.89796v-41.795918a20.897959 20.897959 0 0 1 20.897959-20.897959h334.367347zM500.924082 348.097306L188.081633 660.918857v147.748572l147.769469 0.020898 312.842449-312.842449-147.769469-147.790368z m417.227755 291.73551a20.897959 20.897959 0 0 1 20.897959 20.89796v41.795918a20.897959 20.897959 0 0 1-20.897959 20.897959h-167.183674a20.897959 20.897959 0 0 1-20.897959-20.897959v-41.795918a20.897959 20.897959 0 0 1 20.897959-20.89796h167.183674zM619.143837 229.877551L560.065306 288.97698l147.748572 147.748571 59.099428-59.078531L619.164735 229.877551z"/></svg>加载编辑</a>
         <button class="btn" id="lbCopyBtn">复制 JSON</button>
         <button class="btn" id="lbDownBtn">下载 .json</button>
       </div>
@@ -237,8 +275,45 @@ async function copyText(text) {
 const DISPLAY_LABEL = {
   LShift:"Shift", RShift:"Shift", LCtrl:"Ctrl", RCtrl:"Ctrl", LAlt:"Alt", RAlt:"Alt",
   LWin:"Win", RWin:"Win", Space:"Space", Left:"←", Right:"→", Up:"↑", Down:"↓",
-  NumLock:"Num", NumEnter:"Enter", Scroll:"ScrLk", Backspace:"Bksp", TouchID:"◎"
+  NumLock:"Num", NumEnter:"Enter", Scroll:"ScrLk", TouchID:"◎", Power:"Power"
 };
+const WIN_SVG_PATH = "M419.84 540.16v400.384L0 883.2v-342.528h419.84z m0-457.216v405.504H0V140.8l419.84-57.856z m604.16 457.216V1024L465.92 947.2v-406.528h558.08zM1024 0v488.448H465.92V76.8L1024 0z";
+const SVG_ALLOWED_TAGS = new Set(["svg","g","path","circle","rect","ellipse","line","polyline","polygon"]);
+const SVG_ALLOWED_ATTRS = new Set(["viewBox","d","x","y","width","height","rx","ry","cx","cy","r","x1","y1","x2","y2","points","fill","stroke","stroke-width","stroke-linecap","stroke-linejoin","fill-rule","clip-rule","transform","opacity"]);
+const DARK_COLOR_RE = /^(#000|#000000|#040000|black)$/i;
+
+function embedCustomSvg(raw, cx, cy, size, color) {
+  const s = String(raw || "").trim();
+  if (!/^<svg[\s>]/i.test(s)) return null;
+  try {
+    const doc = new DOMParser().parseFromString(s, "image/svg+xml");
+    if (doc.querySelector("parsererror")) return null;
+    const root = doc.documentElement;
+    if (!root || root.tagName.toLowerCase() !== "svg") return null;
+    const cleanNode = node => {
+      const tag = node.tagName.toLowerCase();
+      if (!SVG_ALLOWED_TAGS.has(tag)) return "";
+      let attrs = "";
+      let hasViewBox = false;
+      for (const a of Array.from(node.attributes)) {
+        const name = a.name, lname = name.toLowerCase();
+        if (tag === "svg" && (lname === "width" || lname === "height" || lname === "x" || lname === "y")) continue;
+        if (!SVG_ALLOWED_ATTRS.has(name) && !SVG_ALLOWED_ATTRS.has(lname)) continue;
+        let val = a.value.trim();
+        if (/javascript:|data:/i.test(val)) continue;
+        if ((lname === "fill" || lname === "stroke") && DARK_COLOR_RE.test(val)) val = color;
+        if (lname === "viewbox") hasViewBox = true;
+        attrs += ` ${lname === "viewbox" ? "viewBox" : name}="${escHtml(val)}"`;
+      }
+      if (tag === "svg") {
+        if (!hasViewBox) attrs += ` viewBox="0 0 24 24"`;
+        attrs += ` x="${(cx - size / 2).toFixed(1)}" y="${(cy - size / 2).toFixed(1)}" width="${size}" height="${size}" style="color:${color}"`;
+      }
+      return `<${tag}${attrs}>${Array.from(node.children).map(cleanNode).join("")}</${tag}>`;
+    };
+    return cleanNode(root);
+  } catch { return null; }
+}
 const dispLabel = id => id in DISPLAY_LABEL ? DISPLAY_LABEL[id] : (id.startsWith("Num") && id.length === 4 ? id.slice(3) : id);
 
 function parseRows(rows, gaps = {}) {
@@ -381,9 +456,22 @@ function renderSvg(keys) {
     const w = (k.w || 1) * S - gPad * 2, h = (k.h || 1) * S - gPad * 2;
     const x = k.x * S + gPad, y = k.y * S + gPad;
     const tf = k.r ? ` transform="rotate(${k.r} ${((k.rx || 0) * S).toFixed(1)} ${((k.ry || 0) * S).toFixed(1)})"` : "";
-    const txt = dispLabel(k.id);
-    const fs = txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
-    return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="5.5" fill="var(--key-fill)" stroke="var(--key-stroke)" stroke-width="2"/><text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="var(--key-text)" font-family="system-ui,sans-serif">${escHtml(txt)}</text></g>`;
+    const custom = typeof k.label === "string" ? k.label.trim() : "";
+    const txt = custom || dispLabel(k.id);
+    const fs = txt.length > 5 ? 8 : txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
+    const cx = x + w / 2, cy = y + h / 2;
+    let inner = "";
+    if (custom) {
+      inner = embedCustomSvg(custom, cx, cy, 13, "var(--key-text)")
+        || `<text x="${cx.toFixed(1)}" y="${(cy + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="var(--key-text)" font-family="system-ui,sans-serif">${escHtml(custom)}</text>`;
+    } else if (k.id === "Power") {
+      inner = `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(0.7)" fill="none" stroke="var(--key-text)" stroke-width="2.6" stroke-linecap="round"><path d="M0 -9v8"/><path d="M5.66 -5.66a8 8 0 1 1-11.32 0"/></g>`;
+    } else if (k.id === "LWin" || k.id === "RWin") {
+      inner = `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(0.0125) translate(-512 -512)" fill="var(--key-text)"><path d="${WIN_SVG_PATH}"/></g>`;
+    } else {
+      inner = `<text x="${cx.toFixed(1)}" y="${(cy + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="var(--key-text)" font-family="system-ui,sans-serif">${escHtml(txt)}</text>`;
+    }
+    return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="5.5" fill="var(--key-fill)" stroke="var(--key-stroke)" stroke-width="2"/>${inner}</g>`;
   }).join("");
   return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
 }
@@ -419,20 +507,20 @@ function renderGrid() {
     const tags = (item.tags || []).map(t => `<span class="tag">${escHtml(t)}</span>`).join("");
     const editUrl = `index.html?preset=${encodeURIComponent(item.editId || item.id)}`;
     return `<article class="card" data-pid="${escHtml(item.id)}">
-      <div class="preview">${preview}</div>
+      <div class="preview">
+        <span class="badge preview-badge">${item.keysCount || (payload ? payload.keys.length : "?")} 键</span>
+        ${preview}
+        ${item.author ? `<span class="preview-author">by ${escHtml(item.author)}</span>` : ""}
+      </div>
       <div class="head">
         <div>
           <div class="title">${escHtml(item.name)}</div>
           ${item.model ? `<div class="model">${escHtml(item.model)}</div>` : ""}
         </div>
-        <span class="badge">${item.keysCount || (payload ? payload.keys.length : "?")} 键</span>
-      </div>
-      <div class="meta">
-        <div style="display:flex;gap:5px;flex-wrap:wrap">${tags}</div>
-        ${item.author ? `<span class="author">by ${escHtml(item.author)}</span>` : ""}
+        <div class="head-tags">${tags}</div>
       </div>
       <div class="actions">
-        <a class="btn primary" href="${editUrl}">加载编辑</a>
+        <a class="btn" href="${editUrl}"><svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M674.92049 167.601633l3.343673 3.176489 147.748572 147.748572a83.591837 83.591837 0 0 1 3.176489 114.896979l-3.155591 3.343674-431.083102 431.062204a83.591837 83.591837 0 0 1-54.355592 24.346122l-4.743837 0.125388H167.183673a62.693878 62.693878 0 0 1-62.589387-58.994939L104.489796 829.607184v-168.646531a83.591837 83.591837 0 0 1 21.232326-55.672163l3.260082-3.448163L560.044408 170.778122a83.591837 83.591837 0 0 1 114.876082-3.155591z m243.231347 639.414857a20.897959 20.897959 0 0 1 20.897959 20.897959v41.795918a20.897959 20.897959 0 0 1-20.897959 20.89796h-334.367347a20.897959 20.897959 0 0 1-20.897959-20.89796v-41.795918a20.897959 20.897959 0 0 1 20.897959-20.897959h334.367347zM500.924082 348.097306L188.081633 660.918857v147.748572l147.769469 0.020898 312.842449-312.842449-147.769469-147.790368z m417.227755 291.73551a20.897959 20.897959 0 0 1 20.897959 20.89796v41.795918a20.897959 20.897959 0 0 1-20.897959 20.897959h-167.183674a20.897959 20.897959 0 0 1-20.897959-20.897959v-41.795918a20.897959 20.897959 0 0 1 20.897959-20.89796h167.183674zM619.143837 229.877551L560.065306 288.97698l147.748572 147.748571 59.099428-59.078531L619.164735 229.877551z"/></svg>加载编辑</a>
         <button class="btn" data-act="copy">复制 JSON</button>
         <button class="btn" data-act="download">下载 .json</button>
       </div>
@@ -535,7 +623,35 @@ $("lbDownBtn").onclick = () => {
   showToast(`已下载 ${a.download}`);
 };
 
-$("searchInp").oninput = e => { state.q = e.target.value; renderGrid(); };
+const searchBox = $("searchBox"), searchInp = $("searchInp");
+function openSearch() {
+  searchBox.classList.add("open");
+  setTimeout(() => searchInp.focus(), 40);
+}
+function closeSearch(clearText) {
+  if (clearText) {
+    searchInp.value = "";
+    if (state.q) { state.q = ""; renderGrid(); }
+  }
+  if (!searchInp.value.trim()) searchBox.classList.remove("open");
+}
+$("searchToggle").onclick = () => {
+  if (searchBox.classList.contains("open") && !searchInp.value.trim()) {
+    closeSearch(false);
+  } else {
+    openSearch();
+  }
+};
+$("searchClear").onmousedown = e => {
+  e.preventDefault();
+  closeSearch(true);
+  searchInp.blur();
+};
+searchInp.oninput = e => { state.q = e.target.value; renderGrid(); };
+searchInp.onblur = () => { if (!searchInp.value.trim()) searchBox.classList.remove("open"); };
+searchInp.onkeydown = e => {
+  if (e.key === "Escape") { closeSearch(true); searchInp.blur(); }
+};
 
 async function boot() {
   const builtins = BUILTINS.map(b => {

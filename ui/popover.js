@@ -220,6 +220,9 @@
   // Buttons
   $("footerOpenBtn").addEventListener("click", () => invoke && invoke("open_main_from_popover"));
   $("quitBtn").addEventListener("click", () => invoke && invoke("quit_app"));
+  if ($("closeBtn")) {
+    $("closeBtn").addEventListener("click", () => invoke && invoke("hide_popover"));
+  }
   $("permChip").addEventListener("click", () => invoke && invoke("open_mac_permission_settings"));
   $("osdBtn").addEventListener("click", async () => {
     if (!invoke) return;
@@ -233,6 +236,12 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && invoke) {
+      invoke("hide_popover");
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    if (invoke) {
       invoke("hide_popover");
     }
   });
