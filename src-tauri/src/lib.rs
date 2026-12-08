@@ -443,7 +443,7 @@ fn set_mac_dock_visible(app: &AppHandle, visible: bool) {
 fn set_mac_dock_visible(_app: &AppHandle, _visible: bool) {}
 
 const POPOVER_W: f64 = 328.0;
-const POPOVER_H: f64 = 496.0;
+const POPOVER_H: f64 = 462.0;
 
 #[derive(Debug, Clone, Serialize)]
 struct PopoverAnchorPayload {

@@ -185,13 +185,34 @@
       .join("");
   }
 
+  const PALETTE_ACCENTS = {
+    lime: "#80CC28",
+    terracotta: "#C85A32",
+    forest: "#2E7D5B",
+    slate: "#3B669C",
+    mono: "#52525B",
+  };
+
+  function applyThemeAndPalette() {
+    if (!snapshot) return;
+    const rawTheme = snapshot.theme || "auto";
+    const resolved = rawTheme === "auto"
+      ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : rawTheme;
+    document.documentElement.dataset.theme = resolved;
+    const pal = snapshot.palette || "lime";
+    const hex = pal === "custom" && snapshot.custom_color ? snapshot.custom_color : (PALETTE_ACCENTS[pal] || "#80CC28");
+    const r = document.documentElement.style;
+    r.setProperty("--accent", hex);
+    r.setProperty("--accent-hi", hex);
+    r.setProperty("--accent-lo", hex);
+    r.setProperty("--accent-soft", `color-mix(in srgb, ${hex} 22%, transparent)`);
+  }
+
   function renderStatus() {
     const needPerm = platformInfo.is_mac && !platformInfo.has_permission;
     $("statusDot").classList.toggle("warn", needPerm);
     $("permChip").classList.toggle("show", needPerm);
-    const osdOn = !!platformInfo.osd_enabled;
-    $("osdBtn").classList.toggle("active", osdOn);
-    $("osdBtn").title = osdOn ? "录屏按键浮层：已开启（点击关闭）" : "录屏按键浮层：已关闭（点击开启）";
   }
 
   async function refreshAll() {
@@ -203,6 +224,7 @@
       ]);
       snapshot = snap;
       platformInfo = info;
+      applyThemeAndPalette();
       renderStatus();
       render();
     } catch (e) {
@@ -226,15 +248,6 @@
     $("closeBtn").addEventListener("click", () => invoke && invoke("hide_popover"));
   }
   $("permChip").addEventListener("click", () => invoke && invoke("open_mac_permission_settings"));
-  $("osdBtn").addEventListener("click", async () => {
-    if (!invoke) return;
-    const next = !platformInfo.osd_enabled;
-    try {
-      const res = await invoke("toggle_osd", { enabled: next });
-      platformInfo.osd_enabled = !!res;
-      renderStatus();
-    } catch (_) {}
-  });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && invoke) {
@@ -260,11 +273,6 @@
 
     listen("keytrace://popover-refresh", () => {
       refreshAll();
-    });
-
-    listen("keytrace://osd-state", (ev) => {
-      platformInfo.osd_enabled = !!ev.payload;
-      renderStatus();
     });
 
     listen("keytrace://tick", (ev) => {

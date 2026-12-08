@@ -8,13 +8,43 @@
   :root {
     --arrow-x: 164px;
     --accent: #34d399;
+    --accent-hi: #6ee7b7;
+    --accent-lo: #10b981;
     --accent-soft: rgba(52, 211, 153, 0.16);
-    --bg: rgba(24, 29, 36, 0.90);
+    --panel-bg: linear-gradient(160deg, rgba(31, 38, 46, 0.94), rgba(20, 24, 30, 0.96));
+    --arrow-fill: rgba(28, 34, 41, 0.95);
     --bg-card: rgba(255, 255, 255, 0.055);
+    --card-border: rgba(255, 255, 255, 0.06);
     --border: rgba(255, 255, 255, 0.13);
     --text: #f3f6fa;
+    --text-strong: #ffffff;
     --text-muted: rgba(226, 232, 240, 0.60);
     --text-dim: rgba(226, 232, 240, 0.38);
+    --tab-bg: rgba(0, 0, 0, 0.24);
+    --tab-active: rgba(255, 255, 255, 0.12);
+    --track-bg: rgba(255, 255, 255, 0.08);
+    --keycap-bg: rgba(255, 255, 255, 0.09);
+    --keycap-border: rgba(255, 255, 255, 0.14);
+    --btn-bg: rgba(255, 255, 255, 0.075);
+    --btn-hover: rgba(255, 255, 255, 0.14);
+  }
+  :root[data-theme="light"] {
+    --panel-bg: linear-gradient(160deg, rgba(252, 252, 253, 0.96), rgba(244, 245, 247, 0.97));
+    --arrow-fill: rgba(250, 250, 252, 0.96);
+    --bg-card: rgba(0, 0, 0, 0.032);
+    --card-border: rgba(0, 0, 0, 0.06);
+    --border: rgba(0, 0, 0, 0.11);
+    --text: #18181b;
+    --text-strong: #09090b;
+    --text-muted: rgba(24, 24, 27, 0.62);
+    --text-dim: rgba(24, 24, 27, 0.38);
+    --tab-bg: rgba(0, 0, 0, 0.055);
+    --tab-active: #ffffff;
+    --track-bg: rgba(0, 0, 0, 0.075);
+    --keycap-bg: #ffffff;
+    --keycap-border: rgba(0, 0, 0, 0.12);
+    --btn-bg: rgba(0, 0, 0, 0.045);
+    --btn-hover: rgba(0, 0, 0, 0.085);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
@@ -67,11 +97,11 @@
     gap: 8px;
     padding: 11px 13px 10px;
     border-radius: 14px;
-    background: linear-gradient(160deg, rgba(31, 38, 46, 0.93), rgba(20, 24, 30, 0.95));
+    background: var(--panel-bg);
     backdrop-filter: blur(28px) saturate(160%);
     -webkit-backdrop-filter: blur(28px) saturate(160%);
     border: 1px solid var(--border);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     overflow: hidden;
   }
 
@@ -156,8 +186,8 @@
     gap: 3px;
     padding: 3px;
     border-radius: 9px;
-    background: rgba(0, 0, 0, 0.24);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--tab-bg);
+    border: 1px solid var(--card-border);
   }
   .tab {
     border: none;
@@ -172,9 +202,10 @@
   }
   .tab:hover { color: var(--text); }
   .tab.active {
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    background: var(--tab-active);
+    color: var(--text-strong);
     font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
 
   .stats-grid {
@@ -186,7 +217,7 @@
     padding: 9px 11px;
     border-radius: 10px;
     background: var(--bg-card);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--card-border);
   }
   .stat-label {
     font-size: 10.5px;
@@ -201,7 +232,7 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
-    color: #fff;
+    color: var(--text-strong);
     line-height: 1.15;
   }
   .stat-val.muted {
@@ -215,7 +246,7 @@
     padding: 8px 10px 7px;
     border-radius: 10px;
     background: var(--bg-card);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--card-border);
   }
   .section-head {
     display: flex;
@@ -235,14 +266,14 @@
     flex: 1;
     min-height: 2px;
     border-radius: 2px 2px 1px 1px;
-    background: rgba(52, 211, 153, 0.28);
+    background: var(--accent-soft);
     transition: height 0.2s ease, background 0.2s ease;
   }
   .spark-bar.hi {
-    background: linear-gradient(180deg, #6ee7b7, #10b981);
+    background: linear-gradient(180deg, var(--accent-hi), var(--accent-lo));
   }
   .spark-bar.empty {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--track-bg);
   }
 
   .top-box {
@@ -253,7 +284,7 @@
     padding: 9px 10px;
     border-radius: 10px;
     background: var(--bg-card);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--card-border);
     overflow: hidden;
   }
   .top-list {
@@ -281,9 +312,9 @@
     height: 20px;
     padding: 0 5px;
     border-radius: 5px;
-    background: rgba(255, 255, 255, 0.09);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #f8fafc;
+    background: var(--keycap-bg);
+    border: 1px solid var(--keycap-border);
+    color: var(--text-strong);
     font-size: 10.5px;
     font-weight: 600;
     overflow: hidden;
@@ -293,13 +324,13 @@
   .bar-track {
     height: 6px;
     border-radius: 99px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--track-bg);
     overflow: hidden;
   }
   .bar-fill {
     height: 100%;
     border-radius: 99px;
-    background: linear-gradient(90deg, #10b981, #6ee7b7);
+    background: linear-gradient(90deg, var(--accent-lo), var(--accent-hi));
     transition: width 0.2s ease;
   }
   .top-cnt {
@@ -320,8 +351,8 @@
     height: 31px;
     flex-shrink: 0;
     border-radius: 9px;
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    background: rgba(255, 255, 255, 0.075);
+    border: 1px solid var(--border);
+    background: var(--btn-bg);
     color: var(--text);
     font-size: 12px;
     font-weight: 500;
@@ -333,16 +364,16 @@
     transition: background 0.14s ease, border-color 0.14s ease;
   }
   .footer-btn:hover {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.22);
+    background: var(--btn-hover);
+    border-color: var(--border);
   }
 </style>
 </head>
 <body>
   <div class="wrap" id="wrap">
     <svg class="arrow" id="arrow" viewBox="0 0 18 9" fill="none">
-      <path d="M1 9 L9 1 L17 9 Z" fill="rgba(31, 38, 46, 0.94)"/>
-      <path d="M1 8.5 L9 1 L17 8.5" stroke="rgba(255, 255, 255, 0.16)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M1 9 L9 1 L17 9 Z" fill="var(--arrow-fill)"/>
+      <path d="M1 8.5 L9 1 L17 8.5" stroke="var(--border)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <div class="panel">
       <div class="header">
@@ -352,11 +383,6 @@
           <button class="perm-chip" id="permChip" title="点击打开输入监控权限设置">需授权</button>
         </div>
         <div class="actions">
-          <button class="icon-btn" id="osdBtn" title="录屏按键浮层：已关闭（点击开启）">
-            <svg viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true">
-              <path d="M191.936 895.936a64 64 0 0 1-64-64v-640a64 64 0 0 1 64-64h640a64 64 0 0 1 64 64v320h-64v-320h-640v640h320v64h-320zM576 640v192a64 64 0 0 0 64 64h192a64 64 0 0 0 64-64V640a64 64 0 0 0-64-64H640a64 64 0 0 0-64 64z"/>
-            </svg>
-          </button>
           <button class="icon-btn danger" id="quitBtn" title="退出 Keytrace">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2v10"/>
