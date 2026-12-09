@@ -803,10 +803,10 @@ function renderSettingsPreview() {
     }
     if (kind === "roller") {
       const isVert = k.dir === "v" || (k.dir !== "h" && h > w);
-      const lines = !isVert
-        ? [0.22, 0.36, 0.5, 0.64, 0.78].map(p => `<line x1="${(x + w * p).toFixed(1)}" y1="${(y + 3).toFixed(1)}" x2="${(x + w * p).toFixed(1)}" y2="${(y + h - 3).toFixed(1)}" stroke="${tc}" stroke-opacity="0.35" stroke-width="1.2"/>`).join("")
-        : [0.22, 0.36, 0.5, 0.64, 0.78].map(p => `<line x1="${(x + 3).toFixed(1)}" y1="${(y + h * p).toFixed(1)}" x2="${(x + w - 3).toFixed(1)}" y2="${(y + h * p).toFixed(1)}" stroke="${tc}" stroke-opacity="0.35" stroke-width="1.2"/>`).join("");
-      return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="7" fill="${fill}" stroke="var(--border-strong)" stroke-width="1.2"/>${lines}</g>`;
+      const lines = isVert
+        ? [0.22, 0.36, 0.5, 0.64, 0.78].map(p => `<line x1="${(x + w * p).toFixed(1)}" y1="${(y + 3).toFixed(1)}" x2="${(x + w * p).toFixed(1)}" y2="${(y + h - 3).toFixed(1)}" stroke="${tc}" stroke-opacity="0.28" stroke-width="1.1"/>`).join("")
+        : [0.22, 0.36, 0.5, 0.64, 0.78].map(p => `<line x1="${(x + 3).toFixed(1)}" y1="${(y + h * p).toFixed(1)}" x2="${(x + w - 3).toFixed(1)}" y2="${(y + h * p).toFixed(1)}" stroke="${tc}" stroke-opacity="0.28" stroke-width="1.1"/>`).join("");
+      return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3.5" fill="${fill}" stroke="var(--border-strong)" stroke-width="1"/>${lines}</g>`;
     }
     const txt = custom || (k.id === "Space" ? "" : (label(k.id) || ""));
     const fs = txt.length > 5 ? 8 : txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
@@ -1517,7 +1517,13 @@ function buildCalendar() {
 }
 function valueOf(dayKey) {
   const b = state.days[dayKey]; if (!b) return 0;
-  if (state.key) return Number((b.keys || {})[VK[state.key]] || 0);
+  if (state.key) {
+    const matched = layout && Array.isArray(layout.keys)
+      ? layout.keys.find(k => k.id === state.key)
+      : null;
+    if (matched) return keyHeatCount(matched, b.keys || {});
+    return Number((b.keys || {})[VK[state.key]] || 0);
+  }
   const effView = state.trackMouse ? state.heatView : "kb";
   if (effView === "mouse") return Number(b.mouse_total || 0);
   if (effView === "kb") return Number(b.total || 0);
@@ -1533,7 +1539,8 @@ function syncOvControls() {
   document.querySelectorAll("#heatRangeSeg button").forEach(x => x.classList.toggle("on", x.dataset.range === state.heatRange));
 }
 function effectiveOvPeriod() {
-  return state.heatRange === "day" ? "24h" : (state.heatRange === "7d" || state.heatRange === "30d") ? state.heatRange : "1y";
+  if (state.heatRange === "day") return state.key ? "7d" : "24h";
+  return (state.heatRange === "7d" || state.heatRange === "30d") ? state.heatRange : "1y";
 }
 
 function overviewSeries() {
@@ -1721,7 +1728,7 @@ function paintCalendar() {
   if (state.key) {
     $("keyChip").innerHTML = `<button class="chip" id="clearKey">${nameOf(state.key)} ×</button>`;
     $("clearKey").onclick = e => { e.stopPropagation(); state.key = null; paintHeat(); };
-    $("ovSub").textContent = period === "24h" ? "单键按每日汇总，24小时为全时段分布" : "单键统计趋势";
+    $("ovSub").textContent = state.heatRange === "day" ? "单键按每日汇总，已自动切换近 7 天趋势" : "单键统计趋势";
     $("ovSub").style.display = "";
   } else {
     $("keyChip").innerHTML = "";
