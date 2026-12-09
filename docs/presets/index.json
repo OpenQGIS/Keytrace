@@ -16,9 +16,9 @@
     "brand": "Generic / 通用客制化",
     "model": "Split 65% (69-Key)",
     "keysCount": 69,
-    "tags": ["分体", "65%", "紧凑", "分段空格", "人体工学"],
+    "tags": ["分体", "65%", "紧凑", "分段空格", "旋钮", "人体工学"],
     "author": "OpenQGIS",
-    "description": "标准 65% 水平真分体配列（5/T/G/B 处分离 1.75u、2.75u+2.75u 对称分段空格、独立方向键与右侧 Del/Home/PgUp/PgDn 功能列）",
+    "description": "标准 65% 水平真分体配列（6/T/G/B 处左右分离 1.75u、3.25u+3u 分段空格、右上角音量旋钮、独立方向键与右侧 Del/PgUp/PgDn 功能列）",
     "file": "split-65.json"
   }
 ]
