@@ -6,6 +6,36 @@ mod win;
 #[cfg(target_os = "macos")]
 mod mac;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
+
+type ProbeCallback = Box<dyn Fn(String) + Send + Sync>;
+static PROBE_ENABLED: AtomicBool = AtomicBool::new(false);
+static PROBE_CB: OnceLock<ProbeCallback> = OnceLock::new();
+
+pub fn set_probe_callback<F>(cb: F)
+where
+    F: Fn(String) + Send + Sync + 'static,
+{
+    let _ = PROBE_CB.set(Box::new(cb));
+}
+
+pub fn set_input_probe_enabled(enabled: bool) {
+    PROBE_ENABLED.store(enabled, Ordering::Relaxed);
+}
+
+pub(crate) fn is_input_probe_enabled() -> bool {
+    PROBE_ENABLED.load(Ordering::Relaxed)
+}
+
+pub(crate) fn emit_probe(line: String) {
+    if PROBE_ENABLED.load(Ordering::Relaxed) {
+        if let Some(cb) = PROBE_CB.get() {
+            cb(line);
+        }
+    }
+}
+
 pub(crate) fn fnv1a_64(bytes: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
     for &b in bytes {

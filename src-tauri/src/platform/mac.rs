@@ -1,4 +1,4 @@
-use super::{fnv1a_64, vendor_name};
+use super::{emit_probe, fnv1a_64, is_input_probe_enabled, vendor_name};
 use crate::keys::{
     is_modifier_vk, vk_to_osd_label, InputDeviceMeta, KeyPressEvent, ModifierTapTracker, Modifiers,
     MouseMoveBatch, TrackSample, MOUSE_HWHEEL_LEFT, MOUSE_HWHEEL_RIGHT, MOUSE_LEFT, MOUSE_MIDDLE,
@@ -66,7 +66,10 @@ extern "C" {
     fn IOHIDDeviceGetProperty(device: IOHIDDeviceRef, key: CFStringRef) -> CFTypeRef;
     fn IOHIDDeviceConformsTo(device: IOHIDDeviceRef, usage_page: u32, usage: u32) -> u8;
     fn IOHIDValueGetElement(value: IOHIDValueRef) -> *mut c_void;
+    fn IOHIDValueGetIntegerValue(value: IOHIDValueRef) -> isize;
     fn IOHIDElementGetDevice(element: *mut c_void) -> IOHIDDeviceRef;
+    fn IOHIDElementGetUsagePage(element: *mut c_void) -> u32;
+    fn IOHIDElementGetUsage(element: *mut c_void) -> u32;
 }
 
 extern "C" {
@@ -392,8 +395,23 @@ extern "C" fn hid_input_value_cb(
             return;
         }
         let state = &*(ctx as *const Mutex<ActiveHidDevices>);
-        if let Ok(mut guard) = state.lock() {
+        let dev_meta = if let Ok(mut guard) = state.lock() {
             guard.on_input_value(dev);
+            guard.cache.get(&(dev as usize)).map(|(_, m)| m.clone())
+        } else {
+            None
+        };
+        if is_input_probe_enabled() {
+            let up = IOHIDElementGetUsagePage(elem);
+            let u = IOHIDElementGetUsage(elem);
+            // Skip high-frequency X/Y cursor movement axes (0x01:0x30, 0x01:0x31)
+            if !(up == 0x01 && (u == 0x30 || u == 0x31)) {
+                let iv = IOHIDValueGetIntegerValue(value);
+                if iv != 0 {
+                    let dname = dev_meta.map(|m| m.name).unwrap_or_else(|| "unknown".into());
+                    emit_probe(format!("IOHID usagePage=0x{up:02X} usage=0x{u:02X} val={iv} dev={dname}"));
+                }
+            }
         }
     }
 }
@@ -658,6 +676,9 @@ where
                     CGEventType::LeftMouseDown => {
                         tap_clone.lock().unwrap().on_mouse_down();
                         let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
+                        if is_input_probe_enabled() {
+                            emit_probe(format!("CGEvent LeftMouseDown vk={MOUSE_LEFT} dev={}", dev.as_ref().map(|d| d.id.as_str()).unwrap_or("-")));
+                        }
                         cb_clone(KeyPressEvent {
                             vk: MOUSE_LEFT,
                             label: vk_to_osd_label(MOUSE_LEFT, true),
@@ -672,6 +693,9 @@ where
                     CGEventType::RightMouseDown => {
                         tap_clone.lock().unwrap().on_mouse_down();
                         let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
+                        if is_input_probe_enabled() {
+                            emit_probe(format!("CGEvent RightMouseDown vk={MOUSE_RIGHT} dev={}", dev.as_ref().map(|d| d.id.as_str()).unwrap_or("-")));
+                        }
                         cb_clone(KeyPressEvent {
                             vk: MOUSE_RIGHT,
                             label: vk_to_osd_label(MOUSE_RIGHT, true),
@@ -685,6 +709,10 @@ where
                     }
                     CGEventType::OtherMouseDown => {
                         let btn = event.get_integer_value_field(EventField::MOUSE_EVENT_BUTTON_NUMBER);
+                        let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
+                        if is_input_probe_enabled() {
+                            emit_probe(format!("CGEvent OtherMouseDown btn={btn} dev={}", dev.as_ref().map(|d| d.id.as_str()).unwrap_or("-")));
+                        }
                         let vk = match btn {
                             2 => MOUSE_MIDDLE,
                             3 => MOUSE_X1,
@@ -692,7 +720,6 @@ where
                             _ => return None,
                         };
                         tap_clone.lock().unwrap().on_mouse_down();
-                        let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
                         cb_clone(KeyPressEvent {
                             vk,
                             label: vk_to_osd_label(vk, true),
@@ -707,19 +734,29 @@ where
                     CGEventType::ScrollWheel => {
                         let delta1 = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_DELTA_AXIS_1);
                         let delta2 = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_DELTA_AXIS_2);
-                        let vk = if delta1 > 0 {
+                        let pt1 = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_1);
+                        let pt2 = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_2);
+                        let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
+                        if is_input_probe_enabled() {
+                            emit_probe(format!(
+                                "CGEvent ScrollWheel axis1={delta1} axis2={delta2} pt1={pt1} pt2={pt2} dev={}",
+                                dev.as_ref().map(|d| d.id.as_str()).unwrap_or("-")
+                            ));
+                        }
+                        let eff1 = if delta1 != 0 { delta1 } else { pt1 };
+                        let eff2 = if delta2 != 0 { delta2 } else { pt2 };
+                        let vk = if eff1 > 0 {
                             MOUSE_WHEEL_UP
-                        } else if delta1 < 0 {
+                        } else if eff1 < 0 {
                             MOUSE_WHEEL_DOWN
-                        } else if delta2 > 0 {
+                        } else if eff2 > 0 {
                             MOUSE_HWHEEL_LEFT
-                        } else if delta2 < 0 {
+                        } else if eff2 < 0 {
                             MOUSE_HWHEEL_RIGHT
                         } else {
                             return None;
                         };
                         tap_clone.lock().unwrap().on_mouse_down();
-                        let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
                         cb_clone(KeyPressEvent {
                             vk,
                             label: vk_to_osd_label(vk, true),
@@ -733,9 +770,13 @@ where
                     }
                     CGEventType::KeyDown => {
                         let code = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) as u16;
+                        let is_repeat =
+                            event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0;
+                        if is_input_probe_enabled() && !is_repeat {
+                            let dev_id = hid_for_tap.lock().ok().and_then(|g| g.last_keyboard.as_ref().map(|d| d.id.clone()));
+                            emit_probe(format!("CGEvent KeyDown mac_code=0x{code:02X} ({code}) dev={}", dev_id.as_deref().unwrap_or("-")));
+                        }
                         if let Some(vk) = mac_keycode_to_vk(code) {
-                            let is_repeat =
-                                event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0;
                             if !is_repeat {
                                 let is_mod = is_modifier_vk(vk);
                                 let count = pressed_clone.lock().unwrap().len();

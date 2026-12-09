@@ -3833,6 +3833,44 @@ if ($("clearTracksBtn")) {
     renderLabsTracks();
   };
 }
+const probeLines = [];
+function renderProbeLog() {
+  const el = $("labsProbeLog");
+  if (!el) return;
+  if (!probeLines.length) {
+    el.textContent = state.inputProbeOn
+      ? "探针已开启。请操作鼠标侧键、横向滚轮或特殊按键..."
+      : "探针未开启。打开右上角开关后，操作鼠标侧键、横向滚轮或特殊按键即可捕获原始代码。";
+    return;
+  }
+  el.textContent = probeLines.join("\n");
+  el.scrollTop = el.scrollHeight;
+}
+if ($("inputProbeSwitch")) {
+  $("inputProbeSwitch").onclick = async () => {
+    state.inputProbeOn = !state.inputProbeOn;
+    $("inputProbeSwitch").classList.toggle("on", state.inputProbeOn);
+    if (hasTauri()) await invoke("set_input_probe_enabled", { enabled: state.inputProbeOn }).catch(() => {});
+    renderProbeLog();
+  };
+}
+if ($("clearProbeBtn")) {
+  $("clearProbeBtn").onclick = () => {
+    probeLines.length = 0;
+    renderProbeLog();
+  };
+}
+if ($("copyProbeBtn")) {
+  $("copyProbeBtn").onclick = () => {
+    if (!probeLines.length) return;
+    navigator.clipboard?.writeText(probeLines.join("\n")).then(() => {
+      const b = $("copyProbeBtn");
+      const old = b.textContent;
+      b.textContent = "已复制";
+      setTimeout(() => { b.textContent = old; }, 1200);
+    }).catch(() => {});
+  };
+}
 
 async function loadInitial() {
   if (hasTauri()) {
@@ -3960,6 +3998,14 @@ async function loadInitial() {
     window.__TAURI__.event.listen("keytrace://osd-state", ({ payload }) => {
       state.osdEnabled = !!payload;
       syncOsdUI();
+    }).catch(() => {});
+    window.__TAURI__.event.listen("keytrace://input-probe", ({ payload }) => {
+      if (!state.inputProbeOn || !payload) return;
+      const now = new Date();
+      const ts = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0")}`;
+      probeLines.push(`${ts}  ${payload}`);
+      if (probeLines.length > 100) probeLines.shift();
+      renderProbeLog();
     }).catch(() => {});
   }
 })();
