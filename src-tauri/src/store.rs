@@ -97,6 +97,8 @@ impl Default for OsdConfig {
 pub struct StyleConfig {
     #[serde(default = "default_layout")]
     pub layout: String,
+    #[serde(default = "default_mouse_layout")]
+    pub mouse_layout: String, // "default" | custom SVG mouse ID in style/mice/
     #[serde(default = "default_lang")]
     pub lang: String, // "auto" | "zh-CN" | "zh-TW" | "en" | "ja" | "ko" | "de" | "fr" | "es"
     #[serde(default = "default_font")]
@@ -127,6 +129,7 @@ fn default_version() -> u32 { 2 }
 fn default_layout() -> String {
     if cfg!(target_os = "macos") { "78-mac".into() } else { "68".into() }
 }
+fn default_mouse_layout() -> String { "default".into() }
 fn default_lang() -> String { "auto".into() }
 fn parse_hex_rgb(hex: &str) -> Option<(u8, u8, u8)> {
     let s = hex.strip_prefix('#').unwrap_or(hex);
@@ -151,6 +154,7 @@ impl Default for StyleConfig {
     fn default() -> Self {
         Self {
             layout: default_layout(),
+            mouse_layout: default_mouse_layout(),
             lang: default_lang(),
             font: default_font(),
             theme: default_theme(),
@@ -223,6 +227,7 @@ pub struct Snapshot {
     pub device_id: String,
     pub device_name: String,
     pub layout: String,
+    pub mouse_layout: String,
     pub lang: String,
     pub font: String,
     pub theme: String,
@@ -338,6 +343,11 @@ impl Store {
         self.style_dir().join("layouts")
     }
 
+    /// Reserved directory for custom SVG mouse layouts (`style/mice/`).
+    pub fn mice_dir(&self) -> PathBuf {
+        self.style_dir().join("mice")
+    }
+
     pub fn add(self: &Arc<Self>, vk: u16) -> AddResult {
         let now = Local::now();
         let day = now.format("%Y-%m-%d").to_string();
@@ -373,6 +383,24 @@ impl Store {
         };
         self.schedule_flush();
         res
+    }
+
+    pub fn set_mouse_layout(&self, layout: &str) -> bool {
+        let ok = !layout.is_empty()
+            && layout.len() <= 48
+            && layout
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !ok {
+            return false;
+        }
+        let cfg = {
+            let mut guard = self.inner.lock().unwrap();
+            guard.style.mouse_layout = layout.to_string();
+            guard.style.clone()
+        };
+        let _ = write_json_atomic(&self.style_path, &cfg);
+        true
     }
 
     pub fn set_layout(&self, layout: &str) -> bool {
@@ -545,6 +573,7 @@ impl Store {
             device_id: guard.stats.device_id.clone(),
             device_name: guard.stats.device_name.clone(),
             layout: guard.style.layout.clone(),
+            mouse_layout: guard.style.mouse_layout.clone(),
             lang: guard.style.lang.clone(),
             font: guard.style.font.clone(),
             theme: guard.style.theme.clone(),

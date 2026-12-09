@@ -93,6 +93,11 @@ fn set_layout(layout: String, state: State<'_, Arc<AppState>>) -> bool {
     state.store.set_layout(&layout)
 }
 
+#[tauri::command]
+fn set_mouse_layout(layout: String, state: State<'_, Arc<AppState>>) -> bool {
+    state.store.set_mouse_layout(&layout)
+}
+
 fn osd_accent_hex(state: &AppState) -> String {
     let (r, g, b) = state.store.accent_rgb();
     format!("#{r:02X}{g:02X}{b:02X}")
@@ -336,6 +341,39 @@ fn load_custom_font(name: String, state: State<'_, Arc<AppState>>) -> Result<Vec
     }
     let path = state.store.fonts_dir().join(&name);
     std::fs::read(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_mice_folder(state: State<'_, Arc<AppState>>) {
+    let dir = state.store.mice_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    #[cfg(windows)]
+    let _ = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = Command::new("open").arg(&dir).spawn();
+}
+
+#[tauri::command]
+fn list_custom_mice(state: State<'_, Arc<AppState>>) -> Vec<(String, String)> {
+    let dir = state.store.mice_dir();
+    let mut out = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_file() {
+                let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+                if ext.eq_ignore_ascii_case("svg") || ext.eq_ignore_ascii_case("json") {
+                    if let (Some(stem), Ok(content)) = (
+                        p.file_stem().and_then(|s| s.to_str()),
+                        std::fs::read_to_string(&p),
+                    ) {
+                        out.push((stem.to_string(), content));
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 #[tauri::command]
@@ -1010,6 +1048,7 @@ pub fn run() {
             set_shortcut_recording,
             get_platform_info,
             set_layout,
+            set_mouse_layout,
             set_preferences,
             set_osd_config,
             toggle_osd,
@@ -1019,9 +1058,11 @@ pub fn run() {
             open_style_folder,
             open_fonts_folder,
             open_layouts_folder,
+            open_mice_folder,
             list_custom_fonts,
             load_custom_font,
             list_custom_layouts,
+            list_custom_mice,
             export_layout_template,
             save_custom_layout,
             open_mac_permission_settings,
