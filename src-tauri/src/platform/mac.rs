@@ -1,22 +1,72 @@
+use super::{fnv1a_64, vendor_name};
 use crate::keys::{
-    is_modifier_vk, vk_to_osd_label, KeyPressEvent, ModifierTapTracker, Modifiers, MOUSE_LEFT,
-    MOUSE_MIDDLE, MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
+    is_modifier_vk, vk_to_osd_label, InputDeviceMeta, KeyPressEvent, ModifierTapTracker, Modifiers,
+    MouseMoveBatch, TrackSample, MOUSE_HWHEEL_LEFT, MOUSE_HWHEEL_RIGHT, MOUSE_LEFT, MOUSE_MIDDLE,
+    MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
 };
 use crate::monitor::format_mac_hw_id;
-use core_foundation::runloop::{kCFRunLoopCommonModes, CFRunLoop};
-use core_graphics::display::{CGDirectDisplayID, CGDisplayBounds, CGGetActiveDisplayList};
+use core_foundation::array::{CFArray, CFArrayRef};
+use core_foundation::base::{kCFAllocatorDefault, CFAllocatorRef, CFType, CFTypeRef, TCFType};
+use core_foundation::dictionary::CFDictionary;
+use core_foundation::number::CFNumber;
+use core_foundation::runloop::{kCFRunLoopCommonModes, CFRunLoop, CFRunLoopRef};
+use core_foundation::string::{CFString, CFStringRef};
+use core_graphics::display::{
+    CGDirectDisplayID, CGDisplayBounds, CGGetActiveDisplayList, CGRect,
+};
 use core_graphics::event::{
     CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
     CGEventType, EventField,
 };
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{c_char, c_void};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+type IOHIDManagerRef = *mut c_void;
+type IOHIDDeviceRef = *mut c_void;
+type IOHIDValueRef = *mut c_void;
+type IOReturn = i32;
+type IOOptionBits = u32;
+const K_IOHID_OPTIONS_TYPE_NONE: IOOptionBits = 0;
+
+static TRACK_PATH_ENABLED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_track_path_enabled(enabled: bool) {
+    TRACK_PATH_ENABLED.store(enabled, Ordering::Relaxed);
+}
 
 #[link(name = "Carbon", kind = "framework")]
 extern "C" {
     fn IsSecureEventInputEnabled() -> u8;
+}
+
+#[link(name = "IOKit", kind = "framework")]
+extern "C" {
+    fn IOHIDManagerCreate(allocator: CFAllocatorRef, options: IOOptionBits) -> IOHIDManagerRef;
+    fn IOHIDManagerSetDeviceMatchingMultiple(manager: IOHIDManagerRef, multiple: CFArrayRef);
+    fn IOHIDManagerRegisterDeviceMatchingCallback(
+        manager: IOHIDManagerRef,
+        callback: extern "C" fn(*mut c_void, IOReturn, *mut c_void, IOHIDDeviceRef),
+        context: *mut c_void,
+    );
+    fn IOHIDManagerRegisterInputValueCallback(
+        manager: IOHIDManagerRef,
+        callback: extern "C" fn(*mut c_void, IOReturn, *mut c_void, IOHIDValueRef),
+        context: *mut c_void,
+    );
+    fn IOHIDManagerScheduleWithRunLoop(
+        manager: IOHIDManagerRef,
+        run_loop: CFRunLoopRef,
+        run_loop_mode: CFStringRef,
+    );
+    fn IOHIDManagerOpen(manager: IOHIDManagerRef, options: IOOptionBits) -> IOReturn;
+    fn IOHIDDeviceGetProperty(device: IOHIDDeviceRef, key: CFStringRef) -> CFTypeRef;
+    fn IOHIDDeviceConformsTo(device: IOHIDDeviceRef, usage_page: u32, usage: u32) -> u8;
+    fn IOHIDValueGetElement(value: IOHIDValueRef) -> *mut c_void;
+    fn IOHIDElementGetDevice(element: *mut c_void) -> IOHIDDeviceRef;
 }
 
 extern "C" {
@@ -26,6 +76,9 @@ extern "C" {
     fn CGDisplayModelNumber(display: CGDirectDisplayID) -> u32;
     fn CGDisplaySerialNumber(display: CGDirectDisplayID) -> u32;
     fn CGDisplayUnitNumber(display: CGDirectDisplayID) -> u32;
+    fn CGDisplayPixelsWide(display: CGDirectDisplayID) -> usize;
+    fn CGDisplayPixelsHigh(display: CGDirectDisplayID) -> usize;
+    fn CGDisplayIsBuiltin(display: CGDirectDisplayID) -> u32;
     fn sel_registerName(name: *const c_char) -> *mut c_void;
     fn objc_msgSend();
 }
@@ -170,18 +223,400 @@ fn modifier_flag_for_mac_code(code: u16) -> Option<CGEventFlags> {
     }
 }
 
-pub fn start_listener<F>(on_key: F)
+pub(crate) fn build_mac_device_meta(
+    vid: u32,
+    pid: u32,
+    product: &str,
+    location_id: u32,
+    serial: &str,
+    is_mouse: bool,
+) -> InputDeviceMeta {
+    let kind = if is_mouse { "mouse" } else { "keyboard" }.to_string();
+    let prefix = if is_mouse { "ms" } else { "kb" };
+    let clean_prod = product.trim();
+    let clean_serial = serial.trim();
+    let sig = format!(
+        "{prefix}:{vid:04X}:{pid:04X}:{location_id:08X}:{clean_serial}:{}",
+        clean_prod.to_ascii_uppercase()
+    );
+    let hash = fnv1a_64(sig.as_bytes());
+    let id = format!("{prefix}_{:08x}", (hash & 0xffff_ffff) as u32);
+
+    let vid_pid = if vid > 0 && pid > 0 {
+        format!("{vid:04X}:{pid:04X}")
+    } else {
+        String::new()
+    };
+
+    let name = if !clean_prod.is_empty() {
+        if !vid_pid.is_empty() {
+            format!("{clean_prod} ({vid_pid})")
+        } else {
+            clean_prod.to_string()
+        }
+    } else if !vid_pid.is_empty() {
+        let vid_hex = format!("{vid:04X}");
+        match vendor_name(&vid_hex) {
+            Some(brand) => format!("{brand} ({vid_pid})"),
+            None => format!("{} ({vid_pid})", if is_mouse { "Mouse" } else { "Keyboard" }),
+        }
+    } else {
+        format!("{} ({})", if is_mouse { "Mouse" } else { "Keyboard" }, &id[3..7])
+    };
+
+    InputDeviceMeta {
+        id,
+        kind,
+        name,
+        vid_pid,
+    }
+}
+
+unsafe fn hid_prop_u32(device: IOHIDDeviceRef, key: &str) -> u32 {
+    let cf_key = CFString::new(key);
+    let ptr = IOHIDDeviceGetProperty(device, cf_key.as_concrete_TypeRef());
+    if ptr.is_null() {
+        return 0;
+    }
+    let val = CFType::wrap_under_get_rule(ptr);
+    val.downcast::<CFNumber>()
+        .and_then(|n| n.to_i64())
+        .map(|v| v as u32)
+        .unwrap_or(0)
+}
+
+unsafe fn hid_prop_string(device: IOHIDDeviceRef, key: &str) -> String {
+    let cf_key = CFString::new(key);
+    let ptr = IOHIDDeviceGetProperty(device, cf_key.as_concrete_TypeRef());
+    if ptr.is_null() {
+        return String::new();
+    }
+    let val = CFType::wrap_under_get_rule(ptr);
+    val.downcast::<CFString>()
+        .map(|s| s.to_string())
+        .unwrap_or_default()
+}
+
+#[derive(Default)]
+struct ActiveHidDevices {
+    cache: HashMap<usize, (bool, InputDeviceMeta)>,
+    last_keyboard: Option<InputDeviceMeta>,
+    last_mouse: Option<InputDeviceMeta>,
+}
+
+impl ActiveHidDevices {
+    unsafe fn resolve_device(&mut self, dev: IOHIDDeviceRef) -> Option<(bool, InputDeviceMeta)> {
+        if dev.is_null() {
+            return None;
+        }
+        let key = dev as usize;
+        if let Some(entry) = self.cache.get(&key) {
+            return Some(entry.clone());
+        }
+        let is_mouse = IOHIDDeviceConformsTo(dev, 0x01, 0x02) != 0
+            || IOHIDDeviceConformsTo(dev, 0x01, 0x01) != 0;
+        let is_kb = IOHIDDeviceConformsTo(dev, 0x01, 0x06) != 0
+            || IOHIDDeviceConformsTo(dev, 0x01, 0x07) != 0;
+        if !is_mouse && !is_kb {
+            return None;
+        }
+        let vid = hid_prop_u32(dev, "VendorID");
+        let pid = hid_prop_u32(dev, "ProductID");
+        let loc = hid_prop_u32(dev, "LocationID");
+        let prod = hid_prop_string(dev, "Product");
+        let serial = hid_prop_string(dev, "SerialNumber");
+        let meta = build_mac_device_meta(vid, pid, &prod, loc, &serial, is_mouse);
+        if self.cache.len() > 128 {
+            self.cache.clear();
+        }
+        self.cache.insert(key, (is_mouse, meta.clone()));
+        Some((is_mouse, meta))
+    }
+
+    unsafe fn on_device_matched(&mut self, dev: IOHIDDeviceRef) {
+        if let Some((is_mouse, meta)) = self.resolve_device(dev) {
+            if is_mouse {
+                if self.last_mouse.is_none() {
+                    self.last_mouse = Some(meta);
+                }
+            } else if self.last_keyboard.is_none() {
+                self.last_keyboard = Some(meta);
+            }
+        }
+    }
+
+    unsafe fn on_input_value(&mut self, dev: IOHIDDeviceRef) {
+        if let Some((is_mouse, meta)) = self.resolve_device(dev) {
+            if is_mouse {
+                self.last_mouse = Some(meta);
+            } else {
+                self.last_keyboard = Some(meta);
+            }
+        }
+    }
+}
+
+extern "C" fn hid_device_matched_cb(
+    ctx: *mut c_void,
+    _res: IOReturn,
+    _sender: *mut c_void,
+    device: IOHIDDeviceRef,
+) {
+    if ctx.is_null() || device.is_null() {
+        return;
+    }
+    unsafe {
+        let state = &*(ctx as *const Mutex<ActiveHidDevices>);
+        if let Ok(mut guard) = state.lock() {
+            guard.on_device_matched(device);
+        }
+    }
+}
+
+extern "C" fn hid_input_value_cb(
+    ctx: *mut c_void,
+    _res: IOReturn,
+    _sender: *mut c_void,
+    value: IOHIDValueRef,
+) {
+    if ctx.is_null() || value.is_null() {
+        return;
+    }
+    unsafe {
+        let elem = IOHIDValueGetElement(value);
+        if elem.is_null() {
+            return;
+        }
+        let dev = IOHIDElementGetDevice(elem);
+        if dev.is_null() {
+            return;
+        }
+        let state = &*(ctx as *const Mutex<ActiveHidDevices>);
+        if let Ok(mut guard) = state.lock() {
+            guard.on_input_value(dev);
+        }
+    }
+}
+
+unsafe fn start_hid_manager_on_current_loop(hid_state: Arc<Mutex<ActiveHidDevices>>) {
+    let mgr = IOHIDManagerCreate(kCFAllocatorDefault, K_IOHID_OPTIONS_TYPE_NONE);
+    if mgr.is_null() {
+        return;
+    }
+    let make_match = |usage: i32| {
+        let k_page = CFString::new("DeviceUsagePage");
+        let k_usage = CFString::new("DeviceUsage");
+        let v_page = CFNumber::from(0x01i32);
+        let v_usage = CFNumber::from(usage);
+        CFDictionary::from_CFType_pairs(&[
+            (k_page.as_CFType(), v_page.as_CFType()),
+            (k_usage.as_CFType(), v_usage.as_CFType()),
+        ])
+    };
+    let matches = CFArray::from_CFTypes(&[
+        make_match(0x06).as_CFType(), // Keyboard
+        make_match(0x07).as_CFType(), // Keypad
+        make_match(0x02).as_CFType(), // Mouse
+        make_match(0x01).as_CFType(), // Pointer / Trackpad
+    ]);
+    IOHIDManagerSetDeviceMatchingMultiple(mgr, matches.as_concrete_TypeRef());
+
+    let ctx = Arc::into_raw(hid_state) as *mut c_void;
+    IOHIDManagerRegisterDeviceMatchingCallback(mgr, hid_device_matched_cb, ctx);
+    IOHIDManagerRegisterInputValueCallback(mgr, hid_input_value_cb, ctx);
+    IOHIDManagerScheduleWithRunLoop(
+        mgr,
+        CFRunLoop::get_current().as_concrete_TypeRef(),
+        kCFRunLoopCommonModes,
+    );
+    let _ = IOHIDManagerOpen(mgr, K_IOHID_OPTIONS_TYPE_NONE);
+}
+
+fn find_mac_display(x: f64, y: f64) -> Option<(String, String, CGRect, u32, u32)> {
+    let mut ids = [0u32; 16];
+    let mut count: u32 = 0;
+    let ok = unsafe { CGGetActiveDisplayList(ids.len() as u32, ids.as_mut_ptr(), &mut count) == 0 };
+    if !ok || count == 0 {
+        return None;
+    }
+    let slice = &ids[..(count as usize).min(ids.len())];
+    let matched = slice
+        .iter()
+        .enumerate()
+        .find(|(_, &did)| {
+            let b = unsafe { CGDisplayBounds(did) };
+            x >= b.origin.x
+                && x <= b.origin.x + b.size.width
+                && y >= b.origin.y
+                && y <= b.origin.y + b.size.height
+        })
+        .or_else(|| slice.first().map(|d| (0, d)));
+
+    matched.map(|(idx, &did)| {
+        let bounds = unsafe { CGDisplayBounds(did) };
+        let (vendor, model, serial, unit, px_w, px_h, builtin) = unsafe {
+            (
+                CGDisplayVendorNumber(did),
+                CGDisplayModelNumber(did),
+                CGDisplaySerialNumber(did),
+                CGDisplayUnitNumber(did),
+                CGDisplayPixelsWide(did) as u32,
+                CGDisplayPixelsHigh(did) as u32,
+                CGDisplayIsBuiltin(did) != 0,
+            )
+        };
+        let hw_id = format_mac_hw_id(vendor, model, serial, unit);
+        let name = if builtin {
+            "Built-in Display".to_string()
+        } else {
+            format!("Display {}", idx + 1)
+        };
+        let w = if px_w > 0 { px_w } else { bounds.size.width.max(1.0) as u32 };
+        let h = if px_h > 0 { px_h } else { bounds.size.height.max(1.0) as u32 };
+        (hw_id, name, bounds, w, h)
+    })
+}
+
+struct MoveAccumulator {
+    device: Option<InputDeviceMeta>,
+    raw_dist: f64,
+    dist_dp: f64,
+    last_cursor: Option<(f64, f64)>,
+    last_track_pt: Option<(f64, f64)>,
+    last_track_time: Instant,
+    samples: Vec<TrackSample>,
+    last_sample: Instant,
+    last_flush: Instant,
+}
+
+impl MoveAccumulator {
+    fn new() -> Self {
+        let now = Instant::now();
+        Self {
+            device: None,
+            raw_dist: 0.0,
+            dist_dp: 0.0,
+            last_cursor: None,
+            last_track_pt: None,
+            last_track_time: now,
+            samples: Vec::new(),
+            last_sample: now,
+            last_flush: now,
+        }
+    }
+
+    fn flush(&mut self, cb: &Arc<dyn Fn(MouseMoveBatch) + Send + Sync>) {
+        let dp = self.dist_dp.round() as u64;
+        let raw = self.raw_dist.round() as u64;
+        let samples = std::mem::take(&mut self.samples);
+        self.dist_dp = 0.0;
+        self.raw_dist = 0.0;
+        self.last_flush = Instant::now();
+        if dp > 0 || raw > 0 || !samples.is_empty() {
+            cb(MouseMoveBatch {
+                device: self.device.clone(),
+                dist_dp: dp,
+                raw_dist: raw,
+                samples,
+            });
+        }
+    }
+
+    fn record(
+        &mut self,
+        dev: Option<InputDeviceMeta>,
+        dx: i64,
+        dy: i64,
+        loc_x: f64,
+        loc_y: f64,
+        cb: &Arc<dyn Fn(MouseMoveBatch) + Send + Sync>,
+    ) {
+        let dev_changed = match (&self.device, &dev) {
+            (Some(a), Some(b)) => a.id != b.id,
+            (None, Some(_)) => true,
+            _ => false,
+        };
+        if dev_changed {
+            self.flush(cb);
+            self.device = dev;
+        } else if self.device.is_none() && dev.is_some() {
+            self.device = dev;
+        }
+
+        if dx != 0 || dy != 0 {
+            self.raw_dist += ((dx as f64).hypot(dy as f64)).min(4000.0);
+        }
+
+        let now = Instant::now();
+        if now.duration_since(self.last_sample).as_millis() >= 25 {
+            self.last_sample = now;
+            if let Some((lx, ly)) = self.last_cursor {
+                let sdx = loc_x - lx;
+                let sdy = loc_y - ly;
+                if sdx != 0.0 || sdy != 0.0 {
+                    let dp = sdx.hypot(sdy);
+                    if dp < 1200.0 {
+                        self.dist_dp += dp;
+                    }
+                }
+            }
+            self.last_cursor = Some((loc_x, loc_y));
+
+            if TRACK_PATH_ENABLED.load(Ordering::Relaxed) && !is_password_input_active() {
+                let moved_enough = match self.last_track_pt {
+                    None => true,
+                    Some((tx, ty)) => (loc_x - tx).hypot(loc_y - ty) >= 8.0,
+                };
+                if moved_enough {
+                    if let Some((mon_id, mon_name, bounds, w, h)) = find_mac_display(loc_x, loc_y) {
+                        let bw = bounds.size.width.max(1.0);
+                        let bh = bounds.size.height.max(1.0);
+                        let u = (((loc_x - bounds.origin.x) / bw).clamp(0.0, 1.0) * 1000.0).round() as u16;
+                        let v = (((loc_y - bounds.origin.y) / bh).clamp(0.0, 1.0) * 1000.0).round() as u16;
+                        let dt_ms = now.duration_since(self.last_track_time).as_millis().min(60_000) as u16;
+                        self.last_track_pt = Some((loc_x, loc_y));
+                        self.last_track_time = now;
+                        if self.samples.len() < 2000 {
+                            self.samples.push(TrackSample {
+                                monitor_id: mon_id,
+                                monitor_name: mon_name,
+                                width: w,
+                                height: h,
+                                u,
+                                v,
+                                dt_ms,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        if now.duration_since(self.last_flush).as_millis() >= 2000 {
+            self.flush(cb);
+        }
+    }
+}
+
+pub fn start_listener<F, M>(on_key: F, on_mouse_move: M)
 where
     F: Fn(KeyPressEvent) + Send + Sync + 'static,
+    M: Fn(MouseMoveBatch) + Send + Sync + 'static,
 {
     let cb = Arc::new(on_key);
+    let move_cb: Arc<dyn Fn(MouseMoveBatch) + Send + Sync> = Arc::new(on_mouse_move);
     let pressed = Arc::new(Mutex::new(HashSet::<u16>::new()));
     let tap_tracker = Arc::new(Mutex::new(ModifierTapTracker::default()));
+    let hid_devices = Arc::new(Mutex::new(ActiveHidDevices::default()));
+    let move_acc = Arc::new(Mutex::new(MoveAccumulator::new()));
 
     std::thread::spawn(move || {
         let cb_clone = Arc::clone(&cb);
+        let move_cb_clone = Arc::clone(&move_cb);
         let pressed_clone = Arc::clone(&pressed);
         let tap_clone = Arc::clone(&tap_tracker);
+        let hid_for_tap = Arc::clone(&hid_devices);
+        let acc_clone = Arc::clone(&move_acc);
 
         let tap = CGEventTap::new(
             CGEventTapLocation::HID,
@@ -195,14 +630,34 @@ where
                 CGEventType::RightMouseDown,
                 CGEventType::OtherMouseDown,
                 CGEventType::ScrollWheel,
+                CGEventType::MouseMoved,
+                CGEventType::LeftMouseDragged,
+                CGEventType::RightMouseDragged,
+                CGEventType::OtherMouseDragged,
             ],
             move |_proxy, etype, event| {
                 let flags = event.get_flags();
                 let mods = flags_to_modifiers(flags);
 
                 match etype {
+                    CGEventType::MouseMoved
+                    | CGEventType::LeftMouseDragged
+                    | CGEventType::RightMouseDragged
+                    | CGEventType::OtherMouseDragged => {
+                        let dx = event.get_integer_value_field(EventField::MOUSE_EVENT_DELTA_X);
+                        let dy = event.get_integer_value_field(EventField::MOUSE_EVENT_DELTA_Y);
+                        let loc = event.location();
+                        let dev = hid_for_tap
+                            .lock()
+                            .ok()
+                            .and_then(|g| g.last_mouse.clone());
+                        if let Ok(mut acc) = acc_clone.lock() {
+                            acc.record(dev, dx, dy, loc.x, loc.y, &move_cb_clone);
+                        }
+                    }
                     CGEventType::LeftMouseDown => {
                         tap_clone.lock().unwrap().on_mouse_down();
+                        let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
                         cb_clone(KeyPressEvent {
                             vk: MOUSE_LEFT,
                             label: vk_to_osd_label(MOUSE_LEFT, true),
@@ -211,11 +666,12 @@ where
                             tap_only: false,
                             modifiers: mods,
                             is_mac: true,
-                            device: None,
+                            device: dev,
                         });
                     }
                     CGEventType::RightMouseDown => {
                         tap_clone.lock().unwrap().on_mouse_down();
+                        let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
                         cb_clone(KeyPressEvent {
                             vk: MOUSE_RIGHT,
                             label: vk_to_osd_label(MOUSE_RIGHT, true),
@@ -224,7 +680,7 @@ where
                             tap_only: false,
                             modifiers: mods,
                             is_mac: true,
-                            device: None,
+                            device: dev,
                         });
                     }
                     CGEventType::OtherMouseDown => {
@@ -236,6 +692,7 @@ where
                             _ => return None,
                         };
                         tap_clone.lock().unwrap().on_mouse_down();
+                        let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
                         cb_clone(KeyPressEvent {
                             vk,
                             label: vk_to_osd_label(vk, true),
@@ -244,19 +701,25 @@ where
                             tap_only: false,
                             modifiers: mods,
                             is_mac: true,
-                            device: None,
+                            device: dev,
                         });
                     }
                     CGEventType::ScrollWheel => {
-                        let delta = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_DELTA_AXIS_1);
-                        let vk = if delta > 0 {
+                        let delta1 = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_DELTA_AXIS_1);
+                        let delta2 = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_DELTA_AXIS_2);
+                        let vk = if delta1 > 0 {
                             MOUSE_WHEEL_UP
-                        } else if delta < 0 {
+                        } else if delta1 < 0 {
                             MOUSE_WHEEL_DOWN
+                        } else if delta2 > 0 {
+                            MOUSE_HWHEEL_LEFT
+                        } else if delta2 < 0 {
+                            MOUSE_HWHEEL_RIGHT
                         } else {
                             return None;
                         };
                         tap_clone.lock().unwrap().on_mouse_down();
+                        let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
                         cb_clone(KeyPressEvent {
                             vk,
                             label: vk_to_osd_label(vk, true),
@@ -265,7 +728,7 @@ where
                             tap_only: false,
                             modifiers: mods,
                             is_mac: true,
-                            device: None,
+                            device: dev,
                         });
                     }
                     CGEventType::KeyDown => {
@@ -277,6 +740,7 @@ where
                                 let is_mod = is_modifier_vk(vk);
                                 let count = pressed_clone.lock().unwrap().len();
                                 tap_clone.lock().unwrap().on_key_down(vk, is_mod, count + 1);
+                                let dev = hid_for_tap.lock().ok().and_then(|g| g.last_keyboard.clone());
                                 cb_clone(KeyPressEvent {
                                     vk,
                                     label: vk_to_osd_label(vk, true),
@@ -285,7 +749,7 @@ where
                                     tap_only: false,
                                     modifiers: mods,
                                     is_mac: true,
-                                    device: None,
+                                    device: dev,
                                 });
                             }
                         }
@@ -302,6 +766,7 @@ where
                                     let count = set.len();
                                     drop(set);
                                     tap_clone.lock().unwrap().on_key_down(vk, true, count);
+                                    let dev = hid_for_tap.lock().ok().and_then(|g| g.last_keyboard.clone());
                                     cb_clone(KeyPressEvent {
                                         vk,
                                         label: vk_to_osd_label(vk, true),
@@ -310,13 +775,14 @@ where
                                         tap_only: false,
                                         modifiers: mods,
                                         is_mac: true,
-                                        device: None,
+                                        device: dev,
                                     });
                                 }
                             } else {
                                 set.remove(&vk);
                                 drop(set);
                                 if let Some(tap_vk) = tap_clone.lock().unwrap().on_key_up(vk) {
+                                    let dev = hid_for_tap.lock().ok().and_then(|g| g.last_keyboard.clone());
                                     cb_clone(KeyPressEvent {
                                         vk: tap_vk,
                                         label: vk_to_osd_label(tap_vk, true),
@@ -325,7 +791,7 @@ where
                                         tap_only: true,
                                         modifiers: Modifiers::default(),
                                         is_mac: true,
-                                        device: None,
+                                        device: dev,
                                     });
                                 }
                             }
@@ -339,6 +805,7 @@ where
 
         if let Ok(tap) = tap {
             unsafe {
+                start_hid_manager_on_current_loop(hid_devices);
                 let loop_source = tap
                     .mach_port
                     .create_runloop_source(0)
@@ -438,4 +905,27 @@ pub fn configure_overlay_window(win: &tauri::WebviewWindow, always_on_fullscreen
 /// Native macOS secure event input detection (password fields, sudo, 1Password, etc.).
 pub fn is_password_input_active() -> bool {
     unsafe { IsSecureEventInputEnabled() != 0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_mac_device_meta_formats_product_and_stable_id() {
+        let m1 = build_mac_device_meta(0x046D, 0xB034, "MX Master 3S", 0x14200000, "ABC123", true);
+        let m2 = build_mac_device_meta(0x046D, 0xB034, "MX Master 3S", 0x14200000, "ABC123", true);
+        let m3 = build_mac_device_meta(0x046D, 0xB034, "MX Master 3S", 0x14300000, "XYZ999", true);
+        assert_eq!(m1.id, m2.id);
+        assert_ne!(m1.id, m3.id);
+        assert!(m1.id.starts_with("ms_"));
+        assert_eq!(m1.kind, "mouse");
+        assert_eq!(m1.vid_pid, "046D:B034");
+        assert_eq!(m1.name, "MX Master 3S (046D:B034)");
+
+        let kb = build_mac_device_meta(0x05AC, 0x0340, "", 0, "", false);
+        assert!(kb.id.starts_with("kb_"));
+        assert_eq!(kb.kind, "keyboard");
+        assert_eq!(kb.name, "Apple (05AC:0340)");
+    }
 }

@@ -6,6 +6,43 @@ mod win;
 #[cfg(target_os = "macos")]
 mod mac;
 
+pub(crate) fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+pub(crate) fn vendor_name(vid: &str) -> Option<&'static str> {
+    match vid {
+        "046D" => Some("Logitech"),
+        "05AC" => Some("Apple"),
+        "045E" => Some("Microsoft"),
+        "1532" => Some("Razer"),
+        "1038" => Some("SteelSeries"),
+        "046E" => Some("Behavior Tech"),
+        "04D9" => Some("Holtek / SANWA"),
+        "258A" => Some("SINO WEALTH"),
+        "3434" => Some("Keychron"),
+        "0C45" => Some("Microdia"),
+        "04F3" => Some("Elan"),
+        "093A" => Some("PixArt"),
+        "1B1C" => Some("Corsair"),
+        "04D8" => Some("Microchip"),
+        "248A" => Some("Maxxter"),
+        "2DC8" => Some("8BitDo"),
+        "320F" => Some("Wooting"),
+        "054C" => Some("Sony"),
+        "17EF" => Some("Lenovo"),
+        "413C" => Some("Dell"),
+        "03F0" => Some("HP"),
+        "0B05" => Some("ASUS"),
+        _ => None,
+    }
+}
+
 pub fn start_listener<F, M>(on_key: F, on_mouse_move: M)
 where
     F: Fn(KeyPressEvent) + Send + Sync + 'static,
@@ -15,10 +52,7 @@ where
     win::start_listener(on_key, on_mouse_move);
 
     #[cfg(target_os = "macos")]
-    {
-        let _ = on_mouse_move;
-        mac::start_listener(on_key);
-    }
+    mac::start_listener(on_key, on_mouse_move);
 
     #[cfg(not(any(windows, target_os = "macos")))]
     {
@@ -120,7 +154,10 @@ pub fn set_track_path_enabled(enabled: bool) {
     #[cfg(windows)]
     win::set_track_path_enabled(enabled);
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    mac::set_track_path_enabled(enabled);
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = enabled;
     }
