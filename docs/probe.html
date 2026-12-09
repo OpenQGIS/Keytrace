@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Keytrace · 外设 HID 网页抓包探针 (WebHID)</title>
+  <style>
+    :root { --bg:#f5f6f7; --card:#fff; --plate:#f1f3f5; --ink:#18181b; --muted:#71717a; --border:#e4e4e7; --accent:#65a30d; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:24px; background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    .wrap { max-width:860px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px 18px; }
+    .head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    h1 { margin:0; font-size:17px; }
+    .sub { font-size:12.5px; color:var(--muted); margin-top:2px; }
+    .btns { display:flex; gap:8px; flex-wrap:wrap; }
+    button { height:32px; padding:0 12px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--ink); font-size:12.5px; font-weight:600; cursor:pointer; }
+    button:hover { border-color:#a1a1aa; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .banner { padding:9px 12px; border-radius:8px; background:var(--plate); border:1px solid var(--border); font-size:12.5px; color:var(--muted); }
+    .list { display:flex; flex-direction:column; gap:5px; max-height:360px; overflow:auto; }
+    .row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card); font-size:12px; }
+    .mono { font-family:var(--mono); font-size:11.5px; color:var(--ink); }
+    .tag { font-family:var(--mono); font-size:11px; padding:2px 7px; border-radius:999px; background:var(--plate); border:1px solid var(--border); color:var(--muted); white-space:nowrap; }
+    .warn { color:#b45309; background:#fef3c7; border-color:#fde68a; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="head">
+        <div>
+          <h1>Keytrace · 外设 HID 网页探针 (WebHID)</h1>
+          <div class="sub">无需编译桌面端，在 Chrome / Edge 中直接连接外设私有 HID 通道（如罗技 0xFF43）并抓取完整十六进制字节</div>
+        </div>
+        <div class="btns">
+          <button class="primary" id="connectBtn">连接 HID 设备</button>
+          <button id="copyBtn">复制报告</button>
+          <button id="clearBtn">清空</button>
+        </div>
+      </div>
+      <div id="status" class="banner" style="margin-top:10px">点击右上角「连接 HID 设备」，在浏览器弹窗中选择你的鼠标（例如 MX Master 4）即可开始只读抓包。</div>
+    </div>
+
+    <div class="card">
+      <div class="head" style="margin-bottom:8px">
+        <div>
+          <strong style="font-size:14px">捕获报文汇总（首次出现排序，不跳动）</strong>
+          <div class="sub">点击“连接”后请按鼠标多功能键 / DPI 键 / 滚轮；若浏览器提示被系统占用则说明需由桌面端抓包</div>
+        </div>
+        <span class="tag" id="pktCount">0 种报文</span>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const listEl = document.getElementById("list");
+    const countEl = document.getElementById("pktCount");
+    const pktMap = new Map();
+    const opened = [];
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+    function hexBytes(dv) {
+      const arr = [];
+      for (let i = 0; i < dv.byteLength; i++) arr.push(dv.getUint8(i).toString(16).toUpperCase().padStart(2, "0"));
+      return arr.join(" ");
+    }
+    function render() {
+      countEl.textContent = `${pktMap.size} 种报文`;
+      listEl.innerHTML = [...pktMap.values()].map(r => `<div class="row">
+        <span style="font-weight:600;white-space:nowrap">${esc(r.label)}</span>
+        <span class="mono" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.hex)}</span>
+        <span class="tag">${esc(r.dev)}</span>
+        <span class="tag">×${r.count}</span>
+      </div>`).join("");
+    }
+    function record(key, label, hex, dev) {
+      const prev = pktMap.get(key);
+      if (prev) {
+        prev.count += 1;
+        prev.hex = hex;
+      } else {
+        pktMap.set(key, { key, label, hex, dev, count: 1 });
+      }
+      render();
+    }
+
+    document.getElementById("connectBtn").onclick = async () => {
+      if (!("hid" in navigator)) {
+        statusEl.className = "banner warn";
+        statusEl.textContent = "当前浏览器不支持 WebHID，请使用 Chrome 或 Edge，并确保通过 http://localhost 或 https:// 打开。";
+        return;
+      }
+      try {
+        const devs = await navigator.hid.requestDevice({ filters: [] });
+        if (!devs.length) return;
+        let okCount = 0;
+        const errs = [];
+        for (const d of devs) {
+          const name = `${d.productName || "HID"} (${d.vendorId.toString(16).toUpperCase().padStart(4,"0")}:${d.productId.toString(16).toUpperCase().padStart(4,"0")})`;
+          const pages = (d.collections || []).map(c => `0x${c.usagePage.toString(16).toUpperCase()}:0x${c.usage.toString(16).toUpperCase()}`).join(", ");
+          try {
+            if (!d.opened) await d.open();
+            d.addEventListener("inputreport", ev => {
+              const rid = `0x${ev.reportId.toString(16).toUpperCase().padStart(2, "0")}`;
+              const hex = `${rid} | ${hexBytes(ev.data)}`;
+              // Group by reportId + first 4 bytes so button press/release stays distinct
+              const head = hexBytes(new DataView(ev.data.buffer, ev.data.byteOffset, Math.min(4, ev.data.byteLength)));
+              record(`${name}:${rid}:${head}`, `Report ${rid}`, hex, name);
+            });
+            opened.push(d);
+            okCount++;
+            statusEl.className = "banner";
+            statusEl.textContent = `已连接 ${name}（collections: ${pages || "-"}），请按鼠标多功能键或滚轮观察报文...`;
+          } catch (e) {
+            errs.push(`${name} [${pages}]: ${e.message}`);
+          }
+        }
+        if (!okCount && errs.length) {
+          statusEl.className = "banner warn";
+          statusEl.textContent = `无法打开设备（macOS/驱动可能独占了接口）：${errs.join("；")}`;
+        }
+      } catch (e) {
+        statusEl.className = "banner warn";
+        statusEl.textContent = `连接取消或失败：${e.message}`;
+      }
+    };
+
+    document.getElementById("clearBtn").onclick = () => { pktMap.clear(); render(); };
+    document.getElementById("copyBtn").onclick = () => {
+      if (!pktMap.size) return;
+      const txt = [...pktMap.values()].map(r => `[×${r.count}] ${r.label} | ${r.hex} | ${r.dev}`).join("\n");
+      navigator.clipboard?.writeText(txt).then(() => {
+        const b = document.getElementById("copyBtn");
+        const old = b.textContent;
+        b.textContent = "已复制";
+        setTimeout(() => b.textContent = old, 1200);
+      });
+    };
+  </script>
+</body>
+</html>
