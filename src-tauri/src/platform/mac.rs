@@ -2,18 +2,32 @@ use crate::keys::{
     is_modifier_vk, vk_to_osd_label, KeyPressEvent, ModifierTapTracker, Modifiers, MOUSE_LEFT,
     MOUSE_MIDDLE, MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
 };
+use crate::monitor::format_mac_hw_id;
 use core_foundation::runloop::{kCFRunLoopCommonModes, CFRunLoop};
+use core_graphics::display::{CGDirectDisplayID, CGDisplayBounds, CGGetActiveDisplayList};
 use core_graphics::event::{
     CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
     CGEventType, EventField,
 };
 use std::collections::HashSet;
+use std::ffi::{c_char, c_void};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
+
+#[link(name = "Carbon", kind = "framework")]
+extern "C" {
+    fn IsSecureEventInputEnabled() -> u8;
+}
 
 extern "C" {
     fn CGPreflightListenEventAccess() -> bool;
     fn CGRequestListenEventAccess() -> bool;
+    fn CGDisplayVendorNumber(display: CGDirectDisplayID) -> u32;
+    fn CGDisplayModelNumber(display: CGDirectDisplayID) -> u32;
+    fn CGDisplaySerialNumber(display: CGDirectDisplayID) -> u32;
+    fn CGDisplayUnitNumber(display: CGDirectDisplayID) -> u32;
+    fn sel_registerName(name: *const c_char) -> *mut c_void;
+    fn objc_msgSend();
 }
 
 pub fn has_input_permission() -> bool {
@@ -329,4 +343,92 @@ where
             }
         }
     });
+}
+
+/// Match a Tauri monitor's origin against CoreGraphics active displays to derive a hardware-stable ID.
+pub fn hardware_display_id(
+    raw_name: &str,
+    pos_x: i32,
+    pos_y: i32,
+    scale_factor: f64,
+    idx: usize,
+) -> (String, String) {
+    let clean = raw_name.trim();
+    let label = if clean.is_empty() {
+        format!("显示器 {}", idx + 1)
+    } else {
+        clean.to_string()
+    };
+
+    let scale = if scale_factor > 0.0 { scale_factor } else { 1.0 };
+    let target_lx = pos_x as f64 / scale;
+    let target_ly = pos_y as f64 / scale;
+
+    let mut ids = [0u32; 16];
+    let mut count: u32 = 0;
+    let ok = unsafe { CGGetActiveDisplayList(ids.len() as u32, ids.as_mut_ptr(), &mut count) == 0 };
+    if ok && count > 0 {
+        let slice = &ids[..(count as usize).min(ids.len())];
+        let matched = slice
+            .iter()
+            .copied()
+            .find(|&did| {
+                let b = unsafe { CGDisplayBounds(did) };
+                (b.origin.x - target_lx).abs() < 4.0 && (b.origin.y - target_ly).abs() < 4.0
+            })
+            .or_else(|| slice.get(idx).copied());
+
+        if let Some(did) = matched {
+            let (vendor, model, serial, unit) = unsafe {
+                (
+                    CGDisplayVendorNumber(did),
+                    CGDisplayModelNumber(did),
+                    CGDisplaySerialNumber(did),
+                    CGDisplayUnitNumber(did),
+                )
+            };
+            return (format_mac_hw_id(vendor, model, serial, unit), label);
+        }
+    }
+
+    (format!("hw:mac:name:{label}"), label)
+}
+
+/// Configure NSWindow collectionBehavior and window level so the overlay persists across
+/// macOS Spaces and native Fullscreen apps without stealing focus.
+pub fn configure_overlay_window(win: &tauri::WebviewWindow, always_on_fullscreen: bool) {
+    if let Ok(ns_win) = win.ns_window() {
+        if ns_win.is_null() {
+            return;
+        }
+        unsafe {
+            let msg_send_usize: unsafe extern "C" fn(*mut c_void, *mut c_void, usize) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let msg_send_isize: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
+                std::mem::transmute(objc_msgSend as *const ());
+            let msg_send_bool: unsafe extern "C" fn(*mut c_void, *mut c_void, i8) =
+                std::mem::transmute(objc_msgSend as *const ());
+
+            // CanJoinAllSpaces (1<<0) | Stationary (1<<4) | IgnoresCycle (1<<6) | FullScreenAuxiliary (1<<8)
+            let behavior: usize = if always_on_fullscreen {
+                (1 << 0) | (1 << 4) | (1 << 6) | (1 << 8)
+            } else {
+                (1 << 4) | (1 << 6)
+            };
+            let level: isize = if always_on_fullscreen { 1000 } else { 3 };
+
+            let sel_behavior = sel_registerName(b"setCollectionBehavior:\0".as_ptr() as *const c_char);
+            let sel_level = sel_registerName(b"setLevel:\0".as_ptr() as *const c_char);
+            let sel_hides = sel_registerName(b"setHidesOnDeactivate:\0".as_ptr() as *const c_char);
+
+            msg_send_usize(ns_win, sel_behavior, behavior);
+            msg_send_isize(ns_win, sel_level, level);
+            msg_send_bool(ns_win, sel_hides, 0);
+        }
+    }
+}
+
+/// Native macOS secure event input detection (password fields, sudo, 1Password, etc.).
+pub fn is_password_input_active() -> bool {
+    unsafe { IsSecureEventInputEnabled() != 0 }
 }

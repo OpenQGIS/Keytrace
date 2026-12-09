@@ -79,6 +79,180 @@ pub fn is_standalone_action_vk(vk: u16) -> bool {
     matches!(vk, 0x1B | 0x70..=0x7B) // Esc, F1-F12
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShortcutSpec {
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub meta: bool,
+    pub vk: u16,
+}
+
+fn parse_key_token(token: &str) -> Option<u16> {
+    let t = token.trim().to_ascii_uppercase();
+    if t.len() == 1 {
+        let b = t.as_bytes()[0];
+        if b.is_ascii_uppercase() || b.is_ascii_digit() {
+            return Some(b as u16);
+        }
+    }
+    if let Some(rest) = t.strip_prefix('F') {
+        if let Ok(n) = rest.parse::<u16>() {
+            if (1..=12).contains(&n) {
+                return Some(0x6F + n);
+            }
+        }
+    }
+    match t.as_str() {
+        "SPACE" => Some(0x20),
+        "ENTER" | "RETURN" => Some(0x0D),
+        "TAB" => Some(0x09),
+        "ESC" | "ESCAPE" => Some(0x1B),
+        "BACKSPACE" => Some(0x08),
+        "DELETE" | "DEL" => Some(0x2E),
+        "INSERT" | "INS" => Some(0x2D),
+        "HOME" => Some(0x24),
+        "END" => Some(0x23),
+        "PAGEUP" | "PGUP" => Some(0x21),
+        "PAGEDOWN" | "PGDN" => Some(0x22),
+        "UP" | "ARROWUP" => Some(0x26),
+        "DOWN" | "ARROWDOWN" => Some(0x28),
+        "LEFT" | "ARROWLEFT" => Some(0x25),
+        "RIGHT" | "ARROWRIGHT" => Some(0x27),
+        "MINUS" | "-" => Some(0xBD),
+        "EQUAL" | "=" => Some(0xBB),
+        "BRACKETLEFT" | "[" => Some(0xDB),
+        "BRACKETRIGHT" | "]" => Some(0xDD),
+        "BACKSLASH" | "\\" => Some(0xDC),
+        "SEMICOLON" | ";" => Some(0xBA),
+        "QUOTE" | "'" => Some(0xDE),
+        "COMMA" | "," => Some(0xBC),
+        "PERIOD" | "." => Some(0xBE),
+        "SLASH" | "/" => Some(0xBF),
+        "BACKQUOTE" | "`" => Some(0xC0),
+        _ => None,
+    }
+}
+
+fn vk_to_canonical_token(vk: u16) -> Option<String> {
+    match vk {
+        0x30..=0x39 | 0x41..=0x5A => Some(((vk as u8) as char).to_string()),
+        0x70..=0x7B => Some(format!("F{}", vk - 0x6F)),
+        0x20 => Some("Space".into()),
+        0x0D => Some("Enter".into()),
+        0x09 => Some("Tab".into()),
+        0x1B => Some("Esc".into()),
+        0x08 => Some("Backspace".into()),
+        0x2E => Some("Del".into()),
+        0x2D => Some("Ins".into()),
+        0x24 => Some("Home".into()),
+        0x23 => Some("End".into()),
+        0x21 => Some("PgUp".into()),
+        0x22 => Some("PgDn".into()),
+        0x26 => Some("Up".into()),
+        0x28 => Some("Down".into()),
+        0x25 => Some("Left".into()),
+        0x27 => Some("Right".into()),
+        0xBD => Some("-".into()),
+        0xBB => Some("=".into()),
+        0xDB => Some("[".into()),
+        0xDD => Some("]".into()),
+        0xDC => Some("\\".into()),
+        0xBA => Some(";".into()),
+        0xDE => Some("'".into()),
+        0xBC => Some(",".into()),
+        0xBE => Some(".".into()),
+        0xBF => Some("/".into()),
+        0xC0 => Some("`".into()),
+        _ => None,
+    }
+}
+
+impl ShortcutSpec {
+    /// Parse a shortcut string such as `"Ctrl+Alt+O"` or `"F9"`.
+    /// Requires at least one modifier unless the key is an F1-F12 function key,
+    /// preventing accidental binding of normal typing keys.
+    pub fn parse(raw: &str) -> Option<Self> {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let mut ctrl = false;
+        let mut alt = false;
+        let mut shift = false;
+        let mut meta = false;
+        let mut key_vk: Option<u16> = None;
+
+        for part in trimmed.split('+') {
+            let p = part.trim();
+            if p.is_empty() {
+                continue;
+            }
+            match p.to_ascii_lowercase().as_str() {
+                "ctrl" | "control" | "⌃" => ctrl = true,
+                "alt" | "option" | "opt" | "⌥" => alt = true,
+                "shift" | "⇧" => shift = true,
+                "meta" | "cmd" | "command" | "win" | "super" | "⌘" => meta = true,
+                _ => {
+                    if key_vk.is_some() {
+                        return None;
+                    }
+                    key_vk = parse_key_token(p);
+                    key_vk?;
+                }
+            }
+        }
+
+        let vk = key_vk?;
+        let is_fn_key = (0x70..=0x7B).contains(&vk);
+        if !(ctrl || alt || meta || (shift && is_fn_key) || is_fn_key) {
+            return None;
+        }
+        Some(Self {
+            ctrl,
+            alt,
+            shift,
+            meta,
+            vk,
+        })
+    }
+
+    pub fn format_canonical(&self) -> String {
+        let mut parts: Vec<String> = Vec::with_capacity(5);
+        if self.ctrl {
+            parts.push("Ctrl".into());
+        }
+        if self.alt {
+            parts.push("Alt".into());
+        }
+        if self.shift {
+            parts.push("Shift".into());
+        }
+        if self.meta {
+            parts.push("Meta".into());
+        }
+        if let Some(k) = vk_to_canonical_token(self.vk) {
+            parts.push(k);
+        }
+        parts.join("+")
+    }
+
+    pub fn matches(&self, ev: &KeyPressEvent) -> bool {
+        if ev.is_mouse || ev.is_modifier || ev.tap_only {
+            return false;
+        }
+        ev.vk == self.vk
+            && ev.modifiers.ctrl == self.ctrl
+            && ev.modifiers.alt == self.alt
+            && ev.modifiers.shift == self.shift
+            && ev.modifiers.meta == self.meta
+    }
+}
+
+pub fn normalize_shortcut_str(raw: &str) -> Option<String> {
+    ShortcutSpec::parse(raw).map(|s| s.format_canonical())
+}
+
 pub fn vk_to_osd_label(vk: u16, is_mac: bool) -> String {
     match vk {
         MOUSE_LEFT => "左键".into(),
@@ -173,5 +347,35 @@ mod tests {
         t.on_key_down(0xA0, true, 1);
         t.on_mouse_down();
         assert_eq!(t.on_key_up(0xA0), None);
+    }
+
+    #[test]
+    fn shortcut_spec_parse_normalize_and_match() {
+        assert_eq!(normalize_shortcut_str("ctrl + alt + o"), Some("Ctrl+Alt+O".into()));
+        assert_eq!(normalize_shortcut_str("cmd+shift+k"), Some("Shift+Meta+K".into()));
+        assert_eq!(normalize_shortcut_str("f9"), Some("F9".into()));
+        // Plain letter or Shift+letter must be rejected to avoid breaking normal typing
+        assert_eq!(normalize_shortcut_str("A"), None);
+        assert_eq!(normalize_shortcut_str("Shift+A"), None);
+
+        let spec = ShortcutSpec::parse("Ctrl+Alt+O").unwrap();
+        let ev = KeyPressEvent {
+            vk: b'O' as u16,
+            label: "O".into(),
+            is_modifier: false,
+            is_mouse: false,
+            tap_only: false,
+            modifiers: Modifiers {
+                ctrl: true,
+                alt: true,
+                shift: false,
+                meta: false,
+            },
+            is_mac: false,
+        };
+        assert!(spec.matches(&ev));
+        let mut wrong = ev.clone();
+        wrong.modifiers.shift = true;
+        assert!(!spec.matches(&wrong));
     }
 }

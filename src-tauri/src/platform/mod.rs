@@ -39,3 +39,91 @@ pub fn open_permission_settings() {
         mac::open_permission_settings();
     }
 }
+
+/// Resolve stable hardware ID and friendly display name for a Tauri monitor.
+pub fn hardware_display_id(
+    raw_name: &str,
+    pos_x: i32,
+    pos_y: i32,
+    scale_factor: f64,
+    idx: usize,
+) -> (String, String) {
+    #[cfg(windows)]
+    {
+        let _ = (pos_x, pos_y, scale_factor);
+        win::hardware_display_id(raw_name, idx)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        mac::hardware_display_id(raw_name, pos_x, pos_y, scale_factor, idx)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (pos_x, pos_y, scale_factor);
+        let clean = raw_name.trim();
+        let name = if clean.is_empty() {
+            format!("显示器 {}", idx + 1)
+        } else {
+            clean.to_string()
+        };
+        (format!("hw:generic:{idx}"), name)
+    }
+}
+
+/// Apply platform-native overlay window attributes (click-through, non-activating, fullscreen space persistence).
+pub fn configure_overlay_window(win: &tauri::WebviewWindow, always_on_fullscreen: bool) {
+    #[cfg(windows)]
+    win::configure_overlay_window(win, always_on_fullscreen);
+
+    #[cfg(target_os = "macos")]
+    mac::configure_overlay_window(win, always_on_fullscreen);
+
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (win, always_on_fullscreen);
+    }
+}
+
+/// Re-assert topmost z-order on Windows when a borderless fullscreen app may have covered the overlay.
+pub fn reinforce_overlay_topmost(win: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    win::reinforce_overlay_topmost(win);
+
+    #[cfg(not(windows))]
+    {
+        let _ = win;
+    }
+}
+
+/// Start background focus-event password detector (Windows) — 0% idle CPU via SetWinEventHook.
+pub fn start_password_guard() {
+    #[cfg(windows)]
+    win::start_password_guard();
+}
+
+/// Enable or disable active password-field detection (skips COM queries when OSD or privacy guard is off).
+pub fn set_password_guard_enabled(enabled: bool) {
+    #[cfg(windows)]
+    win::set_password_guard_enabled(enabled);
+
+    #[cfg(not(windows))]
+    {
+        let _ = enabled;
+    }
+}
+
+/// Returns true if the currently focused input control is a password / secure input field.
+pub fn is_password_input_active() -> bool {
+    #[cfg(windows)]
+    {
+        win::is_password_input_active()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        mac::is_password_input_active()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        false
+    }
+}

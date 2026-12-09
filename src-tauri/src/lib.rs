@@ -1,9 +1,11 @@
 mod keys;
+mod monitor;
 mod platform;
 mod store;
 mod updater;
 
-use keys::{is_standalone_action_vk, KeyPressEvent};
+use keys::{is_standalone_action_vk, KeyPressEvent, ShortcutSpec};
+use monitor::{compute_overlay_pos, find_display_at_point, resolve_monitor, DisplayDescriptor};
 use serde::Serialize;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -30,6 +32,9 @@ pub(crate) struct AppState {
     popover_creating: AtomicBool,
     overlay_creating: AtomicBool,
     last_overlay_pos: std::sync::Mutex<Option<(i32, i32)>>,
+    last_shortcut_toggle_ms: AtomicU64,
+    last_topmost_reinforce_ms: AtomicU64,
+    shortcut_recording: AtomicBool,
 }
 
 fn now_ms() -> u64 {
@@ -146,8 +151,7 @@ struct MonitorInfo {
     height: u32,
 }
 
-#[tauri::command]
-fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
+fn collect_display_descriptors(app: &AppHandle) -> Vec<DisplayDescriptor> {
     let primary_key = app
         .primary_monitor()
         .ok()
@@ -160,26 +164,51 @@ fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
         .map(|(idx, m)| {
             let pos = *m.position();
             let size = *m.size();
-            let is_primary = primary_key.map_or(idx == 0, |pk| pk == (pos, size));
+            let work = m.work_area();
             let scale = m.scale_factor();
-            let lw = (size.width as f64 / scale).round() as u32;
-            let lh = (size.height as f64 / scale).round() as u32;
+            let is_primary = primary_key.map_or(idx == 0, |pk| pk == (pos, size));
             let raw_name = m.name().cloned().unwrap_or_default();
-            let clean_name = raw_name.trim().trim_start_matches(r"\\.\").to_string();
-            let label = if clean_name.is_empty() {
-                format!("显示器 {}", idx + 1)
-            } else {
-                clean_name
-            };
-            MonitorInfo {
-                id: idx.to_string(),
-                name: label,
+            let (hw_id, name) =
+                platform::hardware_display_id(&raw_name, pos.x, pos.y, scale, idx);
+            DisplayDescriptor {
+                hw_id,
+                legacy_index: idx,
+                name,
                 is_primary,
+                scale_factor: scale,
+                pos_x: pos.x,
+                pos_y: pos.y,
+                width: size.width,
+                height: size.height,
+                work_x: work.position.x,
+                work_y: work.position.y,
+                work_w: work.size.width,
+                work_h: work.size.height,
+            }
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
+    collect_display_descriptors(&app)
+        .into_iter()
+        .map(|d| {
+            let (lw, lh) = d.logical_size();
+            MonitorInfo {
+                id: d.hw_id,
+                name: d.name,
+                is_primary: d.is_primary,
                 width: lw,
                 height: lh,
             }
         })
         .collect()
+}
+
+#[tauri::command]
+fn set_shortcut_recording(recording: bool, state: State<'_, Arc<AppState>>) {
+    state.shortcut_recording.store(recording, Ordering::SeqCst);
 }
 
 #[tauri::command]
@@ -189,7 +218,12 @@ async fn set_osd_config(
     state: State<'_, Arc<AppState>>,
 ) -> Result<OsdConfig, String> {
     let cfg = state.store.set_osd(config);
-    if state.osd_enabled.load(Ordering::SeqCst) {
+    let osd_on = state.osd_enabled.load(Ordering::SeqCst);
+    platform::set_password_guard_enabled(osd_on && cfg.hide_in_password);
+    if osd_on {
+        if let Some(win) = app.get_webview_window("overlay") {
+            platform::configure_overlay_window(&win, cfg.always_on_fullscreen);
+        }
         reposition_overlay(&app, &state, &cfg, true);
         let _ = app.emit_to("overlay", "keytrace://osd-config", &cfg);
     }
@@ -345,6 +379,49 @@ fn export_layout_template(state: State<'_, Arc<AppState>>) -> Result<String, Str
 }
 "#;
     std::fs::write(&target, sample).map_err(|e| e.to_string())?;
+
+    let modular_target = dir.join("custom-75-modular.json");
+    let modular_sample = r#"{
+  "id": "custom-75-modular",
+  "name": "75% 模组示例（旋钮 / 小屏 / 滚轮 / 铭牌）",
+  "keys": [
+    { "id": "Esc", "x": 0, "y": 0 },
+    { "id": "F1", "x": 1.25, "y": 0 }, { "id": "F2", "x": 2.25, "y": 0 }, { "id": "F3", "x": 3.25, "y": 0 }, { "id": "F4", "x": 4.25, "y": 0 },
+    { "id": "F5", "x": 5.5, "y": 0 }, { "id": "F6", "x": 6.5, "y": 0 }, { "id": "F7", "x": 7.5, "y": 0 }, { "id": "F8", "x": 8.5, "y": 0 },
+    { "id": "F9", "x": 9.75, "y": 0 }, { "id": "F10", "x": 10.75, "y": 0 }, { "id": "F11", "x": 11.75, "y": 0 }, { "id": "F12", "x": 12.75, "y": 0 },
+    { "id": "Knob", "kind": "knob", "label": "音量旋钮", "x": 14.5, "y": 0, "w": 1.25, "h": 1.25, "vks": [173, 174, 175] },
+
+    { "id": "`", "x": 0, "y": 1.25 }, { "id": "1", "x": 1, "y": 1.25 }, { "id": "2", "x": 2, "y": 1.25 }, { "id": "3", "x": 3, "y": 1.25 },
+    { "id": "4", "x": 4, "y": 1.25 }, { "id": "5", "x": 5, "y": 1.25 }, { "id": "6", "x": 6, "y": 1.25 }, { "id": "7", "x": 7, "y": 1.25 },
+    { "id": "8", "x": 8, "y": 1.25 }, { "id": "9", "x": 9, "y": 1.25 }, { "id": "0", "x": 10, "y": 1.25 }, { "id": "-", "x": 11, "y": 1.25 },
+    { "id": "=", "x": 12, "y": 1.25 }, { "id": "Backspace", "x": 13, "y": 1.25, "w": 2 },
+    { "id": "OLED", "kind": "screen", "x": 15.25, "y": 1.25, "w": 1.5, "h": 1 },
+
+    { "id": "Tab", "x": 0, "y": 2.25, "w": 1.5 }, { "id": "Q", "x": 1.5, "y": 2.25 }, { "id": "W", "x": 2.5, "y": 2.25 }, { "id": "E", "x": 3.5, "y": 2.25 },
+    { "id": "R", "x": 4.5, "y": 2.25 }, { "id": "T", "x": 5.5, "y": 2.25 }, { "id": "Y", "x": 6.5, "y": 2.25 }, { "id": "U", "x": 7.5, "y": 2.25 },
+    { "id": "I", "x": 8.5, "y": 2.25 }, { "id": "O", "x": 9.5, "y": 2.25 }, { "id": "P", "x": 10.5, "y": 2.25 }, { "id": "[", "x": 11.5, "y": 2.25 },
+    { "id": "]", "x": 12.5, "y": 2.25 }, { "id": "\\", "x": 13.5, "y": 2.25, "w": 1.5 },
+    { "id": "Roller", "kind": "roller", "label": "滚轮", "x": 15.25, "y": 2.25, "w": 1.5, "h": 0.9, "vks": [174, 175] },
+
+    { "id": "Caps", "x": 0, "y": 3.25, "w": 1.75 }, { "id": "A", "x": 1.75, "y": 3.25 }, { "id": "S", "x": 2.75, "y": 3.25 }, { "id": "D", "x": 3.75, "y": 3.25 },
+    { "id": "F", "x": 4.75, "y": 3.25 }, { "id": "G", "x": 5.75, "y": 3.25 }, { "id": "H", "x": 6.75, "y": 3.25 }, { "id": "J", "x": 7.75, "y": 3.25 },
+    { "id": "K", "x": 8.75, "y": 3.25 }, { "id": "L", "x": 9.75, "y": 3.25 }, { "id": ";", "x": 10.75, "y": 3.25 }, { "id": "'", "x": 11.75, "y": 3.25 },
+    { "id": "Enter", "x": 12.75, "y": 3.25, "w": 2.25 },
+    { "id": "Badge", "kind": "badge", "label": "KEYTRACE", "x": 15.25, "y": 3.25, "w": 1.5, "h": 1 },
+
+    { "id": "LShift", "x": 0, "y": 4.25, "w": 2.25 }, { "id": "Z", "x": 2.25, "y": 4.25 }, { "id": "X", "x": 3.25, "y": 4.25 }, { "id": "C", "x": 4.25, "y": 4.25 },
+    { "id": "V", "x": 5.25, "y": 4.25 }, { "id": "B", "x": 6.25, "y": 4.25 }, { "id": "N", "x": 7.25, "y": 4.25 }, { "id": "M", "x": 8.25, "y": 4.25 },
+    { "id": ",", "x": 9.25, "y": 4.25 }, { "id": ".", "x": 10.25, "y": 4.25 }, { "id": "/", "x": 11.25, "y": 4.25 }, { "id": "RShift", "x": 12.25, "y": 4.25, "w": 1.75 },
+    { "id": "Up", "x": 14.25, "y": 4.25 },
+
+    { "id": "LCtrl", "x": 0, "y": 5.25, "w": 1.25 }, { "id": "LWin", "x": 1.25, "y": 5.25, "w": 1.25 }, { "id": "LAlt", "x": 2.5, "y": 5.25, "w": 1.25 },
+    { "id": "Space", "x": 3.75, "y": 5.25, "w": 6.25 },
+    { "id": "RAlt", "x": 10, "y": 5.25 }, { "id": "Fn", "x": 11, "y": 5.25 }, { "id": "RCtrl", "x": 12, "y": 5.25 },
+    { "id": "Left", "x": 13.25, "y": 5.25 }, { "id": "Down", "x": 14.25, "y": 5.25 }, { "id": "Right", "x": 15.25, "y": 5.25 }
+  ]
+}
+"#;
+    let _ = std::fs::write(&modular_target, modular_sample);
     #[cfg(windows)]
     let _ = Command::new("explorer").arg(&dir).spawn();
     #[cfg(target_os = "macos")]
@@ -699,89 +776,40 @@ fn spawn_open_main_window(app: AppHandle) {
 const OVERLAY_W: f64 = 560.0;
 const OVERLAY_H: f64 = 320.0;
 
-fn resolve_overlay_monitor(app: &AppHandle, monitor_pref: &str) -> Option<tauri::Monitor> {
-    match monitor_pref {
-        "primary" => app.primary_monitor().ok().flatten(),
-        "cursor" => {
-            #[cfg(target_os = "macos")]
-            let mon = {
-                // On macOS, tao's cursor_position() is scaled by primary_monitor().scale_factor(),
-                // while monitor_from_point() compares against CGDisplayBounds (1x logical points).
-                let primary_scale = app
-                    .primary_monitor()
-                    .ok()
-                    .flatten()
-                    .map(|m| m.scale_factor())
-                    .unwrap_or(1.0);
-                app.cursor_position().ok().and_then(|pos| {
-                    app.monitor_from_point(pos.x / primary_scale, pos.y / primary_scale)
-                        .ok()
-                        .flatten()
-                })
-            };
-            #[cfg(not(target_os = "macos"))]
-            let mon = app
-                .cursor_position()
-                .ok()
-                .and_then(|pos| app.monitor_from_point(pos.x, pos.y).ok().flatten());
-            mon.or_else(|| app.primary_monitor().ok().flatten())
-        }
-        idx_str => idx_str
-            .parse::<usize>()
-            .ok()
-            .and_then(|idx| app.available_monitors().ok()?.into_iter().nth(idx))
-            .or_else(|| app.primary_monitor().ok().flatten()),
-    }
-}
-
 fn calc_overlay_pos(app: &AppHandle, cfg: &OsdConfig) -> (i32, i32) {
-    let Some(mon) = resolve_overlay_monitor(app, &cfg.monitor) else {
+    let displays = collect_display_descriptors(app);
+    let cursor_idx = if cfg.monitor == "cursor" {
+        #[cfg(target_os = "macos")]
+        {
+            let primary_scale = displays
+                .iter()
+                .find(|d| d.is_primary)
+                .map(|d| d.scale_factor)
+                .unwrap_or(1.0);
+            app.cursor_position().ok().and_then(|pos| {
+                find_display_at_point(
+                    &displays,
+                    pos.x / primary_scale,
+                    pos.y / primary_scale,
+                    true,
+                )
+            })
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            app.cursor_position()
+                .ok()
+                .and_then(|pos| find_display_at_point(&displays, pos.x, pos.y, false))
+        }
+    } else {
+        None
+    };
+
+    let Some(mon) = resolve_monitor(&displays, &cfg.monitor, cursor_idx) else {
         return ((1920 - OVERLAY_W as i32) / 2, 1080 - OVERLAY_H as i32);
     };
-    let scale = mon.scale_factor();
-    let area = mon.work_area();
 
-    #[cfg(target_os = "macos")]
-    {
-        // Convert target monitor's work_area back to macOS global logical points so
-        // LogicalPosition bypasses tao's old-window scale_factor division across mixed-DPI screens.
-        let ox = area.position.x as f64 / scale;
-        let oy = area.position.y as f64 / scale;
-        let sw = area.size.width as f64 / scale;
-        let sh = area.size.height as f64 / scale;
-        let lx = match cfg.position.as_str() {
-            "top-left" | "bottom-left" => ox,
-            "top-right" | "bottom-right" => ox + sw - OVERLAY_W,
-            _ => ox + (sw - OVERLAY_W) / 2.0,
-        };
-        let ly = if cfg.position.starts_with("top-") {
-            oy
-        } else {
-            oy + sh - OVERLAY_H
-        };
-        (lx.round() as i32, ly.round() as i32)
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    {
-        let w = (OVERLAY_W * scale).round() as i32;
-        let h = (OVERLAY_H * scale).round() as i32;
-        let sw = area.size.width as i32;
-        let sh = area.size.height as i32;
-        let ox = area.position.x;
-        let oy = area.position.y;
-        let x = match cfg.position.as_str() {
-            "top-left" | "bottom-left" => ox,
-            "top-right" | "bottom-right" => ox + sw - w,
-            _ => ox + (sw - w) / 2,
-        };
-        let y = if cfg.position.starts_with("top-") {
-            oy
-        } else {
-            oy + sh - h
-        };
-        (x, y)
-    }
+    compute_overlay_pos(mon, &cfg.position, OVERLAY_W, OVERLAY_H, cfg!(target_os = "macos"))
 }
 
 fn reposition_overlay(app: &AppHandle, state: &Arc<AppState>, cfg: &OsdConfig, force: bool) {
@@ -830,6 +858,7 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
             match build_res {
                 Ok(win) => {
                     let _ = win.set_ignore_cursor_events(true);
+                    platform::configure_overlay_window(&win, cfg.always_on_fullscreen);
                     reposition_overlay(app, state, &cfg, true);
                     state.osd_enabled.store(true, Ordering::SeqCst);
                 }
@@ -847,6 +876,8 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
         }
     }
     let final_state = state.osd_enabled.load(Ordering::SeqCst);
+    let hide_pwd = state.store.osd_config().hide_in_password;
+    platform::set_password_guard_enabled(final_state && hide_pwd);
     if let Some(item) = state.osd_menu_item.get() {
         let _ = item.set_checked(final_state);
     }
@@ -884,23 +915,57 @@ fn handle_key_event(app: &AppHandle, state: &Arc<AppState>, ev: KeyPressEvent) {
         }
     }
 
-    if state.osd_enabled.load(Ordering::SeqCst) && app.get_webview_window("overlay").is_some() {
-        let cfg = state.store.osd_config();
-        let should_show = if ev.is_mouse {
-            cfg.show_mouse
-        } else if ev.tap_only {
-            cfg.show_tap_mod
-        } else if cfg.mode == "all" {
-            !ev.is_modifier
-        } else {
-            !ev.is_modifier
-                && (ev.modifiers.has_shortcut_mod() || is_standalone_action_vk(ev.vk))
-        };
-        if should_show {
-            if cfg.monitor == "cursor" {
-                reposition_overlay(app, state, &cfg, false);
+    let cfg = state.store.osd_config();
+
+    // Global shortcut to toggle OSD quickly (debounced 300ms, skipped while recording a new shortcut)
+    if !cfg.toggle_shortcut.is_empty()
+        && !state.shortcut_recording.load(Ordering::Relaxed)
+        && ShortcutSpec::parse(&cfg.toggle_shortcut).is_some_and(|spec| spec.matches(&ev))
+    {
+        let now = now_ms();
+        let prev = state.last_shortcut_toggle_ms.load(Ordering::Relaxed);
+        if now.saturating_sub(prev) >= 300 {
+            state.last_shortcut_toggle_ms.store(now, Ordering::Relaxed);
+            let next = !state.osd_enabled.load(Ordering::SeqCst);
+            let app_clone = app.clone();
+            let state_clone = Arc::clone(state);
+            std::thread::spawn(move || {
+                set_overlay_enabled(&app_clone, &state_clone, next);
+            });
+        }
+        return;
+    }
+
+    if state.osd_enabled.load(Ordering::SeqCst) {
+        if let Some(win) = app.get_webview_window("overlay") {
+            // Privacy guard: suppress OSD display when focused inside a password / secure input field
+            if cfg.hide_in_password && platform::is_password_input_active() {
+                return;
             }
-            let _ = app.emit_to("overlay", "keytrace://osd", &ev);
+            let should_show = if ev.is_mouse {
+                cfg.show_mouse
+            } else if ev.tap_only {
+                cfg.show_tap_mod
+            } else if cfg.mode == "all" {
+                !ev.is_modifier
+            } else {
+                !ev.is_modifier
+                    && (ev.modifiers.has_shortcut_mod() || is_standalone_action_vk(ev.vk))
+            };
+            if should_show {
+                if cfg.monitor == "cursor" {
+                    reposition_overlay(app, state, &cfg, false);
+                }
+                if cfg.always_on_fullscreen {
+                    let now = now_ms();
+                    let prev = state.last_topmost_reinforce_ms.load(Ordering::Relaxed);
+                    if now.saturating_sub(prev) >= 500 {
+                        state.last_topmost_reinforce_ms.store(now, Ordering::Relaxed);
+                        platform::reinforce_overlay_topmost(&win);
+                    }
+                }
+                let _ = app.emit_to("overlay", "keytrace://osd", &ev);
+            }
         }
     }
 }
@@ -918,6 +983,9 @@ pub fn run() {
         popover_creating: AtomicBool::new(false),
         overlay_creating: AtomicBool::new(false),
         last_overlay_pos: std::sync::Mutex::new(None),
+        last_shortcut_toggle_ms: AtomicU64::new(0),
+        last_topmost_reinforce_ms: AtomicU64::new(0),
+        shortcut_recording: AtomicBool::new(false),
     });
 
     let background_only = std::env::args().any(|a| a == "--background");
@@ -939,6 +1007,7 @@ pub fn run() {
             get_osd_config,
             get_osd_accent,
             list_monitors,
+            set_shortcut_recording,
             get_platform_info,
             set_layout,
             set_preferences,
@@ -1056,6 +1125,7 @@ pub fn run() {
 
             let handle_listener = handle.clone();
             let state_listener = Arc::clone(&state_for_setup);
+            platform::start_password_guard();
             platform::start_listener(move |ev| {
                 handle_key_event(&handle_listener, &state_listener, ev);
             });

@@ -35,7 +35,7 @@ pub struct OsdConfig {
     #[serde(default = "default_osd_pos")]
     pub position: String, // "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right"
     #[serde(default = "default_osd_monitor")]
-    pub monitor: String, // "cursor" | "primary" | "0" | "1" | ...
+    pub monitor: String, // "cursor" | "primary" | "hw:<id>" | "0" | "1" | ...
     #[serde(default = "default_osd_style")]
     pub style: String, // "dark" | "light" | "contrast"
     #[serde(default = "default_osd_size")]
@@ -52,6 +52,12 @@ pub struct OsdConfig {
     pub show_tap_mod: bool,
     #[serde(default = "default_true")]
     pub merge_repeat: bool,
+    #[serde(default = "default_true")]
+    pub hide_in_password: bool,
+    #[serde(default = "default_true")]
+    pub always_on_fullscreen: bool,
+    #[serde(default)]
+    pub toggle_shortcut: String, // e.g. "Ctrl+Alt+O" or "" (disabled)
 }
 
 fn default_osd_mode() -> String { "shortcuts".into() }
@@ -79,6 +85,9 @@ impl Default for OsdConfig {
             edge_offset: default_osd_edge(),
             show_tap_mod: true,
             merge_repeat: true,
+            hide_in_password: true,
+            always_on_fullscreen: true,
+            toggle_shortcut: String::new(),
         }
     }
 }
@@ -479,7 +488,11 @@ impl Store {
                 c.position = next.position;
             }
             let mon = next.monitor.trim();
-            if mon == "cursor" || mon == "primary" || mon.parse::<usize>().is_ok() {
+            if mon == "cursor"
+                || mon == "primary"
+                || mon.parse::<usize>().is_ok()
+                || (mon.starts_with("hw:") && mon.len() > 3 && mon.len() <= 256)
+            {
                 c.monitor = mon.to_string();
             }
             if matches!(next.style.as_str(), "dark" | "light" | "contrast") {
@@ -494,6 +507,14 @@ impl Store {
             c.edge_offset = next.edge_offset.clamp(8, 160);
             c.show_tap_mod = next.show_tap_mod;
             c.merge_repeat = next.merge_repeat;
+            c.hide_in_password = next.hide_in_password;
+            c.always_on_fullscreen = next.always_on_fullscreen;
+            let sc = next.toggle_shortcut.trim();
+            if sc.is_empty() {
+                c.toggle_shortcut.clear();
+            } else if let Some(norm) = crate::keys::normalize_shortcut_str(sc) {
+                c.toggle_shortcut = norm;
+            }
             guard.style.osd = c.clone();
             (c, guard.style.clone())
         };

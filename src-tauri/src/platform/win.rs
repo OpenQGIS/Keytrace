@@ -2,21 +2,36 @@ use crate::keys::{
     is_modifier_vk, vk_to_osd_label, KeyPressEvent, ModifierTapTracker, Modifiers, MOUSE_LEFT,
     MOUSE_MIDDLE, MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
 };
+use crate::monitor::format_win_hw_id;
+use std::cell::Cell;
 use std::collections::HashSet;
+use std::ffi::c_void;
 use std::mem::{size_of, zeroed};
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::core::GUID;
+use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
+use windows_sys::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
+    COINIT_APARTMENTTHREADED,
+};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::{
     GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER,
     RIDEV_INPUTSINK, RID_INPUT, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, RegisterClassW, HWND_MESSAGE,
-    MSG, RI_KEY_BREAK, RI_KEY_E0, RI_KEY_E1, RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_5_DOWN,
-    RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_MIDDLE_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_DOWN,
-    RI_MOUSE_WHEEL, WM_INPUT, WNDCLASSW,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetWindowLongW,
+    RegisterClassW, SetWindowLongW, SetWindowPos, EDD_GET_DEVICE_INTERFACE_NAME,
+    EVENT_OBJECT_FOCUS, EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GWL_STYLE, HWND_MESSAGE,
+    HWND_TOPMOST, MSG, RI_KEY_BREAK, RI_KEY_E0, RI_KEY_E1, RI_MOUSE_BUTTON_4_DOWN,
+    RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_MIDDLE_BUTTON_DOWN,
+    RI_MOUSE_RIGHT_BUTTON_DOWN, RI_MOUSE_WHEEL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+    SWP_NOSIZE, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_INPUT, WNDCLASSW,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 
 type Callback = Box<dyn Fn(KeyPressEvent) + Send + Sync>;
@@ -242,4 +257,260 @@ where
             DispatchMessageW(&msg);
         }
     });
+}
+
+fn utf16_buf_to_string(buf: &[u16]) -> String {
+    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    String::from_utf16_lossy(&buf[..end]).trim().to_string()
+}
+
+/// Resolve a stable hardware ID and readable label for a Windows display adapter name (e.g. `\\.\DISPLAY1`).
+pub fn hardware_display_id(raw_name: &str, idx: usize) -> (String, String) {
+    let adapter_name = raw_name.trim();
+    let fallback_label = {
+        let c = adapter_name.trim_start_matches(r"\\.\");
+        if c.is_empty() {
+            format!("显示器 {}", idx + 1)
+        } else {
+            c.to_string()
+        }
+    };
+
+    if adapter_name.is_empty() {
+        return (format_win_hw_id("", &fallback_label), fallback_label);
+    }
+
+    let wide: Vec<u16> = adapter_name
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        let mut dev: DISPLAY_DEVICEW = zeroed();
+        dev.cb = size_of::<DISPLAY_DEVICEW>() as u32;
+        if EnumDisplayDevicesW(wide.as_ptr(), 0, &mut dev, EDD_GET_DEVICE_INTERFACE_NAME) != 0 {
+            let dev_id = utf16_buf_to_string(&dev.DeviceID);
+            let dev_str = utf16_buf_to_string(&dev.DeviceString);
+            let hw_id = format_win_hw_id(&dev_id, adapter_name);
+            let is_generic = dev_str.is_empty()
+                || dev_str.eq_ignore_ascii_case("Generic PnP Monitor")
+                || dev_str.eq_ignore_ascii_case("通用即插即用监视器");
+            let label = if is_generic {
+                fallback_label
+            } else {
+                dev_str
+            };
+            return (hw_id, label);
+        }
+    }
+
+    (format_win_hw_id("", adapter_name), fallback_label)
+}
+
+/// Ensure overlay window stays non-activating, click-through, hidden from Alt-Tab, and topmost.
+pub fn configure_overlay_window(win: &tauri::WebviewWindow, always_on_fullscreen: bool) {
+    if let Ok(hwnd) = win.hwnd() {
+        let hwnd = hwnd.0 as HWND;
+        unsafe {
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+            let mut next_ex = ex | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT;
+            if always_on_fullscreen {
+                next_ex |= WS_EX_TOPMOST;
+            }
+            SetWindowLongW(hwnd, GWL_EXSTYLE, next_ex as i32);
+            if always_on_fullscreen {
+                SetWindowPos(
+                    hwnd,
+                    HWND_TOPMOST,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+                );
+            }
+        }
+    }
+}
+
+/// Lightweight z-order reinforcement for borderless fullscreen windows.
+pub fn reinforce_overlay_topmost(win: &tauri::WebviewWindow) {
+    if let Ok(hwnd) = win.hwnd() {
+        let hwnd = hwnd.0 as HWND;
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Password input privacy guard (event-driven via SetWinEventHook + UIA)
+// ---------------------------------------------------------------------------
+
+const ES_PASSWORD: i32 = 0x0020;
+
+const CLSID_CUI_AUTOMATION: GUID = GUID {
+    data1: 0xff48dba4,
+    data2: 0x60ef,
+    data3: 0x4201,
+    data4: [0xaa, 0x87, 0x54, 0x10, 0x3e, 0xef, 0x59, 0x4e],
+};
+
+const IID_IUI_AUTOMATION: GUID = GUID {
+    data1: 0x30cbe57d,
+    data2: 0xd9d0,
+    data3: 0x452a,
+    data4: [0xab, 0x13, 0x7a, 0xc5, 0xac, 0x48, 0x25, 0xee],
+};
+
+static PASSWORD_GUARD_STARTED: AtomicBool = AtomicBool::new(false);
+static PASSWORD_GUARD_ENABLED: AtomicBool = AtomicBool::new(false);
+static PASSWORD_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    static TLS_UIA: Cell<*mut c_void> = const { Cell::new(null_mut()) };
+}
+
+unsafe fn com_release(obj: *mut c_void) {
+    if obj.is_null() {
+        return;
+    }
+    let vtbl = *(obj as *const *const usize);
+    let release: unsafe extern "system" fn(*mut c_void) -> u32 = std::mem::transmute(*vtbl.add(2));
+    release(obj);
+}
+
+/// Query `IUIAutomation::GetFocusedElement` (vtable slot 8) and
+/// `IUIAutomationElement::CurrentIsPassword` (vtable slot 35).
+unsafe fn uia_focused_is_password(uia: *mut c_void) -> Option<bool> {
+    if uia.is_null() {
+        return None;
+    }
+    let uia_vtbl = *(uia as *const *const usize);
+    let get_focused: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
+        std::mem::transmute(*uia_vtbl.add(8));
+
+    let mut elem: *mut c_void = null_mut();
+    let hr = get_focused(uia, &mut elem);
+    if hr < 0 || elem.is_null() {
+        return None;
+    }
+
+    let elem_vtbl = *(elem as *const *const usize);
+    let get_is_pwd: unsafe extern "system" fn(*mut c_void, *mut BOOL) -> i32 =
+        std::mem::transmute(*elem_vtbl.add(35));
+
+    let mut is_pwd: BOOL = 0;
+    let hr2 = get_is_pwd(elem, &mut is_pwd);
+    com_release(elem);
+    if hr2 >= 0 {
+        Some(is_pwd != 0)
+    } else {
+        None
+    }
+}
+
+unsafe extern "system" fn focus_event_proc(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    hwnd: HWND,
+    _id_object: i32,
+    _id_child: i32,
+    _event_thread: u32,
+    _event_time: u32,
+) {
+    if !PASSWORD_GUARD_ENABLED.load(Ordering::Relaxed) {
+        PASSWORD_ACTIVE.store(false, Ordering::Relaxed);
+        return;
+    }
+
+    // Fast path: classic Win32 ES_PASSWORD style check (zero COM overhead)
+    if !hwnd.is_null() {
+        let style = GetWindowLongW(hwnd, GWL_STYLE);
+        if (style & ES_PASSWORD) != 0 {
+            PASSWORD_ACTIVE.store(true, Ordering::Relaxed);
+            return;
+        }
+    }
+
+    // Modern UI path (Chromium/Firefox/Edge, Electron, WPF, UWP, Windows Credential UI)
+    let is_pwd = TLS_UIA
+        .with(|cell| uia_focused_is_password(cell.get()))
+        .unwrap_or(false);
+    PASSWORD_ACTIVE.store(is_pwd, Ordering::Relaxed);
+}
+
+pub fn start_password_guard() {
+    if PASSWORD_GUARD_STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| unsafe {
+        let co_hr = CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
+        let mut uia: *mut c_void = null_mut();
+        let _ = CoCreateInstance(
+            &CLSID_CUI_AUTOMATION,
+            null_mut(),
+            CLSCTX_INPROC_SERVER,
+            &IID_IUI_AUTOMATION,
+            &mut uia,
+        );
+        TLS_UIA.with(|cell| cell.set(uia));
+
+        let flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
+        let h_fg = SetWinEventHook(
+            EVENT_SYSTEM_FOREGROUND,
+            EVENT_SYSTEM_FOREGROUND,
+            null_mut(),
+            Some(focus_event_proc),
+            0,
+            0,
+            flags,
+        );
+        let h_focus = SetWinEventHook(
+            EVENT_OBJECT_FOCUS,
+            EVENT_OBJECT_FOCUS,
+            null_mut(),
+            Some(focus_event_proc),
+            0,
+            0,
+            flags,
+        );
+
+        let mut msg: MSG = zeroed();
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            DispatchMessageW(&mut msg);
+        }
+
+        if !h_fg.is_null() {
+            UnhookWinEvent(h_fg);
+        }
+        if !h_focus.is_null() {
+            UnhookWinEvent(h_focus);
+        }
+        TLS_UIA.with(|cell| {
+            com_release(cell.get());
+            cell.set(null_mut());
+        });
+        if co_hr >= 0 {
+            CoUninitialize();
+        }
+    });
+}
+
+pub fn set_password_guard_enabled(enabled: bool) {
+    PASSWORD_GUARD_ENABLED.store(enabled, Ordering::Relaxed);
+    if !enabled {
+        PASSWORD_ACTIVE.store(false, Ordering::Relaxed);
+    }
+}
+
+pub fn is_password_input_active() -> bool {
+    PASSWORD_GUARD_ENABLED.load(Ordering::Relaxed) && PASSWORD_ACTIVE.load(Ordering::Relaxed)
 }
