@@ -259,7 +259,7 @@ body.privacy-full #countsBtn{opacity:.45}
 
 .chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:5px;
   background:var(--accent-soft);color:var(--accent-deep);font-size:12px;font-weight:600}
-.extra-keys{margin-left:8px;color:var(--accent-deep);cursor:help;border-bottom:1px dashed var(--accent)}
+.extra-keys{margin-left:6px;color:var(--muted);opacity:.88;cursor:help}
 
 /* keyboard + mouse row */
 .kb-stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.6vw,22px)}
@@ -324,7 +324,7 @@ body.privacy-full #countsBtn{opacity:.45}
 
 /* ergonomic SVG mouse widget */
 .mouse-wrap{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 4px}
-.mouse-svg{width:clamp(76px,7.6vw,104px);height:auto;display:block;overflow:visible}
+.mouse-svg{width:clamp(92px,9.6vw,134px);max-height:185px;height:auto;display:block;overflow:visible}
 .mouse-svg .mshell{fill:var(--plate);stroke:var(--border-strong);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .mouse-svg .mgrip{fill:color-mix(in srgb,var(--plate) 74%,var(--ink) 14%);stroke:var(--border-strong);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .mouse-svg .mpart{fill:var(--c,var(--empty));stroke:var(--card);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;cursor:pointer;vector-effect:non-scaling-stroke;transition:fill .22s ease,opacity .15s,filter .12s ease}
@@ -524,6 +524,17 @@ body.privacy-full #countsBtn{opacity:.45}
 body.privacy-full .set-mini-mouse .mval{display:none!important}
 /* Labs tab */
 .labs-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;align-items:stretch}
+.osd-grid.is-off .osd-preview-card{opacity:.48;filter:grayscale(.85);pointer-events:none}
+.osd-grid.is-off .form-list>.frow:not(.osd-master-row),.osd-grid.is-off .osd-sec-title{opacity:.42;filter:grayscale(.7);pointer-events:none}
+.osd-preview-card,.form-list>.frow,.osd-sec-title{transition:opacity .18s ease,filter .18s ease}
+.osd-sec-title{font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--muted);padding:14px 0 6px;border-bottom:1px solid var(--border);margin-top:4px;margin-bottom:2px}
+#view-osd .form-list{gap:8px}
+#view-osd .frow{padding-bottom:8px}
+#view-osd .frow:last-child{padding-bottom:0}
+#view-settings .settings-left .form-list{flex:1 1 auto;justify-content:space-between;gap:8px}
+#view-settings .settings-right>.card:last-child{flex:1 1 auto}
+#view-settings .settings-left .frow{padding-bottom:8px}
+#view-settings .settings-left .frow:last-child{padding-bottom:0}
 @media (max-width:1020px){.labs-grid{grid-template-columns:1fr}}
 .labs-grid>.card{display:flex;flex-direction:column}
 .labs-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
@@ -552,10 +563,15 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
 .labs-pal-dot:hover{transform:scale(1.12)}
 .labs-pal-dot.on{box-shadow:0 0 0 1.5px var(--card),0 0 0 3px var(--ink)}
 .labs-track-empty{font-size:12.5px;color:#8B949E;text-align:center;line-height:1.6;padding:24px 12px}
-.labs-track-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.labs-track-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+@media (max-width:900px){.labs-track-kpis{grid-template-columns:repeat(3,1fr)}}
 .labs-track-kpi{background:color-mix(in srgb,var(--plate) 42%,var(--card));border:1px solid var(--border);border-radius:8px;padding:7px 10px}
 .labs-track-kpi span{display:block;font-size:10.5px;color:var(--muted)}
 .labs-track-kpi b{display:block;font-size:13.5px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.labs-info-tip{position:relative;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);cursor:help;transition:color .14s;outline:none}
+.labs-info-tip:hover,.labs-info-tip:focus-visible{color:var(--ink)}
+.labs-info-pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:40;width:max-content;max-width:360px;padding:7px 10px;border-radius:8px;background:var(--card);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.14);font-size:11.5px;line-height:1.55;font-weight:400;color:var(--ink);white-space:normal;pointer-events:none}
+.labs-info-tip:hover .labs-info-pop,.labs-info-tip:focus-visible .labs-info-pop{display:block}
 .labs-track-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
 #labsTrackCard .labs-track-bar-left,#labsTrackCard .labs-track-stage,#labsTrackCard .labs-track-kpis,#labsTrackCard .labs-track-foot,#labsTrackCard #exportTrackPngBtn{transition:opacity .2s,filter .2s}
 #labsTrackCard.is-off .labs-track-bar-left,#labsTrackCard.is-off .labs-track-stage,#labsTrackCard.is-off .labs-track-kpis,#labsTrackCard.is-off .labs-track-foot,#labsTrackCard.is-off #exportTrackPngBtn{opacity:.42;filter:grayscale(.75);pointer-events:none}
@@ -982,45 +998,49 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
 
       <section class="card scroll">
         <div class="form-list">
-          <div class="frow">
-            <div><div class="flabel">开启录屏按键浮层</div><div class="fdesc">透明置顶、鼠标穿透、不抢焦点</div></div>
+          <div class="frow osd-master-row">
+            <div class="title" style="font-size:15px" title="开启后在屏幕上方显示透明置顶、鼠标穿透、不抢焦点的实时按键气泡">开启按键浮层</div>
             <button class="switch" id="osdSwitch"></button>
           </div>
+
+          <div class="osd-sec-title">基础与隐私</div>
           <div class="frow">
-            <div><div class="flabel">全局开关快捷键</div><div class="fdesc">点击录制组合键（如 Ctrl+Alt+O 或 F9），随时一键显隐浮层</div></div>
+            <div title="“仅快捷键”只显示组合键，可防止录屏暴露密码或普通打字；“全按键”会显示每一次敲击"><div class="flabel">键盘显示范围</div><div class="fdesc">“仅快捷键”可防止录屏暴露密码或普通打字</div></div>
+            <div class="seg" id="osdModeSeg">
+              <button data-val="shortcuts" class="on">仅快捷键</button>
+              <button data-val="all">全按键</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div title="点击右侧按钮录制组合键（如 Ctrl+Alt+O 或 F9），随时一键显隐浮层"><div class="flabel">全局开关快捷键</div><div class="fdesc">点击录制组合键，随时一键显隐浮层</div></div>
             <div class="shortcut-box">
               <button type="button" class="shortcut-btn empty" id="osdShortcutBtn">未设置</button>
               <button type="button" class="shortcut-clear hide" id="osdShortcutClear">清除</button>
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel">密码框自动隐私隐藏</div><div class="fdesc">焦点位于密码或安全输入框时自动暂停浮层显示，防止泄密</div></div>
+            <div class="flabel" title="当输入焦点位于密码框、锁屏、钥匙串或终端 sudo 等安全输入控件时，自动暂停浮层显示，防止录屏泄密">密码框自动隐私隐藏</div>
             <button class="switch on" id="osdHidePwdSwitch"></button>
           </div>
           <div class="frow">
-            <div><div class="flabel">全屏窗口常驻</div><div class="fdesc">在无边框全屏及 macOS 原生全屏空间上方保持置顶显示</div></div>
+            <div class="flabel" title="开启后，在 macOS 原生全屏空间（绿灯全屏独立桌面）或无边框全屏游戏/播放器上方，按键浮层依然保持置顶显示；若全屏看电影不想被打扰可关闭">全屏窗口常驻</div>
             <button class="switch on" id="osdFullscreenSwitch"></button>
           </div>
-          <div class="frow">
-            <div><div class="flabel">键盘显示范围</div><div class="fdesc">“仅快捷键”可防止录屏暴露密码或普通打字</div></div>
-            <div class="seg" id="osdModeSeg">
-              <button data-val="shortcuts" class="on">仅快捷键</button>
-              <button data-val="all">全按键</button>
-            </div>
-          </div>
           <div class="frow hide" id="osdMouseRow">
-            <div><div class="flabel">显示鼠标操作</div><div class="fdesc">包含左键、右键、中键、侧键与滚轮方向</div></div>
+            <div class="flabel" title="在浮层中同步显示鼠标左键、右键、中键、侧键与滚轮方向">显示鼠标操作</div>
             <button class="switch" id="osdMouseSwitch"></button>
           </div>
+
+          <div class="osd-sec-title">屏幕与位置</div>
           <div class="frow">
-            <div><div class="flabel">显示屏幕</div><div class="fdesc">多屏时可自动跟随鼠标，或固定到指定显示器</div></div>
+            <div class="flabel" title="多屏时可自动跟随鼠标，或固定到指定显示器">显示屏幕</div>
             <select class="sel-box" id="osdMonitorSel" style="min-width:176px">
               <option value="cursor">跟随鼠标（推荐）</option>
               <option value="primary">仅主显示器</option>
             </select>
           </div>
           <div class="frow">
-            <div><div class="flabel">屏幕停靠位置</div><div class="fdesc">支持顶部与底部 6 个安全停靠区</div></div>
+            <div class="flabel" title="支持顶部与底部 6 个安全停靠区">屏幕停靠位置</div>
             <div class="pos-grid" id="osdPosSeg">
               <button data-val="top-left">左上</button>
               <button data-val="top-center">中上</button>
@@ -1031,7 +1051,7 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel">边缘安全距离</div><div class="fdesc">避开任务栏、Dock 或视频字幕（可自定义 px）</div></div>
+            <div class="flabel" title="避开任务栏、Dock 或视频字幕（可自定义 px）">边缘安全距离</div>
             <div class="osd-num-group">
               <div class="mini-chips" id="osdEdgeChips">
                 <button type="button" data-val="14">紧凑</button>
@@ -1046,32 +1066,10 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
               </div>
             </div>
           </div>
+
+          <div class="osd-sec-title">外观与交互</div>
           <div class="frow">
-            <div><div class="flabel">浮层透明度</div><div class="fdesc">代码录屏建议 70%~85%，减少遮挡</div></div>
-            <div class="osd-num-group">
-              <div class="mini-chips" id="osdOpacityChips">
-                <button type="button" data-val="70">70%</button>
-                <button type="button" data-val="85">85%</button>
-                <button type="button" data-val="100">100%</button>
-              </div>
-              <div class="num-step">
-                <button type="button" id="osdOpDec" aria-label="减少">−</button>
-                <input type="number" id="osdOpInput" min="40" max="100" step="5" value="92">
-                <span class="unit">%</span>
-                <button type="button" id="osdOpInc" aria-label="增加">+</button>
-              </div>
-            </div>
-          </div>
-          <div class="frow">
-            <div><div class="flabel">单按修饰键提示</div><div class="fdesc">单独轻按或双击 Ctrl / Shift 时显示（如 Ctrl ×2）</div></div>
-            <button class="switch on" id="osdTapModSwitch"></button>
-          </div>
-          <div class="frow">
-            <div><div class="flabel">连击合并显示（×2）</div><div class="fdesc">连续相同按键自动折叠计数，关闭则逐条滚动</div></div>
-            <button class="switch on" id="osdMergeRepSwitch"></button>
-          </div>
-          <div class="frow">
-            <div><div class="flabel">浮层配色风格</div><div class="fdesc">适配浅色/深色演示画面</div></div>
+            <div class="flabel" title="适配浅色/深色演示画面">浮层配色风格</div>
             <div class="seg" id="osdStyleSeg">
               <button data-val="dark" class="on">深色</button>
               <button data-val="light">浅色</button>
@@ -1079,7 +1077,7 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel">键帽字号</div><div class="fdesc">根据录屏分辨率选择</div></div>
+            <div class="flabel" title="根据录屏分辨率选择">键帽字号</div>
             <div class="seg" id="osdSizeSeg">
               <button data-val="sm">小</button>
               <button data-val="md" class="on">中</button>
@@ -1087,7 +1085,16 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel">停留时长</div><div class="fdesc" id="osdDurText">1.5 秒后自动淡出</div></div>
+            <div class="flabel" title="代码录屏建议 70%~85%，减少遮挡">浮层透明度</div>
+            <div class="num-step">
+              <button type="button" id="osdOpDec" aria-label="减少">−</button>
+              <input type="number" id="osdOpInput" min="40" max="100" step="5" value="92">
+              <span class="unit">%</span>
+              <button type="button" id="osdOpInc" aria-label="增加">+</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="浮层气泡自动淡出时间">停留时长</div>
             <div class="num-step">
               <button type="button" id="osdDurDec" aria-label="减少">−</button>
               <input type="number" id="osdDurInput" min="0.5" max="10" step="0.1" value="1.5">
@@ -1096,13 +1103,21 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel" data-i18n="osd_lines">最大显示行数</div><div class="fdesc" id="osdLinesText">最多同时显示 4 条，连打自动向上平滑堆叠</div></div>
+            <div class="flabel" data-i18n="osd_lines" title="最多同时显示的气泡条数，连打自动向上平滑堆叠">最大显示行数</div>
             <div class="num-step">
               <button type="button" id="osdLinesDec" aria-label="减少">−</button>
               <input type="number" id="osdLinesInput" min="1" max="8" step="1" value="4">
               <span class="unit">条</span>
               <button type="button" id="osdLinesInc" aria-label="增加">+</button>
             </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="单独轻按或双击 Ctrl / Shift / Cmd 时在松手后单独显示（如 Ctrl ×2）；组合键如 Cmd+C 不会多余弹出">单按修饰键提示</div>
+            <button class="switch on" id="osdTapModSwitch"></button>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="连续按相同按键时自动折叠并累加计数（如 ⌫ ×3），关闭则每次按键单独滚动一条">连击合并显示（×2）</div>
+            <button class="switch on" id="osdMergeRepSwitch"></button>
           </div>
         </div>
       </section>
@@ -1116,7 +1131,7 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
         <div class="head"><div class="title" data-i18n="set_appearance">外观与个性化</div></div>
         <div class="form-list">
           <div class="frow">
-            <div><div class="flabel" data-i18n="set_lang">界面语言</div><div class="fdesc" data-i18n="set_lang_d">支持 8 种语言，即时切换</div></div>
+            <div class="flabel" data-i18n="set_lang" title="支持 8 种语言，即时切换">界面语言</div>
             <select class="sel-box" id="langSelect">
               <option value="auto">Auto / 自动</option>
               <option value="zh-CN">简体中文</option>
@@ -1130,15 +1145,15 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             </select>
           </div>
           <div class="frow">
-            <div><div class="flabel" data-i18n="set_autostart">开机自动启动</div><div class="fdesc" data-i18n="set_autostart_d">开机后静默后台统计，不弹主窗口</div></div>
+            <div class="flabel" data-i18n="set_autostart" title="开机后静默后台统计，不弹主窗口">开机自动启动</div>
             <button class="switch" id="autostartSwitch"></button>
           </div>
           <div class="frow">
-            <div><div class="flabel" data-i18n="set_mouse">鼠标统计与热力</div><div class="fdesc" data-i18n="set_mouse_d">统计左/右/中键、侧键点击与滚轮操作</div></div>
+            <div class="flabel" data-i18n="set_mouse" title="统计左/右/中键、侧键点击与滚轮操作">鼠标统计与热力</div>
             <button class="switch" id="trackMouseSwitch"></button>
           </div>
           <div class="frow">
-            <div><div class="flabel" data-i18n="set_theme">明暗模式</div><div class="fdesc" data-i18n="set_theme_d">支持跟随系统自动切换</div></div>
+            <div class="flabel" data-i18n="set_theme" title="支持跟随系统自动切换">明暗模式</div>
             <div class="seg" id="themeSeg">
               <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
               <button data-val="light" data-i18n="th_light">浅色</button>
@@ -1146,30 +1161,28 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             </div>
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch">
-            <div><div class="flabel" data-i18n="set_palette">主题色板与自定义配色</div></div>
-            <div class="palettes" id="paletteGroup" style="margin-top:8px">
+            <div><div class="flabel" data-i18n="set_palette" title="选择预设主题色板或自定义任意颜色">主题色</div></div>
+            <div class="palettes" id="paletteGroup" style="margin-top:8px;justify-content:flex-end">
               <button class="pal-btn on" data-pal="lime"><i style="background:#80CC28"></i><span data-i18n="pal_lime">青柠</span></button>
               <button class="pal-btn" data-pal="terracotta"><i style="background:#C85A32"></i><span data-i18n="pal_terracotta">陶土</span></button>
               <button class="pal-btn" data-pal="forest"><i style="background:#2E7D5B"></i><span data-i18n="pal_forest">松墨</span></button>
               <button class="pal-btn" data-pal="slate"><i style="background:#3B669C"></i><span data-i18n="pal_slate">石板</span></button>
               <button class="pal-btn" data-pal="mono"><i style="background:#3F3F46"></i><span data-i18n="pal_mono">纯墨</span></button>
-              <label class="pal-btn" id="customPalLbl" style="cursor:pointer">
-                <input type="color" id="customColorInput" value="#80CC28" style="width:14px;height:14px;padding:0;border:0;cursor:pointer;background:none"><span data-i18n="pal_custom">自定义</span>
+              <label class="pal-btn" id="customPalLbl" style="cursor:pointer;position:relative">
+                <i style="background:conic-gradient(#EF4444,#F59E0B,#10B981,#3B82F6,#8B5CF6,#EC4899,#EF4444)"></i><input type="color" id="customColorInput" value="#80CC28" style="position:absolute;opacity:0;width:0;height:0;pointer-events:none"><span data-i18n="pal_custom">自定义</span>
               </label>
             </div>
           </div>
-          <div class="frow" style="flex-direction:column;align-items:stretch;gap:8px">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div style="min-width:0"><div class="flabel" data-i18n="set_font">界面字体</div></div>
+          <div class="frow">
+            <div class="flabel" data-i18n="set_font" title="选择内置字体，或将 .ttf/.otf/.woff2 放入字体目录后点刷新">界面字体</div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
               <select class="sel-box" id="fontSelect"></select>
-            </div>
-            <div style="display:flex;gap:6px;justify-content:flex-end">
               <button class="btn" id="openFontsBtn" data-i18n="btn_open_fonts">打开字体目录</button>
               <button class="btn" id="reloadFontsBtn" data-i18n="btn_reload">刷新</button>
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel" data-i18n="set_radius">界面圆角风格</div><div class="fdesc" data-i18n="set_radius_d">自定义卡片与面板边角</div></div>
+            <div class="flabel" data-i18n="set_radius" title="自定义卡片与面板边角">界面圆角风格</div>
             <div class="seg" id="radiusSeg">
               <button data-val="sharp" data-i18n="r_sharp">锐利</button>
               <button data-val="normal" class="on" data-i18n="r_normal">标准</button>
@@ -1177,7 +1190,7 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel" data-i18n="set_sens">热力着色灵敏度</div><div class="fdesc" data-i18n="set_sens_d">控制低频按键显色的深浅速度</div></div>
+            <div class="flabel" data-i18n="set_sens" title="控制低频按键显色的深浅速度">热力着色灵敏度</div>
             <div class="seg" id="sensSeg">
               <button data-val="low" data-i18n="s_low">柔和</button>
               <button data-val="normal" class="on" data-i18n="s_normal">标准</button>
@@ -1185,7 +1198,7 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel" data-i18n="set_keystyle">键帽标注风格</div><div class="fdesc" data-i18n="set_keystyle_d">自定义修饰键显示方式</div></div>
+            <div class="flabel" data-i18n="set_keystyle" title="自定义修饰键显示方式">键帽标注风格</div>
             <div class="seg" id="keyStyleSeg">
               <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
               <button data-val="win">Win</button>
@@ -1197,7 +1210,7 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             </div>
           </div>
           <div class="frow">
-            <div><div class="flabel" data-i18n="set_counts">键帽直接显示次数</div><div class="fdesc" data-i18n="set_counts_d">左上角胶囊角标显示精确次数</div></div>
+            <div class="flabel" data-i18n="set_counts" title="在键帽左上角胶囊角标显示精确敲击次数">键帽直接显示次数</div>
             <button class="switch" id="setCountsSwitch"></button>
           </div>
           <div class="frow" style="flex-direction:column;align-items:stretch">
@@ -1205,7 +1218,7 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
               <div style="min-width:0"><div class="flabel">统计数据目录（data/）</div></div>
               <div style="display:flex;gap:6px;flex-shrink:0">
                 <button class="btn" id="openDirBtn">打开 data</button>
-                <button class="btn" id="mergeDataBtn">导入合并</button>
+                <button class="btn" id="mergeDataBtn" style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"><path d="M6 22L6 9M13.1465 6L18 6L18 13M15.0858 3.7071L12.7929 6L15.0858 8.2929M18.5 15L18.5 22M15 18.5L22 18.5M6 3C7.6569 3 9 4.3431 9 6C9 7.6569 7.6569 9 6 9C4.3431 9 3 7.6569 3 6C3 4.3431 4.3431 3 6 3Z"/></svg><span>导入合并</span></button>
                 <button class="btn" id="exportBtn">导出</button>
                 <input type="file" id="mergeDataInput" accept=".json,application/json" style="display:none">
               </div>
@@ -1276,7 +1289,7 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
               <div class="update-left">
                 <svg class="update-icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#kt-icon"/></svg>
                 <div class="update-info">
-                  <div class="update-ver">Keytrace <span id="appVersionText">0.3.0-beta.1</span></div>
+                  <div class="update-ver">Keytrace <span id="appVersionText">0.3.0</span></div>
                   <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
                   <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
                 </div>
@@ -1290,6 +1303,10 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border)">
               <div class="flabel" style="font-size:12.5px;color:var(--ink-2)">启动时自动检查更新</div>
               <button class="switch" id="autoUpdateSwitch"></button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border)">
+              <div class="flabel" style="font-size:12.5px;color:var(--ink-2)" title="开启后也会检测 GitHub 上的 Pre-release / Beta 测试版本">检测 Beta 测试版</div>
+              <button class="switch" id="betaUpdateSwitch"></button>
             </div>
           </div>
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px">
@@ -1308,21 +1325,42 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
     <div class="labs-grid">
       <section class="card" id="labsTrackCard">
         <div class="head" style="align-items:center">
-          <div>
+          <div style="display:flex;align-items:center;gap:6px">
             <div class="title">鼠标移动轨迹</div>
-            <div class="sub">纯本地归一化采样，默认关闭零功耗，切入密码框自动暂停</div>
+            <span class="labs-info-tip" id="labsTrackInfoTip" tabindex="0" aria-label="轨迹采样说明">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round" style="display:block">
+                <path d="M12 2C17.5228 2 22 6.4771 22 12C22 17.5228 17.5228 22 12 22C6.4771 22 2 17.5228 2 12C2 6.4771 6.4771 2 12 2Z"/>
+                <path d="M12 11L12 17"/>
+                <path d="M13 8C13 8.5523 12.5523 9 12 9C11.4477 9 11 8.5523 11 8C11 7.4477 11.4477 7 12 7C12.5523 7 13 7.4477 13 8Z" fill="currentColor" stroke="none"/>
+              </svg>
+              <span class="labs-info-pop" id="labsTrackMeta">今日采样点：0 · 屏幕数：0<br>每 25ms 且移动 ≥ 8dp 才采样 · 纯本地存储，密码框自动暂停</span>
+            </span>
           </div>
-          <button class="switch" id="trackPathSwitch" title="开启或关闭鼠标移动轨迹记录"></button>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="date" id="trackDateInput" class="sel-box" style="height:26px;padding:0 8px;font-size:11.5px;min-width:120px" title="选择要查看的轨迹日期">
+            <button class="switch" id="trackPathSwitch" title="开启或关闭鼠标移动轨迹记录"></button>
+          </div>
         </div>
-        <div class="labs-track-bar">
-          <div class="labs-track-bar-left">
-            <div class="seg" id="trackStyleSeg">
-              <button data-val="nebula" class="on">星云热力</button>
-              <button data-val="iograph">极简版画</button>
+        <div class="labs-track-bar" style="gap:6px">
+          <div class="labs-track-bar-left" style="gap:5px">
+            <div class="seg" id="trackStyleSeg" title="切换轨迹风格：星云热力图 / 极简线条版画">
+              <button data-val="nebula" class="on">热力图</button>
+              <button data-val="iograph">版画</button>
             </div>
             <div class="seg" id="trackViewSeg">
               <button data-val="split" class="on">单屏拆分</button>
               <button data-val="overlay">叠合投影</button>
+            </div>
+            <div class="seg" id="trackSensSeg" title="轨迹热力敏感度">
+              <button data-val="low" title="柔和：压制高频停顿区过曝" aria-label="柔和" style="padding:0 7px;display:inline-flex;align-items:center;justify-content:center">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/></svg>
+              </button>
+              <button data-val="normal" class="on" title="标准：均衡呈现轨迹与热点" aria-label="标准" style="padding:0 7px;display:inline-flex;align-items:center;justify-content:center">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.4"/><path d="M8 2.2v1.2M8 12.6v1.2M2.2 8h1.2M12.6 8h1.2M3.9 3.9l.85.85M11.25 11.25l.85.85M12.1 3.9l-.85.85M4.75 11.25l-.85.85"/></svg>
+              </button>
+              <button data-val="high" title="敏感：凸显低频移动细节" aria-label="敏感" style="padding:0 7px;display:inline-flex;align-items:center;justify-content:center">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.6" fill="currentColor"/><path d="M8 1.2v1.8M8 13v1.8M1.2 8H3M13 8h1.8M3.2 3.2l1.25 1.25M11.55 11.55l1.25 1.25M12.8 3.2l-1.25 1.25M4.45 11.55l-1.25 1.25"/></svg>
+              </button>
             </div>
             <div class="labs-pal-dots" id="trackPalDots" title="轨迹配色">
               <button type="button" class="labs-pal-dot on" data-pal="accent" title="跟随主题色" style="background:linear-gradient(135deg,#1A2E05,var(--accent),#FFFFFF)"></button>
@@ -1331,10 +1369,9 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
               <button type="button" class="labs-pal-dot" data-pal="ink" title="宣纸墨迹 (IOGraphica 白底)" style="background:linear-gradient(135deg,#FAF9F6 50%,#18181B 50%)"></button>
             </div>
           </div>
-          <div class="labs-track-bar-right">
-            <button class="btn" id="exportTrackPngBtn">导出 PNG</button>
-            <button class="btn" id="openTracksDirBtn">目录</button>
-            <button class="btn" id="clearTracksBtn">清空</button>
+          <div class="labs-track-bar-right" style="gap:4px">
+            <button class="btn" id="exportTrackPngBtn" style="padding:0 8px" title="导出当前轨迹画布为高清 PNG 图片">导出</button>
+            <button class="btn" id="openTracksDirBtn" style="padding:0 8px" title="打开本地轨迹数据目录 (data/tracks/)">目录</button>
           </div>
         </div>
         <div class="labs-track-stage" id="labsTrackStage">
@@ -1342,28 +1379,21 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
           <div class="labs-track-empty" id="labsTrackEmpty">轨迹记录默认关闭。<br>打开右上角开关并移动鼠标后，即可查看今日多屏轨迹。</div>
         </div>
         <div class="labs-track-kpis">
-          <div class="labs-track-kpi"><span>活跃平均速度</span><b id="labsSpeedAvg">0 cm/s</b></div>
-          <div class="labs-track-kpi"><span>峰值甩鼠速度</span><b id="labsSpeedPeak">0 m/s</b></div>
-          <div class="labs-track-kpi"><span>活跃移鼠时长</span><b id="labsMoveTime">0 秒</b></div>
-        </div>
-        <div class="labs-track-foot">
-          <span id="labsTrackMeta">今日采样点：0</span>
-          <span>每 25ms 且移动 ≥ 8dp 才采样</span>
+          <div class="labs-track-kpi"><span>鼠标里程</span><b id="labsDistScreen">0 m</b></div>
+          <div class="labs-track-kpi"><span>点击次数</span><b id="labsDistRaw">0</b></div>
+          <div class="labs-track-kpi"><span>平均速度</span><b id="labsSpeedAvg">0 cm/s</b></div>
+          <div class="labs-track-kpi"><span>极限速度</span><b id="labsSpeedPeak">0 m/s</b></div>
+          <div class="labs-track-kpi"><span>移动时长</span><b id="labsMoveTime">0 秒</b></div>
         </div>
       </section>
 
       <section class="card">
         <div class="head" style="align-items:center">
-          <div>
-            <div class="title">外设识别与里程</div>
-            <div class="sub">自动区分多键盘与多鼠标，设置 DPI 可换算手腕物理里程</div>
+          <div class="title" title="自动区分多键盘与多鼠标设备，支持自定义别名">已识别外设</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="labs-dev-tag" id="labsDevCount">0 台</span>
+            <button class="btn" id="labsRefreshDevBtn">刷新</button>
           </div>
-          <button class="btn" id="labsRefreshDevBtn">刷新</button>
-        </div>
-        <div class="labs-kpis">
-          <div class="labs-kpi"><span>今日屏幕里程</span><b id="labsDistScreen">0 m</b></div>
-          <div class="labs-kpi"><span>今日物理计数</span><b id="labsDistRaw">0</b></div>
-          <div class="labs-kpi"><span>已识别外设</span><b id="labsDevCount">0 台</b></div>
         </div>
         <div class="labs-dev-list" id="labsDeviceList"></div>
       </section>

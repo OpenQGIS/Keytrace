@@ -9,6 +9,7 @@ use tauri_plugin_updater::UpdaterExt;
 
 pub const RELEASES_LATEST_URL: &str = "https://github.com/OpenQGIS/Keytrace/releases/latest";
 const RELEASES_LATEST_API: &str = "https://api.github.com/repos/OpenQGIS/Keytrace/releases/latest";
+const RELEASES_LIST_API: &str = "https://api.github.com/repos/OpenQGIS/Keytrace/releases?per_page=10";
 const ALLOWED_URL_PREFIXES: &[&str] = &[
     "https://github.com/OpenQGIS/Keytrace/",
     "https://openqgis.github.io/Keytrace/",
@@ -50,6 +51,10 @@ struct GhLatestRelease {
     html_url: Option<String>,
     published_at: Option<String>,
     body: Option<String>,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
     #[serde(default)]
     assets: Vec<GhReleaseAsset>,
 }
@@ -94,27 +99,69 @@ fn pick_platform_asset_url(assets: &[GhReleaseAsset]) -> Option<String> {
     }
 }
 
-fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
-    let clean = v.trim().trim_start_matches('v').split('-').next().unwrap_or("");
-    let mut parts = clean.split('.').map(|s| s.parse::<u64>().unwrap_or(0));
-    (
+fn parse_semver_parts(v: &str) -> ((u64, u64, u64), Option<Vec<(bool, u64, String)>>) {
+    let trimmed = v.trim().trim_start_matches('v');
+    let (core, pre) = match trimmed.split_once('-') {
+        Some((c, p)) => (c, Some(p)),
+        None => (trimmed, None),
+    };
+    let mut parts = core.split('.').map(|s| s.parse::<u64>().unwrap_or(0));
+    let tuple = (
         parts.next().unwrap_or(0),
         parts.next().unwrap_or(0),
         parts.next().unwrap_or(0),
-    )
+    );
+    let pre_parts = pre.map(|p| {
+        p.split('.')
+            .map(|seg| match seg.parse::<u64>() {
+                Ok(n) => (true, n, String::new()),
+                Err(_) => (false, 0, seg.to_ascii_lowercase()),
+            })
+            .collect()
+    });
+    (tuple, pre_parts)
+}
+
+pub(crate) fn is_newer_version(candidate: &str, current: &str) -> bool {
+    let (c_core, c_pre) = parse_semver_parts(candidate);
+    let (cur_core, cur_pre) = parse_semver_parts(current);
+    if c_core != cur_core {
+        return c_core > cur_core;
+    }
+    match (c_pre, cur_pre) {
+        (None, Some(_)) => true,  // stable 0.3.0 > 0.3.0-beta.1
+        (Some(_), None) => false, // 0.3.0-beta.1 < stable 0.3.0
+        (None, None) => false,
+        (Some(a), Some(b)) => {
+            for i in 0..a.len().max(b.len()) {
+                match (a.get(i), b.get(i)) {
+                    (Some((true, na, _)), Some((true, nb, _))) if na != nb => return na > nb,
+                    (Some((false, _, sa)), Some((false, _, sb))) if sa != sb => return sa > sb,
+                    (Some((true, _, _)), Some((false, _, _))) => return false,
+                    (Some((false, _, _)), Some((true, _, _))) => return true,
+                    (Some(_), None) => return true,
+                    (None, Some(_)) => return false,
+                    _ => {}
+                }
+            }
+            false
+        }
+    }
 }
 
 #[tauri::command]
-pub async fn check_update(app: AppHandle) -> Result<UpdateCheckResult, String> {
+pub async fn check_update(include_beta: Option<bool>, app: AppHandle) -> Result<UpdateCheckResult, String> {
     let current_version = app.package_info().version.to_string();
+    let allow_beta = include_beta.unwrap_or(false);
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| e.to_string())?;
 
+    let api_url = if allow_beta { RELEASES_LIST_API } else { RELEASES_LATEST_API };
     let resp = client
-        .get(RELEASES_LATEST_API)
+        .get(api_url)
         .header("User-Agent", format!("Keytrace/{current_version}"))
         .header("Accept", "application/vnd.github+json")
         .send()
@@ -125,9 +172,16 @@ pub async fn check_update(app: AppHandle) -> Result<UpdateCheckResult, String> {
         return Err(format!("GitHub API HTTP {}", resp.status()));
     }
 
-    let latest: GhLatestRelease = resp.json().await.map_err(|e| e.to_string())?;
+    let latest: GhLatestRelease = if allow_beta {
+        let list: Vec<GhLatestRelease> = resp.json().await.map_err(|e| e.to_string())?;
+        list.into_iter()
+            .find(|r| !r.draft && (allow_beta || !r.prerelease))
+            .ok_or_else(|| "未找到可用发行版".to_string())?
+    } else {
+        resp.json().await.map_err(|e| e.to_string())?
+    };
     let latest_clean = latest.tag_name.trim().trim_start_matches('v').to_string();
-    let available = parse_semver_tuple(&latest_clean) > parse_semver_tuple(&current_version);
+    let available = is_newer_version(&latest_clean, &current_version);
 
     if available {
         let release_url = latest

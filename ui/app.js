@@ -756,6 +756,7 @@ function applyAppearance() {
   $("setCountsSwitch").classList.toggle("on", state.showCounts);
   $("trackMouseSwitch").classList.toggle("on", state.trackMouse);
   $("autoUpdateSwitch").classList.toggle("on", state.autoCheckUpdate);
+  if ($("betaUpdateSwitch")) $("betaUpdateSwitch").classList.toggle("on", !!state.includeBetaUpdate);
   $("board").classList.toggle("show-counts", state.showCounts);
   $("mouseWrap").classList.toggle("show-counts", state.showCounts);
   syncPrivacyUI();
@@ -1016,6 +1017,13 @@ $("countsBtn").onclick = () => savePrefs({ showCounts: !state.showCounts });
 $("setCountsSwitch").onclick = () => savePrefs({ showCounts: !state.showCounts });
 $("trackMouseSwitch").onclick = () => savePrefs({ trackMouse: !state.trackMouse });
 $("autoUpdateSwitch").onclick = () => savePrefs({ autoCheckUpdate: !state.autoCheckUpdate });
+if ($("betaUpdateSwitch")) {
+  $("betaUpdateSwitch").onclick = () => {
+    state.includeBetaUpdate = !state.includeBetaUpdate;
+    safeSet("kt.betaUpdate", state.includeBetaUpdate ? "1" : "0");
+    $("betaUpdateSwitch").classList.toggle("on", state.includeBetaUpdate);
+  };
+}
 $("themeSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ theme: b.dataset.val }); };
 $("paletteGroup").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.pal) savePrefs({ palette: b.dataset.pal }); };
 $("customColorInput").oninput = e => savePrefs({ palette: "custom", customColor: e.target.value });
@@ -1109,7 +1117,7 @@ async function checkForUpdate(silent = false) {
     renderUpdateUI();
   }
   try {
-    const res = await invoke("check_update");
+    const res = await invoke("check_update", { includeBeta: !!state.includeBetaUpdate });
     if (res.current_version) state.appVersion = res.current_version;
     if (res.release_url) state.update.releaseUrl = res.release_url;
     state.update.downloadUrl = res.download_url || null;
@@ -1753,6 +1761,20 @@ function sizeBoard() {
   const uH = availH / (layout.H + .42);
   const u = Math.max(20, Math.min(54, uW, uH));
   wrap.style.setProperty("--u", u.toFixed(2) + "px");
+  const mb = $("mouseBody");
+  if (mb) {
+    if (state.heatView === "both") {
+      const kbH = $("board")?.offsetHeight || (layout.H + 0.42) * u;
+      const targetH = Math.max(96, Math.min(220, Math.round(kbH * 0.8)));
+      mb.style.height = `${targetH}px`;
+      mb.style.width = "auto";
+      mb.style.maxHeight = "none";
+    } else {
+      mb.style.height = "";
+      mb.style.width = "";
+      mb.style.maxHeight = "";
+    }
+  }
 }
 $("board").addEventListener("click", e => {
   const el = e.target.closest(".key"); if (!el || el.classList.contains("fn")) return;
@@ -1943,7 +1965,7 @@ function paintBoard() {
   for (const [vkStr, cnt] of Object.entries(keys)) {
     if (cnt > 0 && !visibleVks.has(Number(vkStr))) { hiddenKinds++; hiddenSum += cnt; }
   }
-  const extraHtml = hiddenKinds ? `<span class="extra-keys" title="当前配列未绘制的扩展键/小键盘统计">· 另有 ${hiddenKinds} 个其他键 (${isPrivacyFull() ? "•••" : `${fmt(hiddenSum)} 次`})</span>` : "";
+  const extraHtml = (!isSoloMouse && hiddenKinds) ? `<span class="extra-keys" title="当前配列未绘制的扩展键/小键盘统计">· 另有 ${hiddenKinds} 个其他键 (${isPrivacyFull() ? "•••" : `${fmt(hiddenSum)} 次`})</span>` : "";
   const rangeLabel = state.heatRange === "day"
     ? (state.selectedDay && state.selectedDay !== state.today ? dayText(parseIso(state.selectedDay)) : dayText(parseIso(state.today)) + " · 今天")
     : state.heatRange === "7d" ? "近 7 天累计" : state.heatRange === "30d" ? "近 30 天累计" : state.heatRange === "1y" ? "近 1 年累计" : "历史全部累计";
@@ -2872,6 +2894,7 @@ function keyEventToShortcutStr(e) {
 function syncOsdUI() {
   const on = state.osdEnabled;
   $("osdSwitch").classList.toggle("on", on);
+  document.querySelector("#view-osd .osd-grid")?.classList.toggle("is-off", !on);
   $("osdMouseSwitch").classList.toggle("on", !!state.osd.show_mouse);
   if ($("osdHidePwdSwitch")) $("osdHidePwdSwitch").classList.toggle("on", state.osd.hide_in_password !== false);
   if ($("osdFullscreenSwitch")) $("osdFullscreenSwitch").classList.toggle("on", state.osd.always_on_fullscreen !== false);
@@ -2903,10 +2926,10 @@ function syncOsdUI() {
   updateOsdPresetActive();
   const lines = Math.max(1, Math.min(8, Number(state.osd.max_lines) || 4));
   $("osdLinesInput").value = lines;
-  $("osdLinesText").textContent = `最多同时显示 ${lines} 条，连打自动向上平滑堆叠`;
+  if ($("osdLinesText")) $("osdLinesText").textContent = `最多同时显示 ${lines} 条，连打自动向上平滑堆叠`;
   const durSec = Math.max(0.5, Math.min(10, (Number(state.osd.duration_ms) || 1500) / 1000));
   $("osdDurInput").value = durSec.toFixed(1);
-  $("osdDurText").textContent = `${durSec.toFixed(1)} 秒后自动淡出`;
+  if ($("osdDurText")) $("osdDurText").textContent = `${durSec.toFixed(1)} 秒后自动淡出`;
   renderOsdPreview();
 }
 function renderOsdPreview() {
@@ -3169,23 +3192,71 @@ function fmtMeters(m) {
   return `${m.toFixed(m >= 100 ? 1 : 2)} m`;
 }
 
+function bindLabsKpi(elId, rawText, funText, hoverTitle) {
+  const el = $(elId);
+  if (!el) return;
+  const kpi = el.closest(".labs-track-kpi, .labs-kpi");
+  el.dataset.rawText = rawText;
+  el.dataset.funText = funText;
+  const showFun = el.dataset.showFun === "1";
+  el.textContent = isPrivacyFull() ? "•••" : (showFun ? funText : rawText);
+  el.style.fontSize = (!isPrivacyFull() && showFun) ? "13.5px" : "";
+  el.style.whiteSpace = "nowrap";
+  el.style.overflow = "hidden";
+  el.style.textOverflow = "ellipsis";
+  if (kpi) {
+    kpi.style.cursor = "pointer";
+    kpi.title = isPrivacyFull() ? "全隐私模式已隐藏具体数值" : hoverTitle;
+    if (!kpi.dataset.boundFun) {
+      kpi.dataset.boundFun = "1";
+      kpi.onclick = () => {
+        if (isPrivacyFull()) return;
+        const next = el.dataset.showFun !== "1";
+        el.dataset.showFun = next ? "1" : "0";
+        el.textContent = next ? (el.dataset.funText || "") : (el.dataset.rawText || "");
+        el.style.fontSize = next ? "13.5px" : "";
+      };
+    }
+  }
+}
+
 function renderLabsDevices() {
   const listEl = $("labsDeviceList");
   if (!listEl) return;
   const today = state.today || iso(new Date());
-  const todayBucket = (state.days && state.days[today]) || {};
-  const distDp = Number(todayBucket.mouse_dist_dp || 0);
-  const distRaw = Number(todayBucket.mouse_raw_dist || 0);
+  const activeDay = state.trackDate || today;
+  const dayBucket = (state.days && state.days[activeDay]) || {};
+  const distDp = Number(dayBucket.mouse_dist_dp || 0);
+  const distRaw = Number(dayBucket.mouse_raw_dist || 0);
   const devs = state.inputDevices || {};
   const ids = Object.keys(devs);
 
+  const screenM = (distDp / 96) * 0.0254;
   if ($("labsDistScreen")) {
-    $("labsDistScreen").textContent = fmtMeters((distDp / 96) * 0.0254);
-    $("labsDistScreen").closest(".labs-kpi")?.classList.toggle("is-off", !state.trackMouse);
+    const funScreen = screenM < 0.01 ? "0 m"
+      : screenM < 12 ? `≈ ${Math.max(1, Math.round(screenM / 1.2))}圈键盘`
+      : screenM < 400 ? `≈ ${Math.max(1, Math.round(screenM / 3))}层楼高`
+      : `≈ ${(screenM / 400).toFixed(1)}圈操场`;
+    bindLabsKpi(
+      "labsDistScreen",
+      fmtMeters(screenM),
+      funScreen,
+      "屏幕光标累计移动距离（标准层高按 3 m、键盘周长 1.2 m、操场 400 m 估算）；点击卡片可切换趣味换算"
+    );
+    $("labsDistScreen").closest(".labs-track-kpi, .labs-kpi")?.classList.toggle("is-off", !state.trackMouse);
   }
   if ($("labsDistRaw")) {
-    $("labsDistRaw").textContent = isPrivacyFull() ? "•••" : fmt(distRaw);
-    $("labsDistRaw").closest(".labs-kpi")?.classList.toggle("is-off", !state.trackMouse);
+    const clickTotal = Number(dayBucket.mouse_total || 0);
+    const funClicks = clickTotal <= 0 ? "0 次"
+      : clickTotal < 200 ? `≈ 翻${Math.max(1, Math.round(clickTotal / 15))}页书`
+      : `≈ 点赞${Math.max(1, Math.round(clickTotal / 10))}轮`;
+    bindLabsKpi(
+      "labsDistRaw",
+      fmt(clickTotal),
+      funClicks,
+      "该日鼠标按键与滚轮累计触发次数（含左/右键、侧键与滚轮）；点击卡片可切换趣味对比",
+    );
+    $("labsDistRaw").closest(".labs-track-kpi, .labs-kpi")?.classList.toggle("is-off", !state.trackMouse);
   }
   if ($("labsDevCount")) $("labsDevCount").textContent = `${ids.length} 台`;
 
@@ -3198,7 +3269,7 @@ function renderLabsDevices() {
   }
 
   const dayShard = (state.labsDeviceMonth && state.labsDeviceMonth.days && state.labsDeviceMonth.days[today]) || {};
-  const kbIco = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM8 16h8"/></svg>`;
+  const kbIco = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13H6.01M6 17H6.01M10 13H10.01M14 13H14.01M18 17H18.01M18 13H18.01M16 3V5H8V9M10 17H14M5.2 21H18.8C19.9201 21 20.4802 21 20.908 20.782C21.2843 20.5903 21.5903 20.2843 21.782 19.908C22 19.4802 22 18.9201 22 17.8V12.2C22 11.0799 22 10.5198 21.782 10.092C21.5903 9.71569 21.2843 9.40973 20.908 9.21799C20.4802 9 19.9201 9 18.8 9H5.2C4.07989 9 3.51984 9 3.09202 9.21799C2.71569 9.40973 2.40973 9.71569 2.21799 10.092C2 10.5198 2 11.0799 2 12.2V17.8C2 18.9201 2 19.4802 2.21799 19.908C2.40973 20.2843 2.71569 20.5903 3.09202 20.782C3.51984 21 4.0799 21 5.2 21Z"/></svg>`;
   const msIco = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6Zm0 4v2"/></svg>`;
 
   listEl.innerHTML = ids.map(id => {
@@ -3206,13 +3277,10 @@ function renderLabsDevices() {
     const st = dayShard[id] || {};
     const isMouse = d.kind === "mouse";
     const title = d.alias || d.name || id;
-    const screenM = ((Number(st.dist_dp || 0)) / 96) * 0.0254;
-    const effDpi = Number(d.dpi || 1000);
-    const handM = effDpi > 0 ? ((Number(st.raw_dist || 0)) / effDpi) * 0.0254 : 0;
+    const devScreenM = ((Number(st.dist_dp || 0)) / 96) * 0.0254;
     const statHtml = isMouse
       ? `<span>今日点击/滚轮 <b>${pfmt(st.total || 0)}</b></span>
-         <span>屏幕里程 <b>${fmtMeters(screenM)}</b></span>
-         <span>手腕里程 (${effDpi} DPI) <b>${fmtMeters(handM)}</b></span>`
+         <span>屏幕里程 <b>${fmtMeters(devScreenM)}</b></span>`
       : `<span>今日击键 <b>${pfmt(st.total || 0)}</b></span>
          <span>最近活跃 <b>${d.last_seen || today}</b></span>`;
     return `<div class="labs-dev-item" data-devid="${escHtml(id)}">
@@ -3226,7 +3294,6 @@ function renderLabsDevices() {
       <div class="labs-dev-stats">${statHtml}</div>
       <div class="labs-dev-edit">
         <input type="text" class="labs-inp" data-role="alias" value="${escHtml(d.alias || "")}" placeholder="自定义别名（如 MX Master 4）" style="flex:1;min-width:130px">
-        ${isMouse ? `<input type="number" class="labs-inp" data-role="dpi" value="${d.dpi || ""}" placeholder="DPI (默认1000)" min="100" max="30000" step="100" style="width:110px">` : ""}
         <button type="button" class="btn" data-role="save" style="height:28px;padding:0 10px">保存</button>
       </div>
     </div>`;
@@ -3237,8 +3304,7 @@ function renderLabsDevices() {
       const card = btn.closest(".labs-dev-item");
       const id = card.dataset.devid;
       const alias = (card.querySelector('[data-role="alias"]')?.value || "").trim();
-      const dpiInp = card.querySelector('[data-role="dpi"]');
-      const dpi = dpiInp ? Math.max(0, Math.min(30000, parseInt(dpiInp.value, 10) || 0)) : 0;
+      const dpi = Number(state.inputDevices[id]?.dpi || 0);
       if (hasTauri()) {
         await invoke("update_input_device", { id, alias, dpi }).catch(() => {});
       }
@@ -3322,13 +3388,98 @@ function buildColormapLut(pal, accentRgb) {
   return lut;
 }
 
-function splitTrackStrokes(pts, rects) {
+function loadOverlayColors() {
+  if (!state.trackOverlayColors) {
+    try { state.trackOverlayColors = JSON.parse(safeGet("kt.trackOverlayColors", "{}")) || {}; } catch { state.trackOverlayColors = {}; }
+  }
+  return state.trackOverlayColors;
+}
+
+function rgbToHex(rgb) {
+  return "#" + rgb.map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, "0")).join("");
+}
+
+function pickOverlayMonitorColors(mons, accentRgb, isLightPaper) {
+  const custom = loadOverlayColors();
+  const pool = isLightPaper
+    ? [[22, 163, 74], [2, 132, 199], [217, 119, 6], [124, 58, 237], [219, 39, 119], [5, 150, 105]]
+    : [[128, 204, 40], [56, 189, 248], [251, 146, 60], [192, 132, 252], [244, 114, 182], [52, 211, 153]];
+  const chosen = [];
+  for (let i = 0; i < mons.length; i++) {
+    const m = mons[i];
+    if (m && custom[m.id]) {
+      chosen.push(parseCssColorRgb(custom[m.id]));
+      continue;
+    }
+    let pick = pool[i % pool.length];
+    chosen.push(pick);
+  }
+  return chosen;
+}
+
+function syncTrackPalDotsUI(mons, isMultiOverlay, overlayMonRgbs) {
+  const wrap = $("trackPalDots");
+  if (!wrap) return;
+  wrap.querySelectorAll("button[data-pal]").forEach(b => {
+    b.style.display = isMultiOverlay ? "none" : "";
+  });
+  if (!isMultiOverlay) {
+    wrap.querySelectorAll(".labs-mon-color-wrap").forEach(el => el.remove());
+    delete wrap.dataset.overlayKey;
+    wrap.title = "轨迹配色";
+    return;
+  }
+  wrap.title = "点击圆点自定义各屏幕叠合颜色";
+  const key = mons.map(m => m.id).join("|");
+  if (wrap.dataset.overlayKey !== key) {
+    wrap.querySelectorAll(".labs-mon-color-wrap").forEach(el => el.remove());
+    wrap.dataset.overlayKey = key;
+    mons.forEach((m, i) => {
+      const hex = rgbToHex(overlayMonRgbs[i] || [128, 204, 40]);
+      const lbl = document.createElement("label");
+      lbl.className = "labs-pal-dot labs-mon-color-wrap";
+      lbl.style.position = "relative";
+      lbl.style.display = "inline-block";
+      lbl.style.background = hex;
+      lbl.dataset.monId = m.id;
+      lbl.title = `${m.name} 颜色（点击自定义）`;
+      const inp = document.createElement("input");
+      inp.type = "color";
+      inp.value = hex;
+      inp.style.cssText = "position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0;";
+      inp.oninput = () => {
+        const map = loadOverlayColors();
+        map[m.id] = inp.value;
+        safeSet("kt.trackOverlayColors", JSON.stringify(map));
+        lbl.style.background = inp.value;
+        renderLabsTracks();
+      };
+      lbl.appendChild(inp);
+      wrap.appendChild(lbl);
+    });
+  } else {
+    wrap.querySelectorAll(".labs-mon-color-wrap").forEach((lbl, i) => {
+      const hex = rgbToHex(overlayMonRgbs[i] || [128, 204, 40]);
+      lbl.style.background = hex;
+      const inp = lbl.querySelector("input[type=color]");
+      if (inp && document.activeElement !== inp) inp.value = hex;
+    });
+  }
+}
+
+function splitTrackStrokes(pts, rects, onlyMon = -1) {
   const strokes = [];
   const dwells = [];
   let cur = [];
   let prevMon = -1;
   for (let i = 0; i < pts.length; i++) {
     const [mi, u, v, dt] = pts[i];
+    if (onlyMon >= 0 && mi !== onlyMon) {
+      if (cur.length > 1) strokes.push(cur);
+      cur = [];
+      prevMon = mi;
+      continue;
+    }
     const r = rects[mi] || rects[0];
     if (!r) continue;
     const px = r.x + (u / 1000) * r.w;
@@ -3380,7 +3531,7 @@ function renderLabsTracks() {
   const pts = (data && Array.isArray(data.points)) ? data.points : [];
   const mons = (data && Array.isArray(data.monitors)) ? data.monitors : [];
   if (meta) {
-    meta.textContent = `今日采样点：${isPrivacyFull() ? "•••" : fmt(pts.length)} · 屏幕数：${mons.length}`;
+    meta.innerHTML = `今日采样点：${isPrivacyFull() ? "•••" : fmt(pts.length)} · 屏幕数：${mons.length}<br>每 25ms 且移动 ≥ 8dp 才采样 · 纯本地存储，密码框自动暂停`;
   }
 
   // Compute speed & active move time from segment distances / dt_ms
@@ -3404,9 +3555,43 @@ function renderLabsTracks() {
     }
   }
   const avgCmS = activeMs > 0 ? totalCm / (activeMs / 1000) : 0;
-  if ($("labsSpeedAvg")) $("labsSpeedAvg").textContent = isPrivacyFull() ? "•••" : `${avgCmS.toFixed(1)} cm/s`;
-  if ($("labsSpeedPeak")) $("labsSpeedPeak").textContent = isPrivacyFull() ? "•••" : `${(peakCmS / 100).toFixed(2)} m/s`;
-  if ($("labsMoveTime")) $("labsMoveTime").textContent = fmtDurationSec(activeMs / 1000);
+  const funAvg = avgCmS <= 0 ? "静止中"
+    : avgCmS < 8 ? "≈ 蜗牛爬"
+    : avgCmS < 22 ? "≈ 扫地机"
+    : avgCmS < 45 ? "≈ 滑板车"
+    : "≈ 贴地飞";
+  bindLabsKpi(
+    "labsSpeedAvg",
+    `${avgCmS.toFixed(1)} cm/s`,
+    funAvg,
+    "活跃移鼠期间光标在屏幕上的平均移动速度（不含静止停顿）；点击卡片可切换趣味评价"
+  );
+
+  const peakMS = peakCmS / 100;
+  const funPeak = peakMS <= 0 ? "0 m/s"
+    : peakMS < 0.8 ? "≈ 蚂蚁冲"
+    : peakMS < 2.0 ? "≈ 人类走"
+    : peakMS < 4.0 ? "≈ 单车风"
+    : "≈ 百米冲";
+  bindLabsKpi(
+    "labsSpeedPeak",
+    `${peakMS.toFixed(2)} m/s`,
+    funPeak,
+    "单次采样区间内光标达到的最高瞬时甩鼠速度；点击卡片可切换趣味对比"
+  );
+
+  const activeSec = activeMs / 1000;
+  const funTime = activeSec <= 0 ? "0 秒"
+    : activeSec < 60 ? "≈ 等红灯"
+    : activeSec < 600 ? `≈ ${Math.max(1, Math.round(activeSec / 30))}条视频`
+    : activeSec < 1800 ? `≈ ${Math.max(1, Math.round(activeSec / 180))}碗泡面`
+    : `≈ ${(activeSec / 2700).toFixed(1)}集剧`;
+  bindLabsKpi(
+    "labsMoveTime",
+    fmtDurationSec(activeSec),
+    funTime,
+    "该日鼠标实际处于移动状态的累计有效时长（按每段采样间隔累加）；点击卡片可切换趣味对比"
+  );
 
   if (!pts.length || !mons.length) {
     canvas.style.display = "none";
@@ -3450,20 +3635,38 @@ function renderLabsTracks() {
   // Build monitor draw rectangles in logical px
   const rects = [];
   const labels = [];
+  const isMultiOverlay = mode === "overlay" && mons.length > 1;
+  const overlayMonRgbsPre = isMultiOverlay ? pickOverlayMonitorColors(mons, accentRgb, isLightPaper) : null;
+  syncTrackPalDotsUI(mons, isMultiOverlay, overlayMonRgbsPre);
   if (mode === "overlay" || mons.length === 1) {
-    const m0 = mons[0];
-    const ratio = (m0.width || 16) / (m0.height || 9);
-    const maxW = cw - pad * 2, maxH = ch - pad * 2 - 18;
-    let rw = maxW, rh = rw / ratio;
-    if (rh > maxH) { rh = maxH; rw = rh * ratio; }
-    const rx = (cw - rw) / 2, ry = (ch - rh) / 2 + 7;
-    for (let i = 0; i < mons.length; i++) rects.push({ x: rx, y: ry, w: rw, h: rh, id: mons[i].id });
-    labels.push({
-      x: rx, y: ry, w: rw, h: rh, idx: 0,
-      text: mode === "overlay" && mons.length > 1
-        ? `叠合投影（${mons.length} 块屏幕归一化）`
-        : `${m0.name} (${m0.width}×${m0.height})`
-    });
+    const maxW = cw - pad * 2, maxH = ch - pad * 2 - 20;
+    const seenBoxes = new Set();
+    let outerRect = null;
+    for (let i = 0; i < mons.length; i++) {
+      const m = mons[i];
+      const ratio = (m.width || 16) / (m.height || 9);
+      let rw = maxW, rh = rw / ratio;
+      if (rh > maxH) { rh = maxH; rw = rh * ratio; }
+      const rx = (cw - rw) / 2, ry = (ch - rh) / 2 + 8;
+      rects.push({ x: rx, y: ry, w: rw, h: rh, id: m.id, idx: i });
+      if (!outerRect || rw * rh > outerRect.w * outerRect.h) outerRect = { x: rx, y: ry, w: rw, h: rh };
+      const boxKey = `${Math.round(rw)}x${Math.round(rh)}`;
+      if (!seenBoxes.has(boxKey)) {
+        seenBoxes.add(boxKey);
+        labels.push({
+          x: rx, y: ry, w: rw, h: rh, idx: i,
+          text: isMultiOverlay ? "" : `${m.name} (${m.width}×${m.height})`
+        });
+      }
+    }
+    if (isMultiOverlay && outerRect && labels.length) {
+      const soloIdx0 = (typeof state.trackOverlaySolo === "number" && state.trackOverlaySolo >= 0 && state.trackOverlaySolo < mons.length) ? state.trackOverlaySolo : -1;
+      labels[0].text = soloIdx0 >= 0
+        ? `仅显示 ${mons[soloIdx0].name}（点击图例恢复叠合）`
+        : `叠合投影（${mons.length} 块屏幕分色叠加）`;
+      labels[0].labelX = outerRect.x + 5;
+      labels[0].labelY = outerRect.y - 5;
+    }
   } else {
     // Scale all monitors by one unified factor so relative resolution/size & orientation are faithful
     const gap = 14;
@@ -3489,17 +3692,30 @@ function renderLabsTracks() {
     });
   }
   state._trackLayout = { mode, cw, ch, rects };
+  state._trackOverlayLegendHits = [];
 
-  const { strokes, dwells } = splitTrackStrokes(pts, rects);
-  const densityScale = Math.max(0.26, Math.min(1.0, 2600 / Math.max(700, pts.length)));
+  const soloIdx = (isMultiOverlay && typeof state.trackOverlaySolo === "number" && state.trackOverlaySolo >= 0 && state.trackOverlaySolo < mons.length)
+    ? state.trackOverlaySolo
+    : -1;
+  const activeMonIndices = isMultiOverlay
+    ? (soloIdx >= 0 ? [soloIdx] : mons.map((_, i) => i))
+    : null;
+  const overlayMonRgbs = isMultiOverlay ? pickOverlayMonitorColors(mons, accentRgb, isLightPaper) : null;
 
-  if (styleMode === "nebula") {
-    // True MouseTracks-style pixel density accumulation -> scientific colormap LUT
-    const off = document.createElement("canvas");
-    off.width = canvas.width;
-    off.height = canvas.height;
-    const octx = off.getContext("2d");
-    octx.scale(dpr, dpr);
+  const trackSens = state.trackSensitivity || safeGet("kt.trackSens", "normal") || "normal";
+  const sensCfg = trackSens === "low"
+    ? { mult: 0.45, gamma: 1.45, dwellCap: 0.11 }
+    : trackSens === "high"
+      ? { mult: 1.15, gamma: 0.68, dwellCap: 0.22 }
+      : { mult: 0.72, gamma: 1.08, dwellCap: 0.15 };
+  const overlayAtten = (isMultiOverlay && activeMonIndices.length > 1)
+    ? (1 / Math.sqrt(activeMonIndices.length))
+    : 1;
+  const densityScale = Math.max(0.16, Math.min(1.0, (2400 / Math.max(700, pts.length)) * sensCfg.mult * overlayAtten));
+
+  const paintNebulaBuffer = (octx, off, strokes, dwells) => {
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.globalCompositeOperation = "source-over";
     octx.fillStyle = "#000000";
     octx.fillRect(0, 0, cw, ch);
     octx.globalCompositeOperation = "lighter";
@@ -3507,46 +3723,97 @@ function renderLabsTracks() {
     octx.lineJoin = "round";
 
     // Soft density cloud pass
-    octx.strokeStyle = `rgba(255,255,255,${(0.055 * densityScale).toFixed(3)})`;
+    octx.strokeStyle = `rgba(255,255,255,${(0.05 * densityScale).toFixed(3)})`;
     octx.lineWidth = 4.6;
     traceSmoothStrokes(octx, strokes);
 
     // Mid-glow pass
-    octx.strokeStyle = `rgba(255,255,255,${(0.11 * densityScale).toFixed(3)})`;
+    octx.strokeStyle = `rgba(255,255,255,${(0.10 * densityScale).toFixed(3)})`;
     octx.lineWidth = 1.9;
     traceSmoothStrokes(octx, strokes);
 
     // Razor-sharp silky core pass
-    octx.strokeStyle = `rgba(255,255,255,${(0.24 * densityScale).toFixed(3)})`;
+    octx.strokeStyle = `rgba(255,255,255,${(0.22 * densityScale).toFixed(3)})`;
     octx.lineWidth = 0.8;
     traceSmoothStrokes(octx, strokes);
 
-    // Subtle dwell density hotspots
+    // Subtle dwell density hotspots (softened to prevent clipping to flat white)
     for (const [dx, dy, dt] of dwells) {
       const rad = Math.min(18, 4 + Math.sqrt(dt / 220) * 2.2);
       const g = octx.createRadialGradient(dx, dy, 0, dx, dy, rad);
-      g.addColorStop(0, `rgba(255,255,255,${(0.28 * densityScale).toFixed(3)})`);
-      g.addColorStop(0.55, `rgba(255,255,255,${(0.09 * densityScale).toFixed(3)})`);
+      g.addColorStop(0, `rgba(255,255,255,${(sensCfg.dwellCap * densityScale).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(255,255,255,${(sensCfg.dwellCap * 0.32 * densityScale).toFixed(3)})`);
       g.addColorStop(1, "rgba(0,0,0,0)");
       octx.fillStyle = g;
       octx.beginPath();
       octx.arc(dx, dy, rad, 0, Math.PI * 2);
       octx.fill();
     }
+    return octx.getImageData(0, 0, off.width, off.height);
+  };
 
-    const img = octx.getImageData(0, 0, off.width, off.height);
-    const buf = img.data;
-    const lut = buildColormapLut(pal, accentRgb);
-    for (let i = 0; i < buf.length; i += 4) {
-      const v = buf[i]; // grayscale intensity 0..255
-      const idx = v * 3;
-      buf[i]     = lut[idx];
-      buf[i + 1] = lut[idx + 1];
-      buf[i + 2] = lut[idx + 2];
-      buf[i + 3] = 255;
+  if (styleMode === "nebula") {
+    const off = document.createElement("canvas");
+    off.width = canvas.width;
+    off.height = canvas.height;
+    const octx = off.getContext("2d");
+    const gExp = sensCfg.gamma;
+
+    if (!isMultiOverlay) {
+      const { strokes, dwells } = splitTrackStrokes(pts, rects);
+      const img = paintNebulaBuffer(octx, off, strokes, dwells);
+      const buf = img.data;
+      const lut = buildColormapLut(pal, accentRgb);
+      for (let i = 0; i < buf.length; i += 4) {
+        const rawV = buf[i];
+        const mapped = gExp === 1 ? rawV : Math.min(255, Math.round(Math.pow(rawV / 255, gExp) * 255));
+        const idx = mapped * 3;
+        buf[i]     = lut[idx];
+        buf[i + 1] = lut[idx + 1];
+        buf[i + 2] = lut[idx + 2];
+        buf[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      ctx.scale(dpr, dpr);
+    } else {
+      ctx.fillStyle = isLightPaper ? "#FAF9F6" : (pal === "ice" ? "#060A12" : "#07070C");
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = isLightPaper ? "multiply" : "screen";
+      for (const mi of activeMonIndices) {
+        const { strokes, dwells } = splitTrackStrokes(pts, rects, mi);
+        if (!strokes.length && !dwells.length) continue;
+        const img = paintNebulaBuffer(octx, off, strokes, dwells);
+        const buf = img.data;
+        const monRgb = overlayMonRgbs[mi];
+        if (!isLightPaper) {
+          const lut = buildColormapLut("accent", monRgb);
+          for (let i = 0; i < buf.length; i += 4) {
+            const rawV = buf[i];
+            if (rawV === 0) { buf[i + 3] = 0; continue; }
+            const mapped = gExp === 1 ? rawV : Math.min(255, Math.round(Math.pow(rawV / 255, gExp) * 255));
+            const idx = mapped * 3;
+            buf[i]     = lut[idx];
+            buf[i + 1] = lut[idx + 1];
+            buf[i + 2] = lut[idx + 2];
+            buf[i + 3] = mapped > 0 ? Math.min(255, Math.round(Math.pow(mapped / 255, 0.52) * 255)) : 0;
+          }
+        } else {
+          for (let i = 0; i < buf.length; i += 4) {
+            const rawV = buf[i];
+            if (rawV === 0) { buf[i + 3] = 0; continue; }
+            const mapped = gExp === 1 ? rawV : Math.min(255, Math.round(Math.pow(rawV / 255, gExp) * 255));
+            buf[i]     = monRgb[0];
+            buf[i + 1] = monRgb[1];
+            buf[i + 2] = monRgb[2];
+            buf[i + 3] = mapped > 0 ? Math.min(230, Math.round(Math.pow(mapped / 255, 0.72) * 230)) : 0;
+          }
+        }
+        octx.putImageData(img, 0, 0);
+        ctx.drawImage(off, 0, 0);
+      }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.scale(dpr, dpr);
     }
-    ctx.putImageData(img, 0, 0);
-    ctx.scale(dpr, dpr);
   } else {
     // IOGraphica-style minimalist art: ultra-fine silky pen lines + geometric dwell rings
     ctx.scale(dpr, dpr);
@@ -3555,42 +3822,60 @@ function renderLabsTracks() {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    const [ar, ag, ab] = accentRgb;
-    const lineCol = isLightPaper
-      ? `rgba(24,24,27,${(0.36 * densityScale + 0.12).toFixed(3)})`
-      : pal === "ice"
-        ? `rgba(125,211,252,${(0.38 * densityScale + 0.1).toFixed(3)})`
-        : pal === "inferno"
-          ? `rgba(251,146,100,${(0.38 * densityScale + 0.1).toFixed(3)})`
-          : `rgba(${ar},${ag},${ab},${(0.42 * densityScale + 0.1).toFixed(3)})`;
-    ctx.strokeStyle = lineCol;
-    ctx.lineWidth = 0.72;
-    traceSmoothStrokes(ctx, strokes);
+    const drawIoLayer = (strokes, dwells, rgb, forceColor) => {
+      const [ar, ag, ab] = rgb;
+      const lineCol = forceColor
+        ? `rgba(${ar},${ag},${ab},${(0.42 * densityScale + 0.14).toFixed(3)})`
+        : isLightPaper
+          ? `rgba(24,24,27,${(0.36 * densityScale + 0.12).toFixed(3)})`
+          : pal === "ice"
+            ? `rgba(125,211,252,${(0.38 * densityScale + 0.1).toFixed(3)})`
+            : pal === "inferno"
+              ? `rgba(251,146,100,${(0.38 * densityScale + 0.1).toFixed(3)})`
+              : `rgba(${ar},${ag},${ab},${(0.42 * densityScale + 0.1).toFixed(3)})`;
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 0.72;
+      traceSmoothStrokes(ctx, strokes);
 
-    // Concentric dwell nodes (radius proportional to sqrt(dwell time))
-    const dotFill = isLightPaper
-      ? `rgba(24,24,27,0.12)`
-      : pal === "ice" ? "rgba(94,234,212,0.16)"
-      : pal === "inferno" ? "rgba(252,190,98,0.18)"
-      : `rgba(${ar},${ag},${ab},0.18)`;
-    const dotRing = isLightPaper
-      ? `rgba(24,24,27,0.52)`
-      : pal === "ice" ? "rgba(186,230,253,0.62)"
-      : pal === "inferno" ? "rgba(253,224,148,0.68)"
-      : `rgba(255,255,255,0.62)`;
-    for (const [dx, dy, dt] of dwells) {
-      const rad = Math.min(22, 2.8 + Math.sqrt(dt / 320) * 2.4);
-      ctx.fillStyle = dotFill;
-      ctx.strokeStyle = dotRing;
-      ctx.lineWidth = 0.85;
-      ctx.beginPath();
-      ctx.arc(dx, dy, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = dotRing;
-      ctx.beginPath();
-      ctx.arc(dx, dy, 1.3, 0, Math.PI * 2);
-      ctx.fill();
+      const dotFill = forceColor
+        ? `rgba(${ar},${ag},${ab},0.16)`
+        : isLightPaper
+          ? `rgba(24,24,27,0.12)`
+          : pal === "ice" ? "rgba(94,234,212,0.16)"
+          : pal === "inferno" ? "rgba(252,190,98,0.18)"
+          : `rgba(${ar},${ag},${ab},0.18)`;
+      const dotRing = forceColor
+        ? `rgba(${ar},${ag},${ab},0.68)`
+        : isLightPaper
+          ? `rgba(24,24,27,0.52)`
+          : pal === "ice" ? "rgba(186,230,253,0.62)"
+          : pal === "inferno" ? "rgba(253,224,148,0.68)"
+          : `rgba(255,255,255,0.62)`;
+      for (const [dx, dy, dt] of dwells) {
+        const rad = Math.min(22, 2.8 + Math.sqrt(dt / 320) * 2.4);
+        ctx.fillStyle = dotFill;
+        ctx.strokeStyle = dotRing;
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.arc(dx, dy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = dotRing;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    if (!isMultiOverlay) {
+      const { strokes, dwells } = splitTrackStrokes(pts, rects);
+      drawIoLayer(strokes, dwells, accentRgb, false);
+    } else {
+      for (const mi of activeMonIndices) {
+        const { strokes, dwells } = splitTrackStrokes(pts, rects, mi);
+        if (!strokes.length && !dwells.length) continue;
+        drawIoLayer(strokes, dwells, overlayMonRgbs[mi], true);
+      }
     }
   }
 
@@ -3605,13 +3890,41 @@ function renderLabsTracks() {
     ctx.beginPath();
     ctx.roundRect(f.x, f.y, f.w, f.h, 6);
     ctx.stroke();
-    ctx.fillStyle = isLightPaper ? "rgba(24,24,27,0.52)" : "rgba(255,255,255,0.46)";
+    if (f.text) {
+      ctx.fillStyle = isLightPaper ? "rgba(24,24,27,0.52)" : "rgba(255,255,255,0.46)";
+      ctx.font = "10.5px sans-serif";
+      ctx.fillText(f.text, f.labelX != null ? f.labelX : (f.x + 5), f.labelY != null ? f.labelY : (f.y - 5));
+    }
+  }
+  if (isMultiOverlay && overlayMonRgbs) {
     ctx.font = "10.5px sans-serif";
-    ctx.fillText(f.text, f.x + 5, f.y - 5);
+    const rightEdge = Math.max(...labels.map(l => l.x + l.w)) - 4;
+    const baseLegendY = Math.min(...labels.map(l => l.y)) - 5;
+    let curRight = rightEdge;
+    for (let mi = mons.length - 1; mi >= 0; mi--) {
+      const m = mons[mi];
+      const text = `${m.name}`;
+      const tw = ctx.measureText(text).width;
+      const itemW = tw + 14;
+      const itemX = curRight - itemW;
+      const isDimmed = soloIdx >= 0 && soloIdx !== mi;
+      const [mr, mg, mb] = overlayMonRgbs[mi];
+      ctx.save();
+      ctx.globalAlpha = isDimmed ? 0.35 : 0.95;
+      ctx.fillStyle = `rgb(${mr},${mg},${mb})`;
+      ctx.beginPath();
+      ctx.arc(itemX + 4, baseLegendY - 3.5, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isLightPaper ? "rgba(24,24,27,0.75)" : "rgba(255,255,255,0.75)";
+      ctx.fillText(text, itemX + 11, baseLegendY);
+      ctx.restore();
+      state._trackOverlayLegendHits.push({ idx: mi, x: itemX - 3, y: baseLegendY - 12, w: itemW + 6, h: 16 });
+      curRight = itemX - 10;
+    }
   }
   if (meta) {
     const dragHint = mode === "split" && mons.length > 1 ? " · 可拖动屏幕排版（双击复位）" : "";
-    meta.textContent = `今日采样点：${isPrivacyFull() ? "•••" : fmt(pts.length)} · 屏幕数：${mons.length}${dragHint}`;
+    meta.innerHTML = `今日采样点：${isPrivacyFull() ? "•••" : fmt(pts.length)} · 屏幕数：${mons.length}${dragHint}<br>每 25ms 且移动 ≥ 8dp 才采样 · 纯本地存储，密码框自动暂停`;
   }
 }
 
@@ -3632,9 +3945,23 @@ function renderLabsTracks() {
     const b = c.getBoundingClientRect();
     return [e.clientX - b.left, e.clientY - b.top];
   };
+  const hitOverlayLegend = (mx, my) => {
+    const hits = state._trackOverlayLegendHits;
+    if (!hits || !hits.length) return null;
+    for (const h of hits) {
+      if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) return h;
+    }
+    return null;
+  };
   c.addEventListener("pointerdown", e => {
     if (e.button !== 0) return;
     const [mx, my] = ptOf(e);
+    const lh = hitOverlayLegend(mx, my);
+    if (lh) {
+      state.trackOverlaySolo = state.trackOverlaySolo === lh.idx ? -1 : lh.idx;
+      renderLabsTracks();
+      return;
+    }
     const r = hitMon(mx, my);
     if (!r) return;
     state._trackDrag = { idx: r.idx, id: r.id, sx: mx, sy: my, ox: r.x, oy: r.y, defX: r.defX, defY: r.defY, w: r.w, h: r.h };
@@ -3646,7 +3973,7 @@ function renderLabsTracks() {
     const [mx, my] = ptOf(e);
     const d = state._trackDrag;
     if (!d) {
-      c.style.cursor = hitMon(mx, my) ? "grab" : "default";
+      c.style.cursor = (hitOverlayLegend(mx, my) ? "pointer" : (hitMon(mx, my) ? "grab" : "default"));
       return;
     }
     const lay = state._trackLayout;
@@ -3687,13 +4014,19 @@ function renderLabsTracks() {
 
 async function refreshLabsView() {
   const today = state.today || iso(new Date());
-  const month = today.slice(0, 7);
+  const targetDay = state.trackDate || today;
+  state.trackDate = targetDay;
+  if ($("trackDateInput")) {
+    $("trackDateInput").value = targetDay;
+    $("trackDateInput").max = today;
+  }
+  const month = targetDay.slice(0, 7);
   if (hasTauri()) {
     try {
       const [snap, shard, tracks] = await Promise.all([
         invoke("get_snapshot"),
         invoke("get_device_month_stats", { month }),
-        invoke("get_daily_tracks", { day: today }),
+        invoke("get_daily_tracks", { day: targetDay }),
       ]);
       if (snap) {
         state.days = snap.days || state.days;
@@ -3810,6 +4143,18 @@ if ($("trackStyleSeg")) {
     renderLabsTracks();
   };
 }
+if ($("trackSensSeg")) {
+  const initSens = state.trackSensitivity || safeGet("kt.trackSens", "normal") || "normal";
+  state.trackSensitivity = initSens;
+  $("trackSensSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.val === initSens));
+  $("trackSensSeg").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.trackSensitivity = b.dataset.val;
+    safeSet("kt.trackSens", state.trackSensitivity);
+    $("trackSensSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    renderLabsTracks();
+  };
+}
 if ($("trackPalDots")) {
   $("trackPalDots").onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -3818,12 +4163,18 @@ if ($("trackPalDots")) {
     renderLabsTracks();
   };
 }
+if ($("trackDateInput")) {
+  $("trackDateInput").onchange = () => {
+    state.trackDate = $("trackDateInput").value || (state.today || iso(new Date()));
+    refreshLabsView();
+  };
+}
 if ($("exportTrackPngBtn")) {
   $("exportTrackPngBtn").onclick = () => {
     const c = $("labsTrackCanvas");
     if (!c || c.style.display === "none") return;
     const a = document.createElement("a");
-    a.download = `keytrace-tracks-${state.today || "today"}.png`;
+    a.download = `keytrace-tracks-${state.trackDate || state.today || "today"}.png`;
     a.href = c.toDataURL("image/png");
     a.click();
   };
@@ -3833,9 +4184,9 @@ if ($("labsRefreshTrackBtn")) $("labsRefreshTrackBtn").onclick = () => refreshLa
 if ($("openTracksDirBtn")) $("openTracksDirBtn").onclick = () => { if (hasTauri()) invoke("open_tracks_folder").catch(() => {}); };
 if ($("clearTracksBtn")) {
   $("clearTracksBtn").onclick = async () => {
-    const today = state.today || iso(new Date());
-    if (hasTauri()) await invoke("clear_daily_tracks", { day: today }).catch(() => {});
-    state.labsTrackData = { date: today, monitors: [], points: [] };
+    const targetDay = state.trackDate || state.today || iso(new Date());
+    if (hasTauri()) await invoke("clear_daily_tracks", { day: targetDay }).catch(() => {});
+    state.labsTrackData = { date: targetDay, monitors: [], points: [] };
     renderLabsTracks();
   };
 }
@@ -3853,6 +4204,8 @@ async function loadInitial() {
       state.osdEnabled = !!info.osd_enabled;
       state.autostart = !!info.autostart;
       if (info.version) state.appVersion = info.version;
+      const savedBeta = safeGet("kt.betaUpdate", "");
+      state.includeBetaUpdate = savedBeta ? savedBeta === "1" : String(state.appVersion || "").includes("-");
       state.dataPath = data.data_path || "";
       state.stylePath = data.style_path || "";
       if (data.lang) state.lang = data.lang;
