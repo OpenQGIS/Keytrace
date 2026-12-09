@@ -310,13 +310,13 @@ function normalizeBounds(keys) {
   return { keys, W: Math.max(1, maxX + shiftX), H: Math.max(1, maxY + shiftY) };
 }
 
-const VALID_MOD_KINDS = new Set(["key", "knob", "roller", "screen", "badge"]);
+const VALID_MOD_KINDS = new Set(["key", "knob", "roller", "trackball", "screen", "badge"]);
 function normalizeModKind(raw) {
   const k = typeof raw === "string" ? raw.trim().toLowerCase() : "";
   return VALID_MOD_KINDS.has(k) ? k : "key";
 }
 function isDecorativeMod(k) {
-  return (k.kind === "screen" || k.kind === "badge") && !k.vk && !(k.vks && k.vks.length);
+  return (k.kind === "screen" || k.kind === "badge" || k.kind === "trackball") && !k.vk && !(k.vks && k.vks.length);
 }
 function hasBoundVk(k) {
   return !!k.vk || (Array.isArray(k.vks) && k.vks.length > 0);
@@ -342,8 +342,12 @@ function parseLayout(def) {
         ? k.vks.map(v => (typeof v === "number" ? v : VK[v])).filter(v => typeof v === "number" && v > 0)
         : [];
       const vk = typeof k.vk === "number" ? k.vk : (kind === "screen" || kind === "badge" ? undefined : VK[id]);
+      const dir = kind === "roller" && (k.dir === "h" || k.dir === "v") ? k.dir : undefined;
+      const texAngle = kind === "roller" && typeof k.texAngle === "number" && Number.isFinite(k.texAngle) ? Math.round(k.texAngle) : undefined;
       return {
         id, kind,
+        ...(dir ? { dir } : {}),
+        ...(texAngle !== undefined ? { texAngle } : {}),
         x: Number(k.x || 0), y: Number(k.y || 0),
         w: Number(k.w || 1), h: Number(k.h || 1),
         r: Number(k.r || 0), rx: Number(k.rx || 0), ry: Number(k.ry || 0),
@@ -793,8 +797,13 @@ function renderSettingsPreview() {
       const rad = Math.min(w, h) / 2;
       return `<g${tf}><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${fill}" stroke="var(--border-strong)" stroke-width="1.6"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(rad * 0.72).toFixed(1)}" fill="none" stroke="${tc}" stroke-opacity="0.35" stroke-width="1"/><line x1="${cx.toFixed(1)}" y1="${(cy - rad * 0.68).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy - rad * 0.34).toFixed(1)}" stroke="${tc}" stroke-width="2" stroke-linecap="round"/></g>`;
     }
+    if (kind === "trackball") {
+      const rad = Math.min(w, h) / 2;
+      return `<g${tf}><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="var(--plate)" stroke="var(--border-strong)" stroke-width="1.6"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(rad * 0.82).toFixed(1)}" fill="var(--muted)" fill-opacity="0.55"/><circle cx="${(cx - rad * 0.25).toFixed(1)}" cy="${(cy - rad * 0.26).toFixed(1)}" r="${(rad * 0.22).toFixed(1)}" fill="#fff" fill-opacity="0.45"/></g>`;
+    }
     if (kind === "roller") {
-      const lines = w >= h
+      const isVert = k.dir === "v" || (k.dir !== "h" && h > w);
+      const lines = !isVert
         ? [0.22, 0.36, 0.5, 0.64, 0.78].map(p => `<line x1="${(x + w * p).toFixed(1)}" y1="${(y + 3).toFixed(1)}" x2="${(x + w * p).toFixed(1)}" y2="${(y + h - 3).toFixed(1)}" stroke="${tc}" stroke-opacity="0.35" stroke-width="1.2"/>`).join("")
         : [0.22, 0.36, 0.5, 0.64, 0.78].map(p => `<line x1="${(x + 3).toFixed(1)}" y1="${(y + h * p).toFixed(1)}" x2="${(x + w - 3).toFixed(1)}" y2="${(y + h * p).toFixed(1)}" stroke="${tc}" stroke-opacity="0.35" stroke-width="1.2"/>`).join("");
       return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="7" fill="${fill}" stroke="var(--border-strong)" stroke-width="1.2"/>${lines}</g>`;
@@ -1274,9 +1283,26 @@ function buildBoard() {
     const macSvg = kind === "key" && !custom && effectiveKeyStyle() === "mac-sym" ? macKeySvg(k.id) : null;
     const customSvg = custom ? sanitizeCustomSvg(custom, 14) : null;
     const isWord = custom ? (!customSvg && custom.length > 1) : (!isWinSvg && !isPowerSvg && !macSvg && txt.length > 1);
-    const modCls = kind !== "key" ? ` mod-${kind}` + (kind === "roller" && k.h > k.w ? " vertical" : "") : "";
+    const isVertRoller = kind === "roller" && (k.dir === "v" || (k.dir !== "h" && k.h > k.w));
+    const modCls = kind !== "key" ? ` mod-${kind}` + (isVertRoller ? " vertical" : "") : "";
     el.className = "key" + modCls + (hasBoundVk(k) ? "" : " fn") + (isWord && kind === "key" ? " word" : "");
-    let css = `left:calc(var(--u)*${k.x + P});top:calc(var(--u)*${k.y + P});width:calc(var(--u)*${k.w - 2 * P});height:calc(var(--u)*${k.h - 2 * P})`;
+    let bx = k.x + P, by = k.y + P, bw = k.w - 2 * P, bh = k.h - 2 * P;
+    if (kind === "knob" || kind === "trackball") {
+      const side = Math.min(bw, bh);
+      bx += (bw - side) / 2;
+      by += (bh - side) / 2;
+      bw = side;
+      bh = side;
+    }
+    let css = `left:calc(var(--u)*${bx});top:calc(var(--u)*${by});width:calc(var(--u)*${bw});height:calc(var(--u)*${bh})`;
+    if (kind === "trackball") {
+      const rad = Math.min(w, h) / 2;
+      return `<g${tf}><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="var(--plate)" stroke="var(--border-strong)" stroke-width="1.6"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(rad * 0.82).toFixed(1)}" fill="var(--muted)" fill-opacity="0.55"/><circle cx="${(cx - rad * 0.25).toFixed(1)}" cy="${(cy - rad * 0.26).toFixed(1)}" r="${(rad * 0.22).toFixed(1)}" fill="#fff" fill-opacity="0.45"/></g>`;
+    }
+    if (kind === "roller") {
+      const tang = typeof k.texAngle === "number" ? k.texAngle : (isVertRoller ? 90 : 0);
+      css += `;--r-ang:${tang}deg`;
+    }
     if (k.r) {
       const ox = (k.rx || 0) - (k.x + P);
       const oy = (k.ry || 0) - (k.y + P);
@@ -1293,8 +1319,8 @@ function buildBoard() {
       }
     } else if (kind === "badge") {
       el.innerHTML = `<span>${custom ? (customSvg || escHtmlKey(custom)) : escHtmlKey(k.id)}</span><span class="n"></span>`;
-    } else if (kind === "knob" || kind === "roller") {
-      const inner = custom ? (customSvg || escHtmlKey(custom)) : (kind === "knob" ? "" : escHtmlKey(txt));
+    } else if (kind === "knob" || kind === "roller" || kind === "trackball") {
+      const inner = custom ? (customSvg || escHtmlKey(custom)) : "";
       el.innerHTML = `<span>${inner}</span><span class="n"></span>`;
     } else {
       const inner = custom ? (customSvg || escHtmlKey(custom)) : isPowerSvg ? POWER_KEY_SVG : isWinSvg ? WIN_KEY_SVG : macSvg || escHtmlKey(txt);
@@ -1333,6 +1359,7 @@ $("board").addEventListener("mouseover", e => {
   const dispName = (typeof k.label === "string" && k.label.trim() && !k.label.trim().startsWith("<")) ? k.label.trim() : nameOf(k.id);
   if (kind === "screen") return showTip(el, `<span class="cap">${escHtmlKey(dispName)}</span><span class="dim">装饰小屏模组</span>`);
   if (kind === "badge") return showTip(el, `<span class="cap">${escHtmlKey(dispName)}</span><span class="dim">装饰铭牌模组</span>`);
+  if (kind === "trackball" && !hasBoundVk(k)) return showTip(el, `<span class="cap">${escHtmlKey(dispName)}</span><span class="dim">轨迹球模组</span>`);
   if (!hasBoundVk(k)) {
     const modDesc = kind === "knob" ? "旋钮未绑定按键码，可配置 vk / vks 参与统计" : kind === "roller" ? "滚轮未绑定按键码，可配置 vk / vks 参与统计" : "由键盘固件处理，系统无法统计";
     return showTip(el, `<span class="cap">${escHtmlKey(dispName)}</span><span class="dim">${modDesc}</span>`);

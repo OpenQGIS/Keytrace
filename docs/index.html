@@ -1,102 +1,84 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="auto">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Keytrace Layout Studio · 键盘配列可视化编辑器</title>
+<title>Keytrace Layout Studio — 键盘配列可视化编辑器</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
 :root{
-  --bg:#F6F6F5;
-  --card:#FFFFFF;
-  --plate:#EFEFED;
-  --border:rgba(0,0,0,.09);
-  --border-strong:rgba(0,0,0,.16);
-  --ink:#18181B;
-  --ink-2:#52525B;
-  --muted:#8A8A93;
-  --accent:#80CC28;
-  --accent-deep:#4E8A0F;
-  --accent-soft:rgba(128,204,40,.14);
-  --key-bg:#FFFFFF;
-  --key-border:rgba(0,0,0,.14);
-  --grid-dot:rgba(0,0,0,.10);
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;
+  --bg:#F4F4F5;--card:#FFFFFF;--plate:#ECECEE;--key-bg:#FFFFFF;--key-border:#D4D4D8;
+  --ink:#18181B;--ink-2:#52525B;--muted:#71717A;
+  --border:#E4E4E7;--border-strong:#D4D4D8;
+  --accent:#80CC28;--accent-deep:#4F8A10;--accent-soft:rgba(128,204,40,.16);
+  --grid-dot:rgba(24,24,27,.11);
+  --dock-bg:rgba(255,255,255,.92);
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
 }
 :root[data-theme="dark"]{
-  --bg:#111112;
-  --card:#18181B;
-  --plate:#131315;
-  --border:rgba(255,255,255,.09);
-  --border-strong:rgba(255,255,255,.18);
-  --ink:#F4F4F5;
-  --ink-2:#A1A1AA;
-  --muted:#71717A;
-  --accent:#92DF3A;
-  --accent-deep:#B5F06B;
-  --accent-soft:rgba(146,223,58,.18);
-  --key-bg:#242428;
-  --key-border:rgba(255,255,255,.14);
-  --grid-dot:rgba(255,255,255,.10);
+  --bg:#121215;--card:#1C1C20;--plate:#242429;--key-bg:#2C2C32;--key-border:#3F3F46;
+  --ink:#F4F4F5;--ink-2:#D4D4D8;--muted:#A1A1AA;
+  --border:#2C2C31;--border-strong:#3F3F46;
+  --accent:#95E03B;--accent-deep:#B7F26C;--accent-soft:rgba(149,224,59,.18);
+  --grid-dot:rgba(244,244,245,.10);
+  --dock-bg:rgba(28,28,32,.92);
 }
 @media (prefers-color-scheme:dark){
   :root[data-theme="auto"]{
-    --bg:#111112;--card:#18181B;--plate:#131315;--border:rgba(255,255,255,.09);--border-strong:rgba(255,255,255,.18);
-    --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--accent:#92DF3A;--accent-deep:#B5F06B;--accent-soft:rgba(146,223,58,.18);
-    --key-bg:#242428;--key-border:rgba(255,255,255,.14);--grid-dot:rgba(255,255,255,.10);
+    --bg:#121215;--card:#1C1C20;--plate:#242429;--key-bg:#2C2C32;--key-border:#3F3F46;
+    --ink:#F4F4F5;--ink-2:#D4D4D8;--muted:#A1A1AA;
+    --border:#2C2C31;--border-strong:#3F3F46;
+    --accent:#95E03B;--accent-deep:#B7F26C;--accent-soft:rgba(149,224,59,.18);
+    --grid-dot:rgba(244,244,245,.10);
+    --dock-bg:rgba(28,28,32,.92);
   }
 }
-
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13.5px/1.4 var(--sans);
-  letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
-button,input,select,textarea{font:inherit;color:inherit;background:none;border:0}
-button{cursor:pointer}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13px/1.4 var(--sans);
+  -webkit-font-smoothing:antialiased;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
 
-.app{height:100vh;display:flex;flex-direction:column}
+.app{height:100vh;display:flex;flex-direction:column;position:relative}
 
-/* top header */
-header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--border);
-  display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;flex:none}
-.h-left,.h-mid,.h-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
-.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit;flex:none}
-.brand h1{font-size:15px;font-weight:650;letter-spacing:-.02em}
-.brand small{font-size:11px;color:var(--muted);font-weight:500;padding:2px 6px;border-radius:5px;background:var(--plate);border:1px solid var(--border);white-space:nowrap}
+/* compact single top bar */
+header{min-height:46px;padding:6px 14px;border-bottom:1px solid var(--border);background:var(--card);
+  display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;flex:none;z-index:30}
+.h-left,.h-mid,.h-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.brand{display:inline-flex;align-items:center;gap:7px;height:29px;text-decoration:none;color:inherit;flex:none}
+.brand svg{display:block;flex:none}
+.brand h1{font-size:14.5px;font-weight:650;line-height:1;letter-spacing:-.02em}
+.brand small{display:inline-flex;align-items:center;height:20px;line-height:1;font-size:10.5px;color:var(--muted);font-weight:500;padding:0 6px;border-radius:5px;background:var(--plate);border:1px solid var(--border);white-space:nowrap}
+.tb-sep{width:1px;height:18px;background:var(--border);margin:0 2px;flex:none}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 10px;border-radius:7px;
-  font-size:12.5px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:29px;padding:0 9px;border-radius:7px;
+  font-size:12px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);
   white-space:nowrap;flex-shrink:0;transition:all .12s}
 .btn:hover{color:var(--ink);border-color:var(--border-strong);background:var(--plate)}
 .btn.primary{background:var(--accent);color:#142606;border-color:transparent;font-weight:600}
 .btn.primary:hover{opacity:.92;color:#142606;background:var(--accent)}
 .btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
 .btn.danger:hover{color:#C94A38;border-color:#C94A38;background:rgba(201,74,56,.08)}
-.btn:disabled{opacity:.42;cursor:not-allowed;pointer-events:none}
+.btn:disabled{opacity:.38;cursor:not-allowed;pointer-events:none}
+.btn.icon-only{width:29px;padding:0;justify-content:center}
 
-.inp,.sel{height:30px;padding:0 9px;border-radius:7px;background:var(--plate);border:1px solid var(--border);font-size:12.5px;color:var(--ink);flex-shrink:0}
+.inp,.sel{height:29px;padding:0 8px;border-radius:7px;background:var(--plate);border:1px solid var(--border);font-size:12px;color:var(--ink);flex-shrink:0}
 .inp:focus,.sel:focus{outline:none;border-color:var(--accent);background:var(--card)}
-.name-inp{width:140px;font-weight:600}
+.name-inp{width:132px;font-weight:600}
 
 .seg{display:inline-flex;align-items:center;padding:2px;border-radius:7px;background:var(--plate);border:1px solid var(--border)}
-.seg button{height:24px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:500;color:var(--ink-2);white-space:nowrap;flex-shrink:0}
+.seg button{height:23px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:500;color:var(--ink-2);white-space:nowrap;flex-shrink:0}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 
-/* workspace */
-.workspace{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 312px;overflow:hidden}
-
-/* canvas area */
-.canvas-col{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;background:var(--bg)}
-.toolbar{height:44px;padding:0 14px;border-bottom:1px solid var(--border);background:var(--card);
-  display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;overflow-x:auto}
-.tb-group{display:flex;align-items:center;gap:6px;flex:none}
-.tb-sep{width:1px;height:18px;background:var(--border);margin:0 2px}
-.tb-lbl{font-size:11.5px;color:var(--muted);white-space:nowrap}
-
-.stage-wrap{flex:1 1 auto;min-height:0;position:relative;overflow:auto;display:flex;padding:20px}
-.stage{--u:42px;position:relative;margin:auto;border-radius:12px;background:var(--plate);border:1px solid var(--border-strong);
+/* 100% fullscreen canvas */
+.stage-wrap{flex:1 1 auto;min-height:0;position:relative;overflow:auto;display:flex;padding:36px 40px 96px;
+  background:var(--bg);
+  background-image:radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size:18px 18px}
+.stage{--u:42px;position:relative;margin:auto;border-radius:14px;background:var(--plate);border:1px solid var(--border-strong);
   background-image:radial-gradient(var(--grid-dot) 1px, transparent 1px);
   background-size:calc(var(--u) * .25) calc(var(--u) * .25);
-  box-shadow:inset 0 1px 4px rgba(0,0,0,.04);flex:none}
+  box-shadow:0 6px 28px rgba(0,0,0,.06),inset 0 1px 3px rgba(0,0,0,.04);flex:none}
 
 .kcap{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;
   border-radius:calc(var(--u)*.11);background:var(--key-bg);color:var(--ink);
@@ -107,56 +89,215 @@ header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px
 .kcap.word{font-size:clamp(8.5px,calc(var(--u)*.18),11.5px)}
 .kcap.sel{border:2px solid var(--accent);background:var(--accent-soft);color:var(--accent-deep);
   box-shadow:0 4px 12px rgba(128,204,40,.26);z-index:5}
+.kcap.dimmed{opacity:.32}
 .kcap .ksub{position:absolute;bottom:2px;right:4px;font-size:8.5px;font-weight:500;opacity:.5;pointer-events:none}
+
+/* extended non-standard keyboard modules */
+.kcap.mod-knob{border-radius:50%;border-width:2px;aspect-ratio:1/1;
+  box-shadow:inset 0 0 0 calc(var(--u)*.08) color-mix(in srgb,var(--plate) 65%,transparent),0 2px 6px rgba(0,0,0,.12)}
+.kcap.mod-knob::after{content:"";position:absolute;top:14%;left:50%;width:calc(var(--u)*.07);height:calc(var(--u)*.18);
+  transform:translateX(-50%);border-radius:999px;background:currentColor;opacity:.72;pointer-events:none}
+.kcap.mod-roller{border-radius:calc(var(--u)*.08);
+  background:
+    linear-gradient(180deg,rgba(0,0,0,.22) 0%,rgba(255,255,255,.28) 28%,rgba(255,255,255,.04) 52%,rgba(0,0,0,.08) 76%,rgba(0,0,0,.26) 100%),
+    repeating-linear-gradient(var(--r-ang,0deg),rgba(0,0,0,.22) 0 1.5px,rgba(255,255,255,.22) 1.5px 2.5px,transparent 2.5px 6.5px),
+    var(--key-bg);
+  box-shadow:inset 2px 0 3px rgba(0,0,0,.16),inset -2px 0 3px rgba(0,0,0,.16),0 1px 2px rgba(0,0,0,.08)}
+.kcap.mod-roller.vertical{
+  background:
+    linear-gradient(90deg,rgba(0,0,0,.22) 0%,rgba(255,255,255,.28) 28%,rgba(255,255,255,.04) 52%,rgba(0,0,0,.08) 76%,rgba(0,0,0,.26) 100%),
+    repeating-linear-gradient(var(--r-ang,90deg),rgba(0,0,0,.22) 0 1.5px,rgba(255,255,255,.22) 1.5px 2.5px,transparent 2.5px 6.5px),
+    var(--key-bg);
+  box-shadow:inset 0 2px 3px rgba(0,0,0,.16),inset 0 -2px 3px rgba(0,0,0,.16),0 1px 2px rgba(0,0,0,.08)}
+.kcap.mod-roller.sel{
+  background:
+    linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(255,255,255,.28) 28%,rgba(255,255,255,.04) 52%,rgba(0,0,0,.06) 76%,rgba(0,0,0,.22) 100%),
+    repeating-linear-gradient(var(--r-ang,0deg),rgba(0,0,0,.20) 0 1.5px,rgba(255,255,255,.20) 1.5px 2.5px,transparent 2.5px 6.5px),
+    var(--accent-soft)}
+.kcap.mod-roller.vertical.sel{
+  background:
+    linear-gradient(90deg,rgba(0,0,0,.18) 0%,rgba(255,255,255,.28) 28%,rgba(255,255,255,.04) 52%,rgba(0,0,0,.06) 76%,rgba(0,0,0,.22) 100%),
+    repeating-linear-gradient(var(--r-ang,90deg),rgba(0,0,0,.20) 0 1.5px,rgba(255,255,255,.20) 1.5px 2.5px,transparent 2.5px 6.5px),
+    var(--accent-soft)}
+.kcap.mod-screen{border-radius:calc(var(--u)*.12);background:linear-gradient(155deg,#18191D,#0F1013);
+  color:#E4E4E7;border:1.5px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 6px rgba(0,0,0,.55);gap:1px}
+.kcap.mod-screen.sel{background:linear-gradient(155deg,#1F251C,#121611);color:var(--accent)}
+.kcap.mod-screen .scr-sub{font-size:clamp(6px,calc(var(--u)*.14),8.5px);letter-spacing:.08em;opacity:.55;line-height:1}
+.kcap.mod-screen .scr-val{font-size:clamp(8px,calc(var(--u)*.22),12px);font-weight:700;color:var(--accent);line-height:1.1}
+.kcap.mod-badge{border-radius:calc(var(--u)*.10);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--plate) 78%,var(--card)),color-mix(in srgb,var(--plate) 45%,var(--card)));
+  color:var(--ink-2);border:1px solid var(--border-strong);letter-spacing:.12em;text-transform:uppercase;
+  font-size:clamp(7px,calc(var(--u)*.18),10.5px);font-weight:700;box-shadow:none}
+.kcap.mod-badge.sel{background:var(--accent-soft);color:var(--accent-deep)}
+.kcap.mod-trackball{border-radius:50%;aspect-ratio:1/1;border:2px solid color-mix(in srgb,var(--border-strong) 90%,transparent);
+  background:
+    radial-gradient(circle at 34% 28%,rgba(255,255,255,.55) 0%,rgba(255,255,255,.16) 24%,transparent 52%,rgba(0,0,0,.32) 100%),
+    color-mix(in srgb,var(--ink-2) 32%,var(--key-bg));
+  box-shadow:inset 0 0 0 calc(var(--u)*.08) rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.16)}
+.kcap.mod-trackball.sel{
+  background:
+    radial-gradient(circle at 34% 28%,rgba(255,255,255,.52) 0%,rgba(255,255,255,.14) 24%,transparent 52%,rgba(0,0,0,.26) 100%),
+    color-mix(in srgb,var(--accent) 42%,var(--key-bg))}
 
 .pivot-dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;
   background:var(--accent);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);
   pointer-events:none;z-index:12;display:none}
 .pivot-dot.show{display:block}
-
 .marquee{position:absolute;border:1.5px dashed var(--accent);background:var(--accent-soft);pointer-events:none;z-index:20;display:none}
 .marquee.show{display:block}
+.group-box{position:absolute;border:1.5px dashed color-mix(in srgb,var(--border-strong) 85%,var(--accent));
+  border-radius:10px;background:color-mix(in srgb,var(--accent) 4%,transparent);pointer-events:none;z-index:1;transition:border-color .12s,background .12s}
+.group-box.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.group-box.editing{border-style:solid;border-width:2px;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.group-box .gb-lbl{position:absolute;top:-16px;left:4px;font-size:10px;font-weight:600;line-height:1;padding:2px 6px;border-radius:4px;
+  background:var(--card);color:var(--muted);border:1px solid var(--border);white-space:nowrap}
+.group-box.active .gb-lbl,.group-box.editing .gb-lbl{color:var(--accent-deep);border-color:var(--accent);background:var(--accent-soft)}
+.group-banner{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:55;display:none;align-items:center;gap:8px;
+  padding:5px 8px 5px 12px;border-radius:999px;background:var(--dock-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:12px;color:var(--ink)}
+.group-banner.show{display:inline-flex}
+.group-banner b{color:var(--accent-deep)}
 
-.statusbar{height:30px;padding:0 14px;border-top:1px solid var(--border);background:var(--card);
-  display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted);flex:none}
+/* corner mini pills */
+.corner-pill{position:fixed;bottom:14px;z-index:40;display:inline-flex;align-items:center;gap:6px;
+  padding:4px 8px;border-radius:10px;background:var(--dock-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--border-strong);box-shadow:0 4px 16px rgba(0,0,0,.09);font-size:11.5px;color:var(--muted)}
+.corner-pill.left{left:14px}
+.corner-pill.right{right:14px}
+.corner-pill .cp-btn{height:23px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:550;color:var(--ink-2);transition:all .1s}
+.corner-pill .cp-btn:hover{background:var(--plate);color:var(--ink)}
+.corner-pill .cp-sep{width:1px;height:14px;background:var(--border)}
 
-/* right inspector */
-.inspector{background:var(--card);border-left:1px solid var(--border);display:flex;flex-direction:column;min-height:0;overflow-y:auto}
-.sec{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px}
-.sec:last-child{border-bottom:0}
-.sec-title{font-size:12px;font-weight:650;color:var(--ink);display:flex;align-items:center;justify-content:space-between;letter-spacing:.01em}
-.sec-sub{font-size:11.5px;color:var(--muted)}
+/* bottom centered fixed property Dock (always visible; muted/disabled when nothing is selected) */
+.prop-dock{position:fixed;left:50%;bottom:14px;z-index:60;transform:translateX(-50%);
+  transition:opacity .16s ease,filter .16s ease,border-color .16s ease;
+  display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border-radius:12px;
+  background:var(--dock-bg);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--border-strong);box-shadow:0 10px 30px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.06);
+  max-width:calc(100vw - 28px)}
+.prop-dock.idle{opacity:.52;filter:grayscale(.75);border-color:var(--border);box-shadow:0 4px 16px rgba(0,0,0,.07)}
+.prop-dock.idle .dock-row{pointer-events:none}
+.dock-row{display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.dock-sep{width:1px;height:20px;background:var(--border);margin:0 2px;flex:none}
+.dock-tag{font-size:11.5px;font-weight:650;color:var(--ink-2);padding:0 5px;white-space:nowrap}
 
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
-.field{display:flex;flex-direction:column;gap:4px}
-.field label{font-size:11px;color:var(--muted);font-weight:500}
-.field .inp,.field .sel{width:100%}
+.dinp-wrap{display:inline-flex;align-items:center;height:28px;border-radius:6px;background:var(--plate);
+  border:1px solid var(--border);padding:0 6px;gap:4px;transition:border-color .12s,background .12s}
+.dinp-wrap:focus-within{border-color:var(--accent);background:var(--card)}
+.dinp-wrap span{display:inline-flex;align-items:center;font-size:10.5px;font-weight:650;color:var(--muted);user-select:none}
+.dinp-wrap input{border:0;background:transparent;outline:none;font-size:12px;font-weight:600;color:var(--ink);
+  width:46px;text-align:center;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+.dinp-wrap input[type="number"]::-webkit-inner-spin-button,
+.dinp-wrap input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.dinp-wrap.wide input{width:96px;text-align:left;font-weight:500}
+.dinp-wrap.with-addon{padding-right:2px;gap:2px}
+.dinp-addon{height:22px;width:24px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;
+  color:var(--ink-2);border-left:1px solid var(--border);margin-left:2px;padding-left:2px;transition:all .12s;flex:none}
+.dinp-addon:hover{color:var(--accent-deep);background:var(--accent-soft);border-left-color:transparent}
 
-.chip-row{display:flex;flex-wrap:wrap;gap:5px}
-.chip-btn{height:24px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:500;
-  background:var(--plate);border:1px solid var(--border);color:var(--ink-2)}
-.chip-btn:hover{border-color:var(--border-strong);color:var(--ink)}
-.chip-btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
+.dock-sel{height:28px;padding:0 7px;border-radius:6px;background:var(--plate);border:1px solid var(--border);
+  font-size:12px;font-weight:550;color:var(--ink);cursor:pointer}
+.dock-sel:focus{outline:none;border-color:var(--accent);background:var(--card)}
+.dock-btn{height:28px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:550;color:var(--ink-2);
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;transition:all .1s;position:relative}
+.dock-btn:hover{background:var(--plate);color:var(--ink)}
+.dock-btn.icon-btn{width:28px;padding:0;background:var(--plate);border:1px solid var(--border)}
+.dock-btn.icon-btn:hover{background:var(--card);border-color:var(--border-strong);color:var(--ink)}
+.dock-btn.primary{background:var(--accent-soft);color:var(--accent-deep);font-weight:650}
+.dock-btn.primary:hover{background:var(--accent);color:#142606}
+.dock-btn.danger:hover{color:#C94A38;background:rgba(201,74,56,.10);border-color:rgba(201,74,56,.35)}
+.dock-btn.on{background:var(--accent-soft);color:var(--accent-deep)}
+.has-tip{position:relative}
+.has-tip::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) translateY(4px);
+  padding:4px 8px;border-radius:6px;background:#18181B;color:#FAFAFA;font-size:11px;font-weight:500;line-height:1.2;
+  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s,transform .12s;z-index:95;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+.has-tip:hover::after{opacity:1;transform:translateX(-50%) translateY(0)}
+.listen-btn.listening{background:var(--accent);color:#142606;font-weight:650;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
 
-.listen-btn.listening{background:var(--accent);color:#fff;border-color:transparent;animation:pulse 1s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.72}}
+/* upward popovers anchored to bottom Dock */
+.pop-anchor{position:relative;display:inline-flex;align-items:center}
+.up-pop{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);z-index:80;
+  background:var(--card);border:1px solid var(--border-strong);border-radius:10px;
+  box-shadow:0 12px 32px rgba(0,0,0,.20);padding:10px 12px;display:none;min-width:210px}
+.pop-anchor.open .up-pop{display:flex;flex-direction:column;gap:8px}
+.up-pop .pop-title{font-size:11px;font-weight:650;color:var(--muted);display:flex;align-items:center;justify-content:space-between}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 
-.empty-hint{padding:18px 0;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.6}
+/* key combo inside bottom Dock (opens upward, with inline key-listen addon) */
+.combo{position:relative;display:inline-flex;align-items:center;height:28px;border-radius:6px;background:var(--plate);
+  border:1px solid var(--border);padding-right:2px;transition:border-color .12s,background .12s}
+.combo:focus-within{border-color:var(--accent);background:var(--card)}
+.combo-inp{height:100%;width:84px;padding:0 18px 0 8px;border:0;background:transparent;
+  font-size:12px;font-weight:600;color:var(--ink);outline:none}
+.combo-arrow{position:absolute;right:29px;top:50%;transform:translateY(-50%);width:18px;height:18px;
+  display:inline-flex;align-items:center;justify-content:center;color:var(--muted);border-radius:4px;font-size:10px;transition:transform .15s}
+.combo.open .combo-arrow{transform:translateY(-50%) rotate(180deg);color:var(--accent-deep)}
+.combo-menu{position:absolute;left:0;bottom:calc(100% + 8px);width:210px;max-height:260px;overflow-y:auto;z-index:85;
+  background:var(--card);border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 12px 30px rgba(0,0,0,.20);padding:4px;display:none}
+.combo.open .combo-menu{display:block}
+.combo-grp{padding:5px 8px 3px;font-size:10.5px;font-weight:600;color:var(--muted);user-select:none}
+.combo-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 8px;border-radius:5px;font-size:12px;color:var(--ink);text-align:left;cursor:pointer}
+.combo-opt .sub{font-size:10.5px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+.combo-opt.hi,.combo-opt:hover{background:var(--plate)}
+.combo-opt.cur{background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
+.combo-empty{padding:10px 8px;font-size:12px;color:var(--muted);text-align:center}
 
-/* modal */
-.modal-mask{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:20px}
+/* dropdowns */
+.mod-drop{position:relative;display:inline-flex}
+.mod-menu{position:fixed;left:0;top:0;min-width:124px;z-index:95;background:var(--card);
+  border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:4px;display:none}
+.mod-drop.open .mod-menu{display:block}
+.mod-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 9px;border-radius:6px;
+  font-size:12px;color:var(--ink);text-align:left;cursor:pointer;transition:background .1s}
+.mod-item .mi-l{display:inline-flex;align-items:center;gap:7px}
+.mod-item svg{flex:none;color:var(--ink-2)}
+.mod-item:hover{background:var(--plate)}
+.mod-item:hover svg{color:var(--ink)}
+.mod-item small{font-size:10.5px;color:var(--muted)}
+
+.split-wrap{position:relative;display:inline-flex}
+.split-btn{display:inline-flex;align-items:stretch;height:29px;border-radius:7px;background:var(--accent);border:1px solid var(--accent);overflow:hidden}
+.split-btn>button{height:100%;display:inline-flex;align-items:center;justify-content:center;gap:4px;color:#142606;font-size:12px;font-weight:600;transition:background .12s}
+.split-btn>button:hover{background:rgba(0,0,0,.07)}
+.split-main{padding:0 8px 0 10px}
+.split-caret{font-size:10px;opacity:.75;transition:transform .15s}
+.split-wrap.open .split-caret{transform:rotate(180deg)}
+.split-div{width:1px;background:rgba(20,38,6,.18);margin:5px 0}
+.split-copy{width:29px;padding:0}
+.export-menu{position:absolute;right:0;top:calc(100% + 5px);min-width:196px;z-index:90;background:var(--card);border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.15);padding:4px;display:none}
+.split-wrap.open .export-menu{display:block}
+.export-item{width:100%;display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;font-size:12px;color:var(--ink);text-align:left;cursor:pointer;transition:background .1s}
+.export-item:hover{background:var(--plate)}
+.export-item svg{flex:none;color:var(--ink-2)}
+.export-item .ei-txt{display:flex;flex-direction:column;gap:1px}
+.export-item .ei-sub{font-size:10.5px;color:var(--muted)}
+.lang-wrap{position:relative;display:inline-flex}
+.lang-menu{position:absolute;right:0;top:calc(100% + 5px);min-width:132px;z-index:92;background:var(--card);
+  border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:4px;display:none}
+.lang-wrap.open .lang-menu{display:block}
+.lang-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:6px;
+  font-size:12px;color:var(--ink);text-align:left;cursor:pointer;transition:background .1s}
+.lang-item:hover{background:var(--plate)}
+.lang-item .lang-chk{opacity:0;color:var(--accent-deep);font-weight:700;font-size:11px}
+.lang-item.on{background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
+.lang-item.on .lang-chk{opacity:1}
+
+/* modal & toast */
+.modal-mask{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:20px}
 .modal-mask.show{display:flex}
-.modal{width:100%;max-width:540px;background:var(--card);border:1px solid var(--border-strong);border-radius:12px;
+.modal{width:100%;max-width:520px;background:var(--card);border:1px solid var(--border-strong);border-radius:12px;
   padding:16px 18px;box-shadow:0 18px 48px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:11px}
 .modal-ta{width:100%;height:200px;padding:10px;border-radius:7px;background:var(--plate);border:1px solid var(--border);
   font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.45;color:var(--ink);resize:vertical;user-select:text}
 .modal-ta:focus{outline:none;border-color:var(--accent)}
 .modal-err{font-size:12px;color:#C94A38;min-height:16px}
 .modal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.help-list{font-size:12.5px;color:var(--ink-2);line-height:1.75}
+.help-list code{padding:1px 5px;border-radius:4px;background:var(--plate);font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
 
-.toast{position:fixed;bottom:44px;left:50%;transform:translateX(-50%) translateY(10px);z-index:90;
-  padding:8px 14px;border-radius:8px;background:#18181B;color:#FAFAFA;font-size:12.5px;font-weight:500;
+.toast{position:fixed;top:58px;left:50%;transform:translateX(-50%) translateY(-8px);z-index:110;
+  padding:7px 14px;border-radius:8px;background:#18181B;color:#FAFAFA;font-size:12px;font-weight:500;
   box-shadow:0 8px 24px rgba(0,0,0,.26);opacity:0;pointer-events:none;transition:all .16s}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .kt-top{fill:var(--accent)}
@@ -164,44 +305,14 @@ header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px
 .kt-dark1{fill:color-mix(in srgb,var(--accent) 68%,#777)}
 .kt-dark2{fill:color-mix(in srgb,var(--accent) 54%,#333)}
 .kt-logo{fill:#fff}
-.combo{position:relative}
-.combo-inp{padding-right:28px !important}
-.combo-arrow{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);border-radius:4px;font-size:11px;transition:transform .15s,color .12s}
-.combo-arrow:hover{color:var(--ink)}
-.combo.open .combo-arrow{transform:translateY(-50%) rotate(180deg);color:var(--accent-deep)}
-.combo-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);max-height:240px;overflow-y:auto;z-index:40;background:var(--card);border:1px solid var(--border-strong);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:4px;display:none}
-.combo.open .combo-menu{display:block}
-.combo-grp{padding:5px 8px 3px;font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.02em;user-select:none}
-.combo-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 8px;border-radius:5px;font-size:12.5px;color:var(--ink);text-align:left;cursor:pointer}
-.combo-opt .sub{font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
-.combo-opt.hi,.combo-opt:hover{background:var(--plate)}
-.combo-opt.cur{background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
-.combo-empty{padding:10px 8px;font-size:12px;color:var(--muted);text-align:center}
-.split-wrap{position:relative;display:inline-flex}
-.split-btn{display:inline-flex;align-items:stretch;height:30px;border-radius:7px;background:var(--accent);border:1px solid var(--accent);overflow:hidden}
-.split-btn>button{height:100%;display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#142606;font-size:12.5px;font-weight:600;transition:filter .12s,background .12s}
-.split-btn>button:hover{background:rgba(0,0,0,.07)}
-.split-main{padding:0 9px 0 11px}
-.split-caret{font-size:10px;opacity:.75;transition:transform .15s}
-.split-wrap.open .split-caret{transform:rotate(180deg)}
-.split-div{width:1px;background:rgba(20,38,6,.18);margin:5px 0}
-.split-copy{width:30px;padding:0}
-.export-menu{position:absolute;right:0;top:calc(100% + 5px);min-width:196px;z-index:50;background:var(--card);border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.15);padding:4px;display:none}
-.split-wrap.open .export-menu{display:block}
-.export-item{width:100%;display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;font-size:12.5px;color:var(--ink);text-align:left;cursor:pointer;transition:background .1s}
-.export-item:hover{background:var(--plate)}
-.export-item svg{flex:none;color:var(--ink-2)}
-.export-item .ei-txt{display:flex;flex-direction:column;gap:1px}
-.export-item .ei-sub{font-size:10.5px;color:var(--muted)}
-.btn.icon-only{width:30px;padding:0;justify-content:center}
 </style>
 </head>
-<body>
+<body data-title-i18n="page_title_studio">
 <div class="app">
   <header>
     <div class="h-left">
       <a class="brand" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener">
-        <svg viewBox="0 0 512 512" width="24" height="24" aria-hidden="true">
+        <svg viewBox="0 0 512 512" width="22" height="22" aria-hidden="true">
           <path class="kt-dark2" fill-rule="evenodd" d="m 361.14844,94.662109 -64.47071,229.828121 63.86133,165.67774 c 10.33166,-3.79001 18.97145,-11.95325 23.04688,-23.15039 L 487.38672,181.82812 c 2.84133,-7.80648 3.03519,-15.90988 1.03515,-23.33593 L 375.42969,99.859375 Z"/>
           <path class="kt-dark1" fill-rule="evenodd" d="m 375.42969,99.859375 112.99218,58.630855 c -2.70925,-10.05742 -9.44284,-18.87225 -19.07031,-24.02539 L 371.70312,79.353516 Z"/>
           <path class="kt-dark1" fill-rule="evenodd" d="m 164.45898,26.039062 c -4.82135,0.159366 -9.52463,1.22355 -13.88281,3.083985 l 1.29102,1.611328 5.54883,2.853516 -6.85743,8.101562 21.55274,14.773438 -54.43164,160.814449 -30.390628,44.96485 15.156248,10.41211 -63.019529,108.82031 c 2.802761,1.99845 5.922777,3.65722 9.322266,4.89453 L 333.9375,490.16992 c 8.96749,3.2639 18.32723,3.03336 26.60156,-0.002 L 296.67773,324.49023 361.14844,94.662109 179.04492,28.380859 c -4.82495,-1.756139 -9.76458,-2.501162 -14.58594,-2.341797 z"/>
@@ -211,247 +322,266 @@ header{min-height:52px;padding:8px 14px;background:var(--card);border-bottom:1px
             <path d="m 1020.9088,-411.81475 -104.30138,286.56561 139.79998,-68.75993 65.8489,-180.91821 z"/>
             <path d="M 898.10672,-75.123803 867.84985,7.8425204 969.51063,44.844018 1032.4429,-128.06085 Z"/>
             <path d="m 1046.4864,-132.4389 34.361,217.806182 73.7909,26.857718 -43.8779,-278.57995 z"/>
-            <rect width="121.31638" height="9.2711582" x="811.75922" y="-739.65216" transform="rotate(20)"/>
-            <rect width="121.31638" height="9.2711582" x="811.75922" y="-295.1181" transform="rotate(20)"/>
-            <rect width="99.668549" height="8.9548397" x="1031.1697" y="-295.1181" transform="rotate(20)"/>
-            <path d="m 1315.8779,-299.48699 -53.161,24.78941 26.438,12.35794 36.1776,-16.86875 z m -59.6071,27.79529 -15.5583,7.25494 26.438,12.35793 15.5583,-7.25494 z m -22.0019,10.25966 -5.2671,2.45606 9.4554,20.27709 22.2497,-10.37522 z"/>
-            <path d="m 1240.2617,-224.7925 -8.1898,3.81896 -4.0354,-8.65369 -3.7324,21.1612 14.422,30.92812 32.5482,22.79051 -47.7638,4.17832 1.3313,-15.20322 -16.9388,-36.32522 -389.74363,181.740472 -58.18708,-7.564254 44.89723,-20.935901 191.75746,-84.964977 157.43442,-73.17154 31.4599,1.90214 6.7237,-19.70749 23.9028,-11.14603 -1.798,-3.85587 15.5353,-7.24421 z"/>
-            <path d="m 1219.5085,-269.29787 -8.1898,3.819 4.0352,8.65367 -18.6096,-10.74293 -14.422,-30.92811 3.4631,-39.58273 -33.9027,33.90335 12.5019,8.75261 16.9388,36.32522 -389.74373,181.740441 -31.60738,49.436047 44.89723,-20.935901 188.34631,-92.280227 157.24957,-73.56798 18.7649,-25.32236 19.4187,7.51701 23.9028,-11.14604 1.798,3.85583 15.5353,-7.24421 z"/>
-            <rect width="44.814037" height="44.814037" x="-735.76624" y="-1154.6584" transform="rotate(110)"/>
           </g>
         </svg>
         <h1>Keytrace</h1>
-        <small>Layout Studio</small>
+        <small>Studio</small>
       </a>
-      <input class="inp name-inp" id="layoutNameInp" value="Custom 108" placeholder="配列名称">
+      <input class="inp name-inp" id="layoutNameInp" value="Custom 108" placeholder="配列名称" data-i18n-ph="name_ph">
       <select class="sel" id="templateSel" title="加载标准预设模板">
-        <option value="">切换模板...</option>
-        <option value="108">108 键全尺寸（默认）</option>
-        <option value="104">104 键全尺寸</option>
-        <option value="100">100 键紧凑</option>
-        <option value="98">98 键紧凑</option>
-        <option value="87">87 键 TKL</option>
-        <option value="84">84 键紧凑</option>
-        <option value="68">68 键紧凑</option>
-        <option value="61">61 键迷你</option>
-        <option value="blank">空白画布</option>
+        <option value="" data-i18n="tpl_pick">模板...</option>
+        <option value="108" data-i18n="tpl_108">108 键全尺寸</option>
+        <option value="104" data-i18n="tpl_104">104 键全尺寸</option>
+        <option value="100" data-i18n="tpl_100">100 键紧凑</option>
+        <option value="98" data-i18n="tpl_98">98 键紧凑</option>
+        <option value="87" data-i18n="tpl_87">87 键 TKL</option>
+        <option value="84" data-i18n="tpl_84">84 键紧凑</option>
+        <option value="75-modular" data-i18n="tpl_75m">75% 模组示例</option>
+        <option value="68" data-i18n="tpl_68">68 键紧凑</option>
+        <option value="61" data-i18n="tpl_61">61 键迷你</option>
+        <option value="blank" data-i18n="tpl_blank">空白画布</option>
       </select>
-      <a class="btn" id="galleryBtn" href="presets.html" target="_blank" rel="noopener" title="在新标签页打开全屏配列预设库">预设库</a>
+      <a class="btn" id="galleryBtn" href="presets.html" target="_blank" rel="noopener" title="在新标签页打开全屏配列预设库" style="text-decoration:none"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2L13.5 2C14.0523 2 14.5 2.4477 14.5 3L14.5 7.7741C14.5 7.9228 14.5332 8.0697 14.5971 8.204L19.8035 19.1403C20.4353 20.4675 19.4675 22 17.9976 22L6.0024 22C4.5325 22 3.5647 20.4675 4.1965 19.1403L9.4029 8.204C9.4668 8.0697 9.5 7.9228 9.5 7.7741L9.5 3C9.5 2.4477 9.9477 2 10.5 2ZM8 2L16 2M4.7394 18L19.2606 18" fill="none"/></svg><span data-i18n="presets_btn">预设库</span></a>
+      <span class="tb-sep"></span>
+      <button class="btn" id="addKeyBtn" title="添加标准按键"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21H6C4.34315 21 3 19.6569 3 18V6C3 4.34315 4.34315 3 6 3H18C19.6569 3 21 4.34315 21 6V11M18 15V21M15 18H21"/></svg><span data-i18n="add_key">按键</span></button>
+      <div class="mod-drop" id="addModWrap">
+        <button type="button" class="btn" id="addModBtn" title="添加旋钮 / 滚轮 / 小屏 / 铭牌等扩展模组"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11H18C19.1046 11 20 10.1046 20 9V5C20 3.3431 18.6569 2 17 2H5C3.3431 2 2 3.3431 2 5V17C2 18.6569 3.3431 20 5 20H9C10.1046 20 11 19.1046 11 18V2M19 16L19 22M16 19L22 19"/></svg><span data-i18n="add_mod">模组 ▾</span></button>
+        <div class="mod-menu" id="addModMenu" role="menu">
+          <button type="button" class="mod-item" data-kind="knob"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2Z"/><path d="M12 6C15.3138 6 18 8.6862 18 12C18 15.3138 15.3138 18 12 18C8.6862 18 6 15.3138 6 12C6 8.6862 8.6862 6 12 6Z"/></svg><span data-i18n="mod_knob">圆形旋钮</span></span></button>
+          <button type="button" class="mod-item" data-kind="roller"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10C2 8.8954 2.8954 8 4 8L20 8C21.1046 8 22 8.8954 22 10L22 14C22 15.1046 21.1046 16 20 16L4 16C2.8954 16 2 15.1046 2 14L2 10Z" fill="none"/></svg><span data-i18n="mod_roller">滚轮模组</span></span></button>
+          <button type="button" class="mod-item" data-kind="trackball"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.8769 10.4357C22.041 11.4721 22.041 12.5279 21.8769 13.5643M20.0902 17.8778C19.4734 18.7268 18.7268 19.4734 17.8778 20.0902M13.5643 21.8769C12.5279 22.041 11.4721 22.041 10.4357 21.8769M6.12215 20.0902C5.2732 19.4734 4.52663 18.7268 3.90983 17.8778M2.12312 13.5643C1.95896 12.5279 1.95896 11.4721 2.12312 10.4357M3.90983 6.12215C4.52663 5.2732 5.2732 4.52663 6.12215 3.90983M10.4357 2.12312C11.4721 1.95896 12.5279 1.95896 13.5643 2.12312M17.8778 3.90983C18.7268 4.52663 19.4734 5.2732 20.0902 6.12215"/><path d="M12 6C15.3138 6 18 8.6862 18 12C18 15.3138 15.3138 18 12 18C8.6862 18 6 15.3138 6 12C6 8.6862 8.6862 6 12 6Z"/></svg><span data-i18n="mod_trackball">轨迹球</span></span></button>
+          <button type="button" class="mod-item" data-kind="screen"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4L19 4C20.6569 4 22 5.3431 22 7L22 17C22 18.6569 20.6569 20 19 20L5 20C3.3431 20 2 18.6569 2 17L2 7C2 5.3431 3.3431 4 5 4ZM6 10V9C6 8.4477 6.4477 8 7 8H9M15 8H17C17.5523 8 18 8.4477 18 9V10M18 14V15C18 15.5523 17.5523 16 17 16H15M9 16H7C6.4477 16 6 15.5523 6 15V14"/></svg><span data-i18n="mod_screen">装饰小屏</span></span></button>
+          <button type="button" class="mod-item" data-kind="badge"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L18 3C19.6569 3 21 4.3431 21 6L21 18C21 19.6569 19.6569 21 18 21L6 21C4.3431 21 3 19.6569 3 18L3 6C3 4.3431 4.3431 3 6 3ZM7 7L17 7M7 11L13 11"/></svg><span data-i18n="mod_badge">金属铭牌</span></span></button>
+        </div>
+      </div>
+      <span class="tb-sep"></span>
+      <button class="btn icon-only" id="undoBtn" title="撤销 (Ctrl+Z)" data-i18n-title="undo_t" aria-label="撤销"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"><path d="M11 19L14 19C16.7614 19 19 16.7614 19 14C19 11.2386 16.7614 9 14 9L5.3753 9M10.2739 4.7809L5 9L10.3753 13.3002"/></svg></button>
+      <button class="btn icon-only" id="redoBtn" title="重做 (Ctrl+Y)" data-i18n-title="redo_t" aria-label="重做"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"><path d="M13 19L10 19C7.2386 19 5 16.7614 5 14C5 11.2386 7.2386 9 10 9L18.6246 9M13.726 4.7809L18.9999 9L13.6247 13.3002"/></svg></button>
+      <button class="btn" id="normalizeBtn" title="将所有元素左上角对齐到 (0,0)" data-i18n="normalize">归零</button>
     </div>
 
     <div class="h-right">
-      <button class="btn" id="importBtn">导入 JSON / KLE</button>
+      <button class="btn" id="importBtn"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7L18 7C19.6569 7 21 8.3431 21 10L21 18C21 19.6569 19.6569 21 18 21L10 21C8.3431 21 7 19.6569 7 18L7 15M3 3L10.5 10.5M3 11L10.5 11C10.7761 11 11 10.7761 11 10.5L11 3"/></svg><span data-i18n="import_btn">导入</span></button>
       <div class="split-wrap" id="exportWrap">
         <div class="split-btn">
-          <button type="button" class="split-main" id="exportMenuBtn" aria-haspopup="menu" aria-expanded="false">导出<span class="split-caret">▾</span></button>
+          <button type="button" class="split-main" id="exportMenuBtn" aria-haspopup="menu" aria-expanded="false"><span data-i18n="export_btn">导出</span><span class="split-caret">▾</span></button>
           <span class="split-div" aria-hidden="true"></span>
-          <button type="button" class="split-copy" id="copyBtn" title="一键复制 JSON（去软件粘贴）" aria-label="一键复制 JSON">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></svg>
+          <button type="button" class="split-copy" id="copyBtn" title="一键复制 JSON" data-i18n-title="copy_json" aria-label="一键复制 JSON">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 4C15.4046 2.8015 14.2714 2 13 2H5C3.34315 2 2 3.34315 2 5V13C2 14.2714 2.8015 15.4046 4 15.8284M11 8H19C20.65684 8 22 9.34316 22 11V19C22 20.65684 20.65684 22 19 22H11C9.34316 22 8 20.65684 8 19V11C8 9.34316 9.34316 8 11 8Z"/></svg>
           </button>
         </div>
         <div class="export-menu" id="exportMenu" role="menu">
           <button type="button" class="export-item" id="menuCopyBtn" role="menuitem">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></svg>
-            <span class="ei-txt"><span>复制 JSON</span><span class="ei-sub">打开 Keytrace 直接粘贴导入</span></span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 4C15.4046 2.8015 14.2714 2 13 2H5C3.34315 2 2 3.34315 2 5V13C2 14.2714 2.8015 15.4046 4 15.8284M11 8H19C20.65684 8 22 9.34316 22 11V19C22 20.65684 20.65684 22 19 22H11C9.34316 22 8 20.65684 8 19V11C8 9.34316 9.34316 8 11 8Z"/></svg>
+            <span class="ei-txt"><span data-i18n="copy_json">复制 JSON</span><span class="ei-sub" data-i18n="copy_json_s">打开 Keytrace 直接粘贴导入</span></span>
           </button>
           <button type="button" class="export-item" id="downloadBtn" role="menuitem">
-            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0-2.8-2.8M8 10l2.8-2.8M2.5 12.5h11"/></svg>
-            <span class="ei-txt"><span>下载配置</span><span class="ei-sub">保存为 .json 配列文件</span></span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3V14M8 10L12 14L16 10M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"/></svg>
+            <span class="ei-txt"><span data-i18n="download_cfg">下载配置</span><span class="ei-sub" data-i18n="download_cfg_s">保存为 .json 配列文件</span></span>
           </button>
           <button type="button" class="export-item" id="submitPresetBtn" role="menuitem">
-            <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M513.7 816.8L321 703.6v320.2l192.7-207zM1024 0.2L0 444.7 341.2 629l670.9-611.2-569.2 665.8 390.7 211.5L1024 0.2z"/></svg>
-            <span class="ei-txt"><span>投稿配置</span><span class="ei-sub">自动复制并前往 GitHub 投稿</span></span>
+            <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor"><path d="M513.7 816.8L321 703.6v320.2l192.7-207zM1024 0.2L0 444.7 341.2 629l670.9-611.2-569.2 665.8 390.7 211.5L1024 0.2z"/></svg>
+            <span class="ei-txt"><span data-i18n="submit_preset">投稿配置</span><span class="ei-sub" data-i18n="submit_preset_s">自动复制并前往 GitHub 投稿</span></span>
           </button>
         </div>
       </div>
-      <a class="btn icon-only" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" title="返回 Keytrace GitHub 仓库" aria-label="GitHub 仓库" style="text-decoration:none"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
+      <div class="lang-wrap" id="langWrap">
+        <button type="button" class="btn icon-only" id="langBtn" aria-label="Language" title="Language"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11L6 2L10 11M3.3333 8L8.6667 8M16 11L18 11M12 15L22 15M14 15C14.4767 16.1439 15.5203 18.0076 17 19.543C18.1074 20.6922 19.459 21.6576 21 22M20 15C19.5234 16.1439 18.4797 18.0076 17 19.543C15.8926 20.6922 14.541 21.6576 13 22"/><path d="M5.5492 15.3739L6.1373 16.8648C6.3173 17.3213 6.6787 17.6827 7.1352 17.8627L8.6261 18.4508C8.8518 18.5397 9 18.7576 9 19C9 19.2424 8.8518 19.4603 8.6261 19.5492L7.1352 20.1373C6.6787 20.3173 6.3173 20.6787 6.1373 21.1352L5.5492 22.6261C5.4603 22.8518 5.2424 23 5 23C4.7576 23 4.5397 22.8518 4.4508 22.6261L3.8627 21.1352C3.6827 20.6787 3.3213 20.3173 2.8648 20.1373L1.3739 19.5492C1.1482 19.4603 1 19.2424 1 19C1 18.7576 1.1482 18.5397 1.3739 18.4508L2.8648 17.8627C3.3213 17.6827 3.6827 17.3213 3.8627 16.8648L4.4508 15.3739C4.5397 15.1482 4.7576 15 5 15C5.2424 15 5.4603 15.1482 5.5492 15.3739ZM19.8433 2.2337L20.2108 3.1655C20.3233 3.4508 20.5492 3.6767 20.8345 3.7892L21.7663 4.1567C21.9074 4.2123 22 4.3485 22 4.5C22 4.6515 21.9074 4.7877 21.7663 4.8433L20.8345 5.2108C20.5492 5.3233 20.3233 5.5492 20.2108 5.8345L19.8433 6.7663C19.7877 6.9074 19.6515 7 19.5 7C19.3485 7 19.2123 6.9074 19.1567 6.7663L18.7892 5.8345C18.6767 5.5492 18.4508 5.3233 18.1655 5.2108L17.2337 4.8433C17.0926 4.7877 17 4.6515 17 4.5C17 4.3485 17.0926 4.2123 17.2337 4.1567L18.1655 3.7892C18.4508 3.6767 18.6767 3.4508 18.7892 3.1655L19.1567 2.2337C19.2123 2.0926 19.3485 2 19.5 2C19.6515 2 19.7877 2.0926 19.8433 2.2337Z" fill="currentColor" stroke="none"/></svg></button>
+        <div class="lang-menu" id="langMenu" role="menu"></div>
+      </div>
+      <a class="btn icon-only" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" title="GitHub 仓库" aria-label="GitHub 仓库" style="text-decoration:none"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
       <div class="seg" id="themeSeg">
-        <button data-val="auto" class="on">自动</button>
-        <button data-val="light">浅</button>
-        <button data-val="dark">深</button>
+        <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
+        <button data-val="light" data-i18n="th_light">浅</button>
+        <button data-val="dark" data-i18n="th_dark">深</button>
       </div>
     </div>
   </header>
 
-  <div class="workspace">
-    <div class="canvas-col">
-      <div class="toolbar">
-        <div class="tb-group">
-          <button class="btn" id="addKeyBtn">+ 添加按键</button>
-          <button class="btn" id="dupBtn">复制</button>
-          <button class="btn danger" id="delBtn">删除</button>
-          <span class="tb-sep"></span>
-          <button class="btn" id="undoBtn" title="撤销 (Ctrl+Z)">撤销</button>
-          <button class="btn" id="redoBtn" title="重做 (Ctrl+Y)">重做</button>
-          <span class="tb-sep"></span>
-          <button class="btn" id="normalizeBtn" title="将所有按键左上角对齐到 (0,0)">归零对齐</button>
-        </div>
+  <div class="stage-wrap" id="stageWrap">
+    <div class="stage" id="stage">
+      <div class="pivot-dot" id="pivotDot"></div>
+      <div class="marquee" id="marquee"></div>
+    </div>
+  </div>
+</div>
 
-        <div class="tb-group">
-          <span class="tb-lbl">吸附</span>
-          <div class="seg" id="snapSeg">
-            <button data-snap="0.25" class="on">0.25u</button>
-            <button data-snap="0.125">0.125u</button>
-            <button data-snap="0">自由</button>
-          </div>
-          <span class="tb-sep"></span>
-          <span class="tb-lbl">缩放</span>
-          <input type="range" id="zoomRange" min="24" max="72" value="42" style="width:76px;accent-color:var(--accent)">
-          <button class="btn" id="fitBtn" style="height:26px;padding:0 8px;font-size:11.5px" title="自动缩放以完整显示全部按键">适应画布</button>
-        </div>
-      </div>
+<!-- Bottom-left status & snap capsule -->
+<div class="corner-pill left">
+  <span id="statusInfo">0 键</span>
+  <span class="cp-sep"></span>
+  <div class="seg" id="snapSeg" title="拖拽与方向键吸附步长">
+    <button data-snap="0.25" class="on">0.25u</button>
+    <button data-snap="0.125">0.125u</button>
+    <button data-snap="0" data-i18n="snap_free">自由</button>
+  </div>
+  <button type="button" class="cp-btn" id="selectAllBtn" title="全选 (Ctrl+A)" data-i18n="select_all">全选</button>
+</div>
 
-      <div class="stage-wrap" id="stageWrap">
-        <div class="stage" id="stage">
-          <div class="pivot-dot" id="pivotDot"></div>
-          <div class="marquee" id="marquee"></div>
-        </div>
-      </div>
+<!-- Bottom-right zoom & help capsule -->
+<div class="corner-pill right">
+  <button type="button" class="cp-btn" id="zoomOutBtn" title="缩小">−</button>
+  <input type="range" id="zoomRange" min="24" max="72" value="42" style="width:68px;accent-color:var(--accent)">
+  <button type="button" class="cp-btn" id="zoomInBtn" title="放大">+</button>
+  <button type="button" class="cp-btn" id="fitBtn" title="适应画布" data-i18n="fit">适应</button>
+  <span class="cp-sep"></span>
+  <button type="button" class="cp-btn" id="helpBtn" title="快捷键与导入指引" data-i18n-title="help_title">?</button>
+</div>
 
-      <div class="statusbar">
-        <span>左键拖拽移动 · 空白处拖框多选 · Shift+点击加选 · 方向键按吸附步长微调 · Ctrl+D 复制 · Ctrl+Z 撤销</span>
-        <span id="statusInfo">0 个按键</span>
-      </div>
+<!-- Bottom centered fixed Property Dock (appears only when something is selected) -->
+<div class="prop-dock" id="propDock" role="toolbar" aria-label="属性控制条">
+  <!-- Single-select controls -->
+  <div class="dock-row" id="dockSingle">
+    <select class="dock-sel" id="kindSel" title="组件类型">
+      <option value="key" data-i18n="kind_key">按键</option>
+      <option value="knob" data-i18n="kind_knob">旋钮</option>
+      <option value="roller" data-i18n="kind_roller">滚轮</option>
+      <option value="trackball" data-i18n="kind_trackball">轨迹球</option>
+      <option value="screen" data-i18n="kind_screen">小屏</option>
+      <option value="badge" data-i18n="kind_badge">铭牌</option>
+    </select>
+
+    <div class="combo" id="keyIdCombo">
+      <input type="text" class="combo-inp" id="keyIdInp" placeholder="键位 ID" data-i18n-ph="key_id_ph" autocomplete="off" spellcheck="false">
+      <button type="button" class="combo-arrow" id="keyIdToggle" tabindex="-1" aria-label="展开键位列表">▾</button>
+      <button type="button" class="dinp-addon listen-btn has-tip" id="listenKeyBtn" data-tip="按实体键盘录入键位" data-i18n-tip="listen_btn" aria-label="按键盘录入"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+      <div class="combo-menu" id="keyIdMenu" role="listbox"></div>
     </div>
 
-    <aside class="inspector">
-      <div class="sec" id="selHeaderSec">
-        <div class="sec-title">
-          <span id="selTitle">未选中按键</span>
-          <button class="btn" id="selectAllBtn" style="height:24px;padding:0 8px;font-size:11.5px">全选</button>
-        </div>
-        <div class="sec-sub" id="selSub">点击画布中的按键，或拖拽框选一组按键进行批量移动与旋转。</div>
-      </div>
+    <select class="dock-sel" id="modVksSel" style="display:none" title="多键聚合统计">
+      <option value="173,174,175" data-i18n="vks_knob">音量旋钮</option>
+      <option value="174,175" data-i18n="vks_roller">音量滚轮</option>
+      <option value="" data-i18n="vks_single">单键统计</option>
+    </select>
 
-      <!-- Single key binding -->
-      <div class="sec" id="keyBindSec" style="display:none">
-        <div class="sec-title">
-          <span>键位绑定</span>
-          <button class="btn listen-btn" id="listenKeyBtn" style="height:24px;padding:0 8px;font-size:11.5px">按下键盘录入</button>
+    <div class="dinp-wrap wide with-addon" id="labelWrap">
+      <input type="text" id="inpLabel" placeholder="显示文字 / SVG" data-i18n-ph="label_ph" autocomplete="off" spellcheck="false">
+      <button type="button" class="dinp-addon has-tip" id="uploadSvgBtn" data-tip="上传 .svg 图标" aria-label="上传 SVG"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14V3M8 7L12 3L16 7M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"/></svg></button>
+    </div>
+    <input type="file" id="svgFileInp" accept=".svg,image/svg+xml" hidden>
+
+    <button type="button" class="dock-btn" id="rollerDirBtn" style="display:none" title="切换滚轮横/竖方向">横向</button>
+    <div class="dinp-wrap" id="rollerTexWrap" style="display:none" title="滚轮纹理角度 (0°~180°)">
+      <span data-i18n="tex_lbl">纹</span>
+      <input type="number" id="inpTexAng" min="0" max="180" step="5" value="0">
+    </div>
+    <button type="button" class="dock-btn" id="removeFromGroupBtn" style="display:none" title="将当前元素移出所属群组" data-i18n="remove_group">移出组</button>
+  </div>
+
+  <!-- Multi-select / Group controls -->
+  <div class="dock-row" id="dockMulti" style="display:none">
+    <span class="dock-tag" id="multiTag">已选 2 项</span>
+    <div class="dinp-wrap wide" id="groupNameWrap" style="display:none">
+      <span data-i18n="group_lbl">组</span>
+      <input type="text" id="inpGroupName" placeholder="群组名称" data-i18n-ph="group_ph" autocomplete="off" spellcheck="false">
+    </div>
+    <button type="button" class="dock-btn primary" id="enterGroupBtn" style="display:none" title="进入群组内部编辑单个按键，无需解散 (也可双击)" data-i18n="enter_group">编辑组内</button>
+    <button type="button" class="dock-btn primary" id="groupBtn" title="编为群组 (Ctrl+G)"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 20C15.4046 21.1985 14.2714 22 13 22H5C3.3431 22 2 20.6569 2 19V11C2 9.7286 2.8015 8.5954 4 8.1716M11 16H19C20.6568 16 22 14.6568 22 13V5C22 3.3432 20.6568 2 19 2H11C9.3432 2 8 3.3432 8 5V13C8 14.6568 9.3432 16 11 16Z"/><path d="M14 6.5C14 7.3285 13.3285 8 12.5 8C11.6715 8 11 7.3285 11 6.5C11 5.6715 11.6715 5 12.5 5C13.3285 5 14 5.6715 14 6.5ZM19 6.5C19 7.3285 18.3285 8 17.5 8C16.6715 8 16 7.3285 16 6.5C16 5.6715 16.6715 5 17.5 5C18.3285 5 19 5.6715 19 6.5ZM19 11.5C19 12.3285 18.3285 13 17.5 13C16.6715 13 16 12.3285 16 11.5C16 10.6715 16.6715 10 17.5 10C18.3285 10 19 10.6715 19 11.5Z" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" stroke="none"/></svg><span id="groupBtnLbl" data-i18n="group_btn">编组</span></button>
+    <button type="button" class="dock-btn" id="ungroupBtn" style="display:none" title="解散群组 (Ctrl+Shift+G)"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H19C20.1046 3 21 3.8954 21 5V10C21 11.1046 20.1046 12 19 12H14C12.8954 12 12 11.1046 12 10V5C12 3.8954 12.8954 3 14 3ZM8 12H5C3.8954 12 3 12.8954 3 14V19C3 20.1046 3.8954 21 5 21H10C11.1046 21 12 20.1046 12 19V16M8 3V5M3 8H5M16 19V21M19 16H21"/></svg><span data-i18n="ungroup_btn">解散</span></button>
+    <span class="dock-sep"></span>
+    <button type="button" class="dock-btn" id="alignTopBtn" title="顶部对齐" data-i18n="align_top">顶对齐</button>
+    <button type="button" class="dock-btn" id="alignLeftBtn" title="左侧对齐" data-i18n="align_left">左对齐</button>
+  </div>
+
+  <span class="dock-sep"></span>
+
+  <!-- Shared compact numeric size & angle (no preset chips!) -->
+  <div class="dock-row">
+    <div class="dinp-wrap" id="knobDiamWrap" style="display:none" title="旋钮直径 (1:1 正圆)">
+      <span>Ø</span>
+      <input type="number" id="inpDiam" step="0.25" min="0.5" max="4" value="1.25">
+    </div>
+    <div class="dinp-wrap" id="wWrap" title="宽度 W (u)，支持输入或滚轮 0.25 步进">
+      <span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(90 12 12)"><path d="M7 2L17 2C18.6569 2 20 3.3431 20 5L20 19C20 20.6569 18.6569 22 17 22L7 22C5.3431 22 4 20.6569 4 19L4 5C4 3.3431 5.3431 2 7 2ZM12 6V18M9 9L12 6L15 9M9 15L12 18L15 15"/></g></svg></span>
+      <input type="number" id="inpW" step="0.25" min="0.25" max="10" placeholder="多值">
+    </div>
+    <div class="dinp-wrap" id="hWrap" title="高度 H (u)，支持输入或滚轮 0.25 步进">
+      <span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2L17 2C18.6569 2 20 3.3431 20 5L20 19C20 20.6569 18.6569 22 17 22L7 22C5.3431 22 4 20.6569 4 19L4 5C4 3.3431 5.3431 2 7 2ZM12 6V18M9 9L12 6L15 9M9 15L12 18L15 15"/></svg></span>
+      <input type="number" id="inpH" step="0.25" min="0.25" max="4" placeholder="多值">
+    </div>
+    <div class="dinp-wrap" title="旋转角度 (°)，支持直接输入或滚轮步进">
+      <span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21L4.0013 21C3.2579 21 2.7744 20.2177 3.1069 19.5528L11.3832 3M6.4082 12.9502C9.4572 14.4747 11.3832 17.5911 11.3832 21" fill="none"/></svg></span>
+      <input type="number" id="inpR" step="1" min="-180" max="180" value="0">
+    </div>
+
+    <div class="pop-anchor" id="coordAnchor">
+      <button type="button" class="dock-btn" id="coordBtn" title="坐标 X/Y 与旋转中心 RX/RY" data-i18n="coord_btn">坐标 ▴</button>
+      <div class="up-pop" id="coordPop">
+        <div class="pop-title">
+          <span data-i18n="coord_title">坐标与旋转中心</span>
+          <button type="button" class="dock-btn" id="resetRotBtn" style="height:22px;padding:0 6px;font-size:11px" data-i18n="reset_rot">角度归零</button>
         </div>
-        <div class="field">
-          <label>Keytrace 键位 ID（双 B / 分裂空格直接选相同 ID）</label>
-          <div class="combo" id="keyIdCombo">
-            <input type="text" class="inp combo-inp" id="keyIdInp" placeholder="输入搜索键位 ID，或点击选择..." autocomplete="off" spellcheck="false">
-            <button type="button" class="combo-arrow" id="keyIdToggle" tabindex="-1" aria-label="展开键位列表">▾</button>
-            <div class="combo-menu" id="keyIdMenu" role="listbox"></div>
-          </div>
-        </div>
-        <div class="field">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-            <label style="margin:0">自定义键帽显示（文字 / SVG，留空默认）</label>
-            <button type="button" class="btn" id="uploadSvgBtn" style="height:22px;padding:0 7px;font-size:11px" title="选择本地 .svg 文件作为键帽图标">上传 SVG</button>
-            <input type="file" id="svgFileInp" accept=".svg,image/svg+xml" hidden>
-          </div>
-          <input type="text" class="inp" id="inpLabel" placeholder="例如：?、截图，或粘贴 &lt;svg&gt;...&lt;/svg&gt;" autocomplete="off" spellcheck="false">
+        <div class="grid2" id="xyGrid">
+          <div class="dinp-wrap"><span>X</span><input type="number" step="0.25" id="inpX"></div>
+          <div class="dinp-wrap"><span>Y</span><input type="number" step="0.25" id="inpY"></div>
         </div>
         <div class="grid2">
-          <div class="field"><label>X (u)</label><input type="number" step="0.25" class="inp" id="inpX"></div>
-          <div class="field"><label>Y (u)</label><input type="number" step="0.25" class="inp" id="inpY"></div>
+          <div class="dinp-wrap"><span>RX</span><input type="number" step="0.25" id="inpRx"></div>
+          <div class="dinp-wrap"><span>RY</span><input type="number" step="0.25" id="inpRy"></div>
         </div>
       </div>
+    </div>
+  </div>
 
-      <!-- Size (works for single OR multi-select!) -->
-      <div class="sec" id="sizeSec" style="display:none">
-        <div class="sec-title">
-          <span id="sizeTitle">尺寸 W / H</span>
-        </div>
-        <div class="grid2">
-          <div class="field"><label>宽度 W (u)</label><input type="number" step="0.25" min="0.25" max="10" class="inp" id="inpW" placeholder="多值"></div>
-          <div class="field"><label>高度 H (u)</label><input type="number" step="0.25" min="0.25" max="4" class="inp" id="inpH" placeholder="多值"></div>
-        </div>
-        <div class="field">
-          <label>常用宽度</label>
-          <div class="chip-row" id="widthChips">
-            <button class="chip-btn" data-w="1">1u</button>
-            <button class="chip-btn" data-w="1.25">1.25u</button>
-            <button class="chip-btn" data-w="1.5">1.5u</button>
-            <button class="chip-btn" data-w="1.75">1.75u</button>
-            <button class="chip-btn" data-w="2">2u</button>
-            <button class="chip-btn" data-w="2.25">2.25u</button>
-            <button class="chip-btn" data-w="2.75">2.75u</button>
-            <button class="chip-btn" data-w="6.25">6.25u</button>
-          </div>
-        </div>
-        <div class="field">
-          <label>常用高度</label>
-          <div class="chip-row" id="heightChips">
-            <button class="chip-btn" data-h="0.5">0.5u</button>
-            <button class="chip-btn" data-h="0.75">0.75u</button>
-            <button class="chip-btn" data-h="1">1u</button>
-            <button class="chip-btn" data-h="1.25">1.25u</button>
-            <button class="chip-btn" data-h="1.5">1.5u</button>
-            <button class="chip-btn" data-h="2">2u</button>
-          </div>
-        </div>
-      </div>
+  <span class="dock-sep"></span>
 
-      <!-- Rotation (works for single OR multi-select group!) -->
-      <div class="sec" id="rotSec" style="display:none">
-        <div class="sec-title">
-          <span id="rotTitle">角度与旋转中心</span>
-          <button class="btn" id="resetRotBtn" style="height:24px;padding:0 8px;font-size:11.5px">归零 0°</button>
-        </div>
-        <div class="sec-sub">多选半区按键后调节角度，将自动围绕选区中心整体旋转（适合 Alice / 分体键盘）。</div>
-        <div class="field">
-          <label>旋转角度 (<span id="rotDegLbl">0°</span>)</label>
-          <div style="display:flex;align-items:center;gap:8px">
-            <input type="range" id="rotRange" min="-45" max="45" step="1" value="0" style="flex:1;accent-color:var(--accent)">
-            <input type="number" id="inpR" step="1" min="-180" max="180" class="inp" style="width:66px">
-          </div>
-        </div>
-        <div class="chip-row" id="rotChips">
-          <button class="chip-btn" data-r="-15">-15°</button>
-          <button class="chip-btn" data-r="-12">-12°</button>
-          <button class="chip-btn" data-r="-6">-6°</button>
-          <button class="chip-btn" data-r="0">0°</button>
-          <button class="chip-btn" data-r="6">+6°</button>
-          <button class="chip-btn" data-r="12">+12°</button>
-          <button class="chip-btn" data-r="15">+15°</button>
-        </div>
-        <div class="grid2">
-          <div class="field"><label>旋转中心 RX</label><input type="number" step="0.25" class="inp" id="inpRx"></div>
-          <div class="field"><label>旋转中心 RY</label><input type="number" step="0.25" class="inp" id="inpRy"></div>
-        </div>
-      </div>
-
-      <!-- Quick guide -->
-      <div class="sec">
-        <div class="sec-title">如何导入到 Keytrace？</div>
-        <div class="sec-sub" style="line-height:1.65">
-          1. 点击右上角 <b>「复制 JSON」</b>（推荐）或 <b>「下载 .json」</b>。<br>
-          2. 打开 Keytrace → 右上角配列下拉菜单底部点击 <b>「+ 导入配列」</b>（或设置页「导入配列」）。<br>
-          3. 直接 <code>Ctrl+V</code> 粘贴并保存，软件会自动写入外置 <code>style/layouts/</code> 目录，版本更新永不覆盖。
-        </div>
-      </div>
-    </aside>
+  <div class="dock-row">
+    <button type="button" class="dock-btn icon-btn has-tip" id="dupBtn" data-tip="再制副本 (Ctrl+D)" data-i18n-tip="dup_t" aria-label="再制"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 4C15.4046 2.8015 14.2714 2 13 2L5 2C3.34315 2 2 3.34315 2 5L2 13C2 14.2714 2.8015 15.4046 4 15.8284M11 8L19 8C20.65684 8 22 9.34316 22 11L22 19C22 20.65684 20.65684 22 19 22L11 22C9.34316 22 8 20.65684 8 19L8 11C8 9.34316 9.34316 8 11 8ZM12 15L18 15M15 12L18 15L15 18"/></svg></button>
+    <button type="button" class="dock-btn icon-btn danger has-tip" id="delBtn" data-tip="删除 (Del)" data-i18n-tip="del_t" aria-label="删除"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"><path d="M9 2L15 2M3 7L21 7M6 7L18 7L18 22L6 22L6 7ZM10 10L10 19M14 10L14 19" fill="none"/></svg></button>
   </div>
 </div>
 
 <!-- Import Modal -->
 <div class="modal-mask" id="importModal">
   <div class="modal">
-    <div class="sec-title">
-      <span style="font-size:14.5px">导入 JSON（支持 Keytrace / KLE Raw Data）</span>
-      <button class="btn" id="impCloseBtn" style="height:24px;padding:0 8px">×</button>
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <b style="font-size:14px" data-i18n="imp_title">导入配列（Keytrace JSON / KLE JSON）</b>
+      <button class="btn" id="impCloseBtn" style="height:26px;padding:0 9px" data-i18n="close">关闭</button>
     </div>
-    <div class="sec-sub">粘贴 Keytrace 导出的 JSON 或 keyboard-layout-editor.com 的 Raw Data，也可以选择本地 .json 文件。</div>
-    <textarea class="modal-ta" id="impTa" placeholder="在此粘贴 JSON..."></textarea>
+    <div style="font-size:12px;color:var(--muted)" data-i18n="imp_desc">粘贴来自 Keytrace 或 keyboard-layout-editor.com (Raw data) 的 JSON，也可拖入/选择本地文件。</div>
+    <textarea class="modal-ta" id="impTa" placeholder='粘贴 JSON 内容...' data-i18n-ph="imp_ta_ph"></textarea>
     <div class="modal-err" id="impErr"></div>
     <div class="modal-foot">
       <div>
+        <button type="button" class="btn" id="impFileBtn" data-i18n="imp_file">选择 .json 文件</button>
         <input type="file" id="impFile" accept=".json,application/json" style="display:none">
-        <button class="btn" id="impFileBtn">选择本地文件</button>
       </div>
       <div style="display:flex;gap:6px">
-        <button class="btn" id="impCancelBtn">取消</button>
-        <button class="btn primary" id="impApplyBtn">解析并加载</button>
+        <button type="button" class="btn" id="impCancelBtn" data-i18n="imp_cancel">取消</button>
+        <button type="button" class="btn primary" id="impApplyBtn" data-i18n="imp_apply">导入到画布</button>
       </div>
     </div>
   </div>
 </div>
 
+<!-- Help Modal -->
+<div class="modal-mask" id="helpModal">
+  <div class="modal" style="max-width:460px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <b style="font-size:14px" data-i18n="help_title">快捷键与导入指引</b>
+      <button class="btn" id="closeHelpBtn" style="height:26px;padding:0 9px" data-i18n="close">关闭</button>
+    </div>
+    <div class="help-list">
+      <b data-i18n="help_canvas">画布操作</b><br>
+      · <span data-i18n="help_line1">空白处拖拽框选多个元素 · Shift+点击 加选/减选</span><br>
+      · <span data-i18n="help_line2">Ctrl+G 编组 · Ctrl+Shift+G 解散群组 · 双击/编辑组内 可直接微调单键</span><br>
+      · <span data-i18n="help_line3">方向键按吸附步长微调 · 数值框支持滚轮步进 · Ctrl+D 再制副本 · Ctrl+Z 撤销</span><br><br>
+      <b data-i18n="help_import">导入到 Keytrace 桌面端</b><br>
+      <span data-i18n="help_step1">1. 点击右上角复制按钮（或「导出 → 复制 JSON」）。</span><br>
+      <span data-i18n="help_step2">2. 打开 Keytrace → 右上角配列菜单底部点「+ 导入配列」。</span><br>
+      <span data-i18n="help_step3">3. 按 Ctrl+V 粘贴保存，即自动写入 style/layouts/ 目录。</span>
+    </div>
+  </div>
+</div>
+
+<!-- Group edit-mode banner -->
+<div class="group-banner" id="groupEditBanner">
+  <span><span data-i18n="banner_editing">正在编辑群组</span> <b id="groupBannerName"></b><span data-i18n="banner_hint">（新添加元素将自动加入该组）</span></span>
+  <button type="button" class="dock-btn primary" id="exitGroupBtn" style="height:24px;padding:0 9px;font-size:11.5px" data-i18n="banner_done">完成 (Esc)</button>
+</div>
+
 <div class="toast" id="toast"></div>
-<script src="studio.js?v=8"></script>
+<script src="i18n.js"></script>
+<script src="studio.js"></script>
 </body>
 </html>

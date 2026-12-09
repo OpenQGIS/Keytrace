@@ -56,23 +56,24 @@ button,input,a{font:inherit;color:inherit;background:none;border:0}
 button{cursor:pointer}
 a{text-decoration:none}
 
-/* sticky top header */
-header{position:sticky;top:0;z-index:30;min-height:56px;padding:10px 24px;background:var(--card);
-  border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.h-left,.h-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:9px;color:inherit}
-.brand h1{font-size:15.5px;font-weight:650;letter-spacing:-.02em}
-.brand small{font-size:11.5px;color:var(--muted);font-weight:500;padding:2px 7px;border-radius:5px;background:var(--plate);border:1px solid var(--border)}
+/* sticky top header — pixel-aligned with Layout Studio (index.html) */
+header{position:sticky;top:0;z-index:30;min-height:46px;padding:6px 14px;background:var(--card);
+  border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.h-left,.h-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.brand{display:inline-flex;align-items:center;gap:7px;height:29px;color:inherit;flex:none}
+.brand svg{display:block;flex:none}
+.brand h1{font-size:14.5px;font-weight:650;line-height:1;letter-spacing:-.02em}
+.brand small{display:inline-flex;align-items:center;height:20px;line-height:1;font-size:10.5px;color:var(--muted);font-weight:500;padding:0 6px;border-radius:5px;background:var(--plate);border:1px solid var(--border);white-space:nowrap}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 12px;border-radius:7px;
-  font-size:12.5px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:29px;padding:0 9px;border-radius:7px;
+  font-size:12px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);
   white-space:nowrap;flex-shrink:0;transition:all .12s}
 .btn:hover{color:var(--ink);border-color:var(--border-strong);background:var(--plate)}
 .btn.primary{background:var(--accent);color:#142606;border-color:transparent;font-weight:600}
 .btn.primary:hover{opacity:.92;color:#142606;background:var(--accent)}
 
 .seg{display:inline-flex;align-items:center;padding:2px;border-radius:7px;background:var(--plate);border:1px solid var(--border)}
-.seg button{height:26px;padding:0 9px;border-radius:5px;font-size:12px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+.seg button{height:23px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:500;color:var(--ink-2);white-space:nowrap;flex-shrink:0}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 
 .badge{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent-deep);white-space:nowrap}
@@ -150,14 +151,24 @@ footer a{color:var(--accent-deep)}
 .kt-dark1{fill:color-mix(in srgb,var(--accent) 68%,#777)}
 .kt-dark2{fill:color-mix(in srgb,var(--accent) 54%,#333)}
 .kt-logo{fill:#fff}
-.btn.icon-only{width:30px;padding:0;justify-content:center}
+.btn.icon-only{width:29px;padding:0;justify-content:center}
+.lang-wrap{position:relative;display:inline-flex}
+.lang-menu{position:absolute;right:0;top:calc(100% + 5px);min-width:132px;z-index:92;background:var(--card);
+  border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:4px;display:none}
+.lang-wrap.open .lang-menu{display:block}
+.lang-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:6px;
+  font-size:12px;color:var(--ink);text-align:left;cursor:pointer;transition:background .1s}
+.lang-item:hover{background:var(--plate)}
+.lang-item .lang-chk{opacity:0;color:var(--accent-deep);font-weight:700;font-size:11px}
+.lang-item.on{background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
+.lang-item.on .lang-chk{opacity:1}
 </style>
 </head>
-<body>
+<body data-title-i18n="page_title_presets">
 <header>
   <div class="h-left">
     <a class="brand" href="index.html">
-      <svg viewBox="0 0 512 512" width="24" height="24" aria-hidden="true">
+      <svg viewBox="0 0 512 512" width="22" height="22" aria-hidden="true">
         <path class="kt-dark2" fill-rule="evenodd" d="m 361.14844,94.662109 -64.47071,229.828121 63.86133,165.67774 c 10.33166,-3.79001 18.97145,-11.95325 23.04688,-23.15039 L 487.38672,181.82812 c 2.84133,-7.80648 3.03519,-15.90988 1.03515,-23.33593 L 375.42969,99.859375 Z"/>
         <path class="kt-dark1" fill-rule="evenodd" d="m 375.42969,99.859375 112.99218,58.630855 c -2.70925,-10.05742 -9.44284,-18.87225 -19.07031,-24.02539 L 371.70312,79.353516 Z"/>
         <path class="kt-dark1" fill-rule="evenodd" d="m 164.45898,26.039062 c -4.82135,0.159366 -9.52463,1.22355 -13.88281,3.083985 l 1.29102,1.611328 5.54883,2.853516 -6.85743,8.101562 21.55274,14.773438 -54.43164,160.814449 -30.390628,44.96485 15.156248,10.41211 -63.019529,108.82031 c 2.802761,1.99845 5.922777,3.65722 9.322266,4.89453 L 333.9375,490.16992 c 8.96749,3.2639 18.32723,3.03336 26.60156,-0.002 L 296.67773,324.49023 361.14844,94.662109 179.04492,28.380859 c -4.82495,-1.756139 -9.76458,-2.501162 -14.58594,-2.341797 z"/>
@@ -177,18 +188,22 @@ footer a{color:var(--accent-deep)}
         </g>
       </svg>
       <h1>Keytrace</h1>
-      <small>配列预设库</small>
+      <small data-i18n="pl_sub">配列预设库</small>
     </a>
     <span class="badge" id="countBadge">加载中...</span>
   </div>
   <div class="h-right">
-    <a class="btn" href="index.html">可视化编辑器</a>
-    <a class="btn primary" id="submitBtn" href="https://github.com/OpenQGIS/Keytrace/issues/new?labels=preset&title=%5B%E9%A2%84%E8%AE%BE%E6%8A%95%E7%A8%BF%5D%20" target="_blank" rel="noopener"><svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M513.7 816.8L321 703.6v320.2l192.7-207zM1024 0.2L0 444.7 341.2 629l670.9-611.2-569.2 665.8 390.7 211.5L1024 0.2z"/></svg>投稿配列</a>
+    <a class="btn" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.9371 21.3335C3.8326 21.3694 3.7228 21.3878 3.6122 21.3878C3.0599 21.3878 2.6122 20.9401 2.6122 20.3878C2.6122 20.2772 2.6306 20.1674 2.6665 20.0629L4.1467 15.7542C4.1961 15.6103 4.2777 15.4796 4.3853 15.372L14.7577 4.9996C15.3203 4.437 16.0834 4.121 16.879 4.121C17.6747 4.121 18.4377 4.437 19.0004 4.9996C19.563 5.5623 19.879 6.3253 19.879 7.121C19.879 7.9166 19.563 8.6797 19.0004 9.2423L8.628 19.6147C8.5204 19.7223 8.3897 19.8039 8.2458 19.8533L3.9371 21.3335ZM4.2218 15.5355L8.4645 19.7782M4.2925 2.8783C4.8551 2.3157 5.6182 1.9996 6.4139 1.9996C7.2095 1.9996 7.9726 2.3157 8.5352 2.8783L12.7071 7.0503L7.0503 12.7071L2.8783 8.5352C2.3157 7.9726 1.9996 7.2095 1.9996 6.4139C1.9996 5.6182 2.3157 4.8551 2.8783 4.2925L4.2925 2.8783ZM16.9497 11.2929L21.1217 15.4648C21.6843 16.0274 22.0004 16.7905 22.0004 17.5861C22.0004 18.3818 21.6843 19.1449 21.1217 19.7075L19.7075 21.1217C19.1449 21.6843 18.3818 22.0004 17.5861 22.0004C16.7905 22.0004 16.0274 21.6843 15.4648 21.1217L11.2929 16.9497L16.9497 11.2929ZM9.5251 3.8683L7.4038 5.9896M20.1317 14.4749L18.0104 16.5962"/></svg><span data-i18n="pl_back_studio">可视化编辑器</span></a>
+    <a class="btn primary" id="submitBtn" href="https://github.com/OpenQGIS/Keytrace/issues/new?labels=preset&title=%5B%E9%A2%84%E8%AE%BE%E6%8A%95%E7%A8%BF%5D%20" target="_blank" rel="noopener"><svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M513.7 816.8L321 703.6v320.2l192.7-207zM1024 0.2L0 444.7 341.2 629l670.9-611.2-569.2 665.8 390.7 211.5L1024 0.2z"/></svg><span data-i18n="submit_preset">投稿配列</span></a>
+    <div class="lang-wrap" id="langWrap">
+      <button type="button" class="btn icon-only" id="langBtn" aria-label="Language" title="Language"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11L6 2L10 11M3.3333 8L8.6667 8M16 11L18 11M12 15L22 15M14 15C14.4767 16.1439 15.5203 18.0076 17 19.543C18.1074 20.6922 19.459 21.6576 21 22M20 15C19.5234 16.1439 18.4797 18.0076 17 19.543C15.8926 20.6922 14.541 21.6576 13 22"/><path d="M5.5492 15.3739L6.1373 16.8648C6.3173 17.3213 6.6787 17.6827 7.1352 17.8627L8.6261 18.4508C8.8518 18.5397 9 18.7576 9 19C9 19.2424 8.8518 19.4603 8.6261 19.5492L7.1352 20.1373C6.6787 20.3173 6.3173 20.6787 6.1373 21.1352L5.5492 22.6261C5.4603 22.8518 5.2424 23 5 23C4.7576 23 4.5397 22.8518 4.4508 22.6261L3.8627 21.1352C3.6827 20.6787 3.3213 20.3173 2.8648 20.1373L1.3739 19.5492C1.1482 19.4603 1 19.2424 1 19C1 18.7576 1.1482 18.5397 1.3739 18.4508L2.8648 17.8627C3.3213 17.6827 3.6827 17.3213 3.8627 16.8648L4.4508 15.3739C4.5397 15.1482 4.7576 15 5 15C5.2424 15 5.4603 15.1482 5.5492 15.3739ZM19.8433 2.2337L20.2108 3.1655C20.3233 3.4508 20.5492 3.6767 20.8345 3.7892L21.7663 4.1567C21.9074 4.2123 22 4.3485 22 4.5C22 4.6515 21.9074 4.7877 21.7663 4.8433L20.8345 5.2108C20.5492 5.3233 20.3233 5.5492 20.2108 5.8345L19.8433 6.7663C19.7877 6.9074 19.6515 7 19.5 7C19.3485 7 19.2123 6.9074 19.1567 6.7663L18.7892 5.8345C18.6767 5.5492 18.4508 5.3233 18.1655 5.2108L17.2337 4.8433C17.0926 4.7877 17 4.6515 17 4.5C17 4.3485 17.0926 4.2123 17.2337 4.1567L18.1655 3.7892C18.4508 3.6767 18.6767 3.4508 18.7892 3.1655L19.1567 2.2337C19.2123 2.0926 19.3485 2 19.5 2C19.6515 2 19.7877 2.0926 19.8433 2.2337Z" fill="currentColor" stroke="none"/></svg></button>
+      <div class="lang-menu" id="langMenu" role="menu"></div>
+    </div>
     <a class="btn icon-only" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" title="返回 Keytrace GitHub 仓库" aria-label="GitHub 仓库" style="text-decoration:none"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     <div class="seg" id="themeSeg">
-      <button data-theme="auto" class="on">自动</button>
-      <button data-theme="light">浅</button>
-      <button data-theme="dark">深</button>
+      <button data-theme="auto" class="on" data-i18n="th_auto">自动</button>
+      <button data-theme="light" data-i18n="th_light">浅</button>
+      <button data-theme="dark" data-i18n="th_dark">深</button>
     </div>
   </div>
 </header>
@@ -200,7 +215,7 @@ footer a{color:var(--accent-deep)}
       <button type="button" class="search-toggle" id="searchToggle" title="搜索品牌、型号或配列名" aria-label="展开搜索">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.2" cy="7.2" r="4.6"/><path d="m10.8 10.8 3.2 3.2"/></svg>
       </button>
-      <input class="search-inp" id="searchInp" placeholder="搜索品牌、型号、配列名..." autocomplete="off">
+      <input class="search-inp" id="searchInp" placeholder="搜索品牌、型号、配列名..." data-i18n-ph="pl_search_ph" autocomplete="off">
       <button type="button" class="search-clear" id="searchClear" title="清空并收起" aria-label="清空并收起">×</button>
     </div>
   </div>
@@ -234,9 +249,9 @@ footer a{color:var(--accent-deep)}
     <div class="lb-foot">
       <div style="display:flex;gap:5px;flex-wrap:wrap" id="lbTags"></div>
       <div style="display:flex;gap:8px">
-        <a class="btn" id="lbEditBtn" href="#"><svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M674.92049 167.601633l3.343673 3.176489 147.748572 147.748572a83.591837 83.591837 0 0 1 3.176489 114.896979l-3.155591 3.343674-431.083102 431.062204a83.591837 83.591837 0 0 1-54.355592 24.346122l-4.743837 0.125388H167.183673a62.693878 62.693878 0 0 1-62.589387-58.994939L104.489796 829.607184v-168.646531a83.591837 83.591837 0 0 1 21.232326-55.672163l3.260082-3.448163L560.044408 170.778122a83.591837 83.591837 0 0 1 114.876082-3.155591z m243.231347 639.414857a20.897959 20.897959 0 0 1 20.897959 20.897959v41.795918a20.897959 20.897959 0 0 1-20.897959 20.89796h-334.367347a20.897959 20.897959 0 0 1-20.897959-20.89796v-41.795918a20.897959 20.897959 0 0 1 20.897959-20.897959h334.367347zM500.924082 348.097306L188.081633 660.918857v147.748572l147.769469 0.020898 312.842449-312.842449-147.769469-147.790368z m417.227755 291.73551a20.897959 20.897959 0 0 1 20.897959 20.89796v41.795918a20.897959 20.897959 0 0 1-20.897959 20.897959h-167.183674a20.897959 20.897959 0 0 1-20.897959-20.897959v-41.795918a20.897959 20.897959 0 0 1 20.897959-20.89796h167.183674zM619.143837 229.877551L560.065306 288.97698l147.748572 147.748571 59.099428-59.078531L619.164735 229.877551z"/></svg>加载编辑</a>
-        <button class="btn" id="lbCopyBtn">复制 JSON</button>
-        <button class="btn" id="lbDownBtn">下载 .json</button>
+        <a class="btn" id="lbEditBtn" href="#"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.0237 7.6904L9.8567 18.8573L2 22L5.1427 14.1433L16.3096 2.9763C16.9348 2.3512 17.7826 2 18.6667 2C19.5507 2 20.3986 2.3512 21.0237 2.9763C21.6488 3.6014 22 4.4493 22 5.3333C22 6.2174 21.6488 7.0652 21.0237 7.6904ZM15.0638 4.2222L19.7778 8.9362"/><path d="M5.5492 1.3739L6.1373 2.8648C6.3173 3.3213 6.6787 3.6827 7.1352 3.8627L8.6261 4.4508C8.8518 4.5397 9 4.7576 9 5C9 5.2424 8.8518 5.4603 8.6261 5.5492L7.1352 6.1373C6.6787 6.3173 6.3173 6.6787 6.1373 7.1352L5.5492 8.6261C5.4603 8.8518 5.2424 9 5 9C4.7576 9 4.5397 8.8518 4.4508 8.6261L3.8627 7.1352C3.6827 6.6787 3.3213 6.3173 2.8648 6.1373L1.3739 5.5492C1.1482 5.4603 1 5.2424 1 5C1 4.7576 1.1482 4.5397 1.3739 4.4508L2.8648 3.8627C3.3213 3.6827 3.6827 3.3213 3.8627 2.8648L4.4508 1.3739C4.5397 1.1482 4.7576 1 5 1C5.2424 1 5.4603 1.1482 5.5492 1.3739ZM19.8433 17.2337L20.2108 18.1655C20.3233 18.4508 20.5492 18.6767 20.8345 18.7892L21.7663 19.1567C21.9074 19.2123 22 19.3485 22 19.5C22 19.6515 21.9074 19.7877 21.7663 19.8433L20.8345 20.2108C20.5492 20.3233 20.3233 20.5492 20.2108 20.8345L19.8433 21.7663C19.7877 21.9074 19.6515 22 19.5 22C19.3485 22 19.2123 21.9074 19.1567 21.7663L18.7892 20.8345C18.6767 20.5492 18.4508 20.3233 18.1655 20.2108L17.2337 19.8433C17.0926 19.7877 17 19.6515 17 19.5C17 19.3485 17.0926 19.2123 17.2337 19.1567L18.1655 18.7892C18.4508 18.6767 18.6767 18.4508 18.7892 18.1655L19.1567 17.2337C19.2123 17.0926 19.3485 17 19.5 17C19.6515 17 19.7877 17.0926 19.8433 17.2337Z" fill="currentColor" stroke="none"/></svg><span data-i18n="pl_open_studio">加载编辑</span></a>
+        <button class="btn" id="lbCopyBtn"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 4C15.4046 2.8015 14.2714 2 13 2H5C3.34315 2 2 3.34315 2 5V13C2 14.2714 2.8015 15.4046 4 15.8284M11 8H19C20.65684 8 22 9.34316 22 11V19C22 20.65684 20.65684 22 19 22H11C9.34316 22 8 20.65684 8 19V11C8 9.34316 9.34316 8 11 8Z"/></svg><span data-i18n="pl_copy">复制 JSON</span></button>
+        <button class="btn" id="lbDownBtn"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3V14M8 10L12 14L16 10M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"/></svg><span data-i18n="pl_download">下载 .json</span></button>
       </div>
     </div>
   </div>
@@ -244,6 +259,7 @@ footer a{color:var(--accent-deep)}
 
 <div class="toast" id="toast"></div>
 
+<script src="i18n.js"></script>
 <script>
 "use strict";
 (() => {
@@ -487,13 +503,37 @@ function renderSvg(keys, isMac = false) {
   const S = 40, pad = 0.35 * S, gPad = 0.06 * S;
   const vb = `${(minX * S - pad).toFixed(1)} ${(minY * S - pad).toFixed(1)} ${((maxX - minX) * S + pad * 2).toFixed(1)} ${((maxY - minY) * S + pad * 2).toFixed(1)}`;
   const rects = keys.map(k => {
+    const kind = typeof (k.kind || k.type) === "string" ? String(k.kind || k.type).trim().toLowerCase() : "key";
     const w = (k.w || 1) * S - gPad * 2, h = (k.h || 1) * S - gPad * 2;
     const x = k.x * S + gPad, y = k.y * S + gPad;
     const tf = k.r ? ` transform="rotate(${k.r} ${((k.rx || 0) * S).toFixed(1)} ${((k.ry || 0) * S).toFixed(1)})"` : "";
     const custom = typeof k.label === "string" ? k.label.trim() : "";
+    const cx = x + w / 2, cy = y + h / 2;
+    if (kind === "screen") {
+      const txt = custom || "OLED";
+      return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="5.5" fill="#141519" stroke="var(--key-stroke)" stroke-width="2"/><text x="${cx.toFixed(1)}" y="${(cy + 3.2).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--accent)" font-family="system-ui,sans-serif">${escHtml(txt)}</text></g>`;
+    }
+    if (kind === "badge") {
+      const txt = custom || k.id;
+      return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="4.5" fill="var(--plate)" stroke="var(--key-stroke)" stroke-width="1.8"/><text x="${cx.toFixed(1)}" y="${(cy + 3.1).toFixed(1)}" text-anchor="middle" font-size="8.8" font-weight="700" letter-spacing="1" fill="var(--key-text)" font-family="system-ui,sans-serif">${escHtml(txt)}</text></g>`;
+    }
+    if (kind === "knob") {
+      const rad = Math.min(w, h) / 2;
+      return `<g${tf}><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="var(--key-fill)" stroke="var(--key-stroke)" stroke-width="2.2"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(rad * 0.72).toFixed(1)}" fill="none" stroke="var(--key-text)" stroke-opacity="0.32" stroke-width="1.2"/><line x1="${cx.toFixed(1)}" y1="${(cy - rad * 0.68).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy - rad * 0.34).toFixed(1)}" stroke="var(--key-text)" stroke-width="2.2" stroke-linecap="round"/></g>`;
+    }
+    if (kind === "trackball") {
+      const rad = Math.min(w, h) / 2;
+      return `<g${tf}><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="var(--plate)" stroke="var(--key-stroke)" stroke-width="2"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(rad * 0.82).toFixed(1)}" fill="var(--key-stroke)" fill-opacity="0.55"/><circle cx="${(cx - rad * 0.25).toFixed(1)}" cy="${(cy - rad * 0.26).toFixed(1)}" r="${(rad * 0.22).toFixed(1)}" fill="#fff" fill-opacity="0.45"/></g>`;
+    }
+    if (kind === "roller") {
+      const isVert = k.dir === "v" || (k.dir !== "h" && h > w);
+      const lines = isVert
+        ? [0.22, 0.36, 0.5, 0.64, 0.78].map(p => `<line x1="${(x + w * p).toFixed(1)}" y1="${(y + 4).toFixed(1)}" x2="${(x + w * p).toFixed(1)}" y2="${(y + h - 4).toFixed(1)}" stroke="var(--key-text)" stroke-opacity="0.32" stroke-width="1.4"/>`).join("")
+        : [0.22, 0.36, 0.5, 0.64, 0.78].map(p => `<line x1="${(x + 4).toFixed(1)}" y1="${(y + h * p).toFixed(1)}" x2="${(x + w - 4).toFixed(1)}" y2="${(y + h * p).toFixed(1)}" stroke="var(--key-text)" stroke-opacity="0.32" stroke-width="1.4"/>`).join("");
+      return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3.5" fill="var(--key-fill)" stroke="var(--key-stroke)" stroke-width="2"/>${lines}</g>`;
+    }
     const txt = custom || dispLabel(k.id, isMac);
     const fs = txt.length > 5 ? 8 : txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
-    const cx = x + w / 2, cy = y + h / 2;
     let inner = "";
     if (custom) {
       inner = embedCustomSvg(custom, cx, cy, 13, "var(--key-text)")
@@ -531,10 +571,11 @@ function renderGrid() {
     const hay = [item.name, item.brand, item.model, item.author, ...(item.tags || [])].join(" ").toLowerCase();
     return hay.includes(q);
   });
-  $("countBadge").textContent = `${filtered.length} / ${state.list.length} 个预设`;
+  const wt = (k, v) => (window.KT_WEB_I18N ? window.KT_WEB_I18N.t(k, v) : k);
+  $("countBadge").textContent = wt("pl_count", { cur: filtered.length, total: state.list.length });
   const grid = $("grid");
   if (!filtered.length) {
-    grid.innerHTML = `<div class="empty">没有找到匹配的预设，你可以点击右上角 <b>「＋ 投稿配列到 GitHub」</b> 分享你的键盘布局。</div>`;
+    grid.innerHTML = `<div class="empty">${escHtml(wt("pl_empty"))}</div>`;
     return;
   }
   grid.innerHTML = filtered.map(item => {
@@ -556,9 +597,9 @@ function renderGrid() {
         <div class="head-tags">${tags}</div>
       </div>
       <div class="actions">
-        <a class="btn" href="${editUrl}"><svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M674.92049 167.601633l3.343673 3.176489 147.748572 147.748572a83.591837 83.591837 0 0 1 3.176489 114.896979l-3.155591 3.343674-431.083102 431.062204a83.591837 83.591837 0 0 1-54.355592 24.346122l-4.743837 0.125388H167.183673a62.693878 62.693878 0 0 1-62.589387-58.994939L104.489796 829.607184v-168.646531a83.591837 83.591837 0 0 1 21.232326-55.672163l3.260082-3.448163L560.044408 170.778122a83.591837 83.591837 0 0 1 114.876082-3.155591z m243.231347 639.414857a20.897959 20.897959 0 0 1 20.897959 20.897959v41.795918a20.897959 20.897959 0 0 1-20.897959 20.89796h-334.367347a20.897959 20.897959 0 0 1-20.897959-20.89796v-41.795918a20.897959 20.897959 0 0 1 20.897959-20.897959h334.367347zM500.924082 348.097306L188.081633 660.918857v147.748572l147.769469 0.020898 312.842449-312.842449-147.769469-147.790368z m417.227755 291.73551a20.897959 20.897959 0 0 1 20.897959 20.89796v41.795918a20.897959 20.897959 0 0 1-20.897959 20.897959h-167.183674a20.897959 20.897959 0 0 1-20.897959-20.897959v-41.795918a20.897959 20.897959 0 0 1 20.897959-20.89796h167.183674zM619.143837 229.877551L560.065306 288.97698l147.748572 147.748571 59.099428-59.078531L619.164735 229.877551z"/></svg>加载编辑</a>
-        <button class="btn" data-act="copy">复制 JSON</button>
-        <button class="btn" data-act="download">下载 .json</button>
+        <a class="btn" href="${editUrl}"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.0237 7.6904L9.8567 18.8573L2 22L5.1427 14.1433L16.3096 2.9763C16.9348 2.3512 17.7826 2 18.6667 2C19.5507 2 20.3986 2.3512 21.0237 2.9763C21.6488 3.6014 22 4.4493 22 5.3333C22 6.2174 21.6488 7.0652 21.0237 7.6904ZM15.0638 4.2222L19.7778 8.9362"/><path d="M5.5492 1.3739L6.1373 2.8648C6.3173 3.3213 6.6787 3.6827 7.1352 3.8627L8.6261 4.4508C8.8518 4.5397 9 4.7576 9 5C9 5.2424 8.8518 5.4603 8.6261 5.5492L7.1352 6.1373C6.6787 6.3173 6.3173 6.6787 6.1373 7.1352L5.5492 8.6261C5.4603 8.8518 5.2424 9 5 9C4.7576 9 4.5397 8.8518 4.4508 8.6261L3.8627 7.1352C3.6827 6.6787 3.3213 6.3173 2.8648 6.1373L1.3739 5.5492C1.1482 5.4603 1 5.2424 1 5C1 4.7576 1.1482 4.5397 1.3739 4.4508L2.8648 3.8627C3.3213 3.6827 3.6827 3.3213 3.8627 2.8648L4.4508 1.3739C4.5397 1.1482 4.7576 1 5 1C5.2424 1 5.4603 1.1482 5.5492 1.3739ZM19.8433 17.2337L20.2108 18.1655C20.3233 18.4508 20.5492 18.6767 20.8345 18.7892L21.7663 19.1567C21.9074 19.2123 22 19.3485 22 19.5C22 19.6515 21.9074 19.7877 21.7663 19.8433L20.8345 20.2108C20.5492 20.3233 20.3233 20.5492 20.2108 20.8345L19.8433 21.7663C19.7877 21.9074 19.6515 22 19.5 22C19.3485 22 19.2123 21.9074 19.1567 21.7663L18.7892 20.8345C18.6767 20.5492 18.4508 20.3233 18.1655 20.2108L17.2337 19.8433C17.0926 19.7877 17 19.6515 17 19.5C17 19.3485 17.0926 19.2123 17.2337 19.1567L18.1655 18.7892C18.4508 18.6767 18.6767 18.4508 18.7892 18.1655L19.1567 17.2337C19.2123 17.0926 19.3485 17 19.5 17C19.6515 17 19.7877 17.0926 19.8433 17.2337Z" fill="currentColor" stroke="none"/></svg>${escHtml(wt("pl_open_studio"))}</a>
+        <button class="btn" data-act="copy"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 4C15.4046 2.8015 14.2714 2 13 2H5C3.34315 2 2 3.34315 2 5V13C2 14.2714 2.8015 15.4046 4 15.8284M11 8H19C20.65684 8 22 9.34316 22 11V19C22 20.65684 20.65684 22 19 22H11C9.34316 22 8 20.65684 8 19V11C8 9.34316 9.34316 8 11 8Z"/></svg>${escHtml(wt("pl_copy"))}</button>
+        <button class="btn" data-act="download"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3V14M8 10L12 14L16 10M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"/></svg>${escHtml(wt("pl_download"))}</button>
       </div>
     </article>`;
   }).join("");
@@ -732,6 +773,10 @@ async function boot() {
   } catch {}
 }
 
+if (window.KT_WEB_I18N) {
+  window.KT_WEB_I18N.initLangSelector("langSel");
+  window.addEventListener("kt-lang-change", () => renderGrid());
+}
 boot();
 })();
 </script>

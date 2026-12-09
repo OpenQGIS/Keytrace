@@ -1,6 +1,7 @@
 "use strict";
 (() => {
 const $ = id => document.getElementById(id);
+const wt = (k, vars) => (window.KT_WEB_I18N ? window.KT_WEB_I18N.t(k, vars) : k);
 
 /* ---------- Keytrace canonical key IDs & labels ---------- */
 const KEY_GROUPS = [
@@ -101,8 +102,63 @@ const dispLabel = id => {
   const map = isMacLayout() ? MAC_DISPLAY_LABEL : DISPLAY_LABEL;
   return id in map ? map[id] : (id.startsWith("Num") && id.length === 4 ? id.slice(3) : id);
 };
+const VALID_MOD_KINDS = new Set(["key", "knob", "roller", "trackball", "screen", "badge"]);
+const MOD_KIND_NAMES = { key: "按键", knob: "旋钮", roller: "滚轮", trackball: "轨迹球", screen: "小屏", badge: "铭牌" };
+function normalizeKind(raw) {
+  const k = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  return VALID_MOD_KINDS.has(k) ? k : "key";
+}
+function rollerDirOf(k) {
+  if (k && (k.dir === "v" || k.dir === "h")) return k.dir;
+  return Number(k.h || 1) > Number(k.w || 1) ? "v" : "h";
+}
+function rollerTexAngleOf(k) {
+  if (k && typeof k.texAngle === "number" && Number.isFinite(k.texAngle)) {
+    return ((Math.round(k.texAngle) % 180) + 180) % 180;
+  }
+  return rollerDirOf(k) === "v" ? 90 : 0;
+}
+function createModuleItem(kind, x, y) {
+  switch (kind) {
+    case "knob":
+      return { id: "Knob", kind: "knob", x, y, w: 1.25, h: 1.25, r: 0, rx: 0, ry: 0, vks: [173, 174, 175] };
+    case "roller":
+      return { id: "Roller", kind: "roller", dir: "h", x, y, w: 2, h: 0.6, r: 0, rx: 0, ry: 0, vks: [174, 175] };
+    case "trackball":
+      return { id: "Trackball", kind: "trackball", x, y, w: 1.75, h: 1.75, r: 0, rx: 0, ry: 0 };
+    case "screen":
+      return { id: "OLED", kind: "screen", x, y, w: 1.5, h: 1, r: 0, rx: 0, ry: 0 };
+    case "badge":
+      return { id: "Badge", kind: "badge", label: "KEYTRACE", x, y, w: 1.5, h: 1, r: 0, rx: 0, ry: 0 };
+    default:
+      return { id: "A", kind: "key", x, y, w: 1, h: 1, r: 0, rx: 0, ry: 0 };
+  }
+}
+
 function dispHtml(k) {
+  const kind = typeof k === "object" && k ? normalizeKind(k.kind || k.type) : "key";
   const custom = typeof k === "object" && k && typeof k.label === "string" ? k.label.trim() : "";
+  if (kind === "screen") {
+    if (custom) {
+      const svg = sanitizeCustomSvg(custom, 14);
+      return svg || `<span class="scr-val">${escHtml(custom)}</span>`;
+    }
+    return `<span class="scr-sub">TODAY</span><span class="scr-val">2,048</span>`;
+  }
+  if (kind === "badge") {
+    if (custom) {
+      const svg = sanitizeCustomSvg(custom, 14);
+      return svg || escHtml(custom);
+    }
+    return escHtml(k.id || "BADGE");
+  }
+  if (kind === "knob" || kind === "roller" || kind === "trackball") {
+    if (custom) {
+      const svg = sanitizeCustomSvg(custom, 14);
+      return svg || escHtml(custom);
+    }
+    return "";
+  }
   if (custom) {
     const svg = sanitizeCustomSvg(custom, 14);
     return svg || escHtml(custom);
@@ -279,6 +335,23 @@ const TEMPLATES = {
       "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt:1.25 RWin:1.25 Menu:1.25 RCtrl:1.25 _:.25 Left Down Right _:.25 Num0:2 Num."
     ], { 1: 0.25 })
   }),
+  "75-modular": () => ({
+    name: "75% 模组示例",
+    keys: [
+      ...parseRows([
+        "Esc _:.25 F1 F2 F3 F4 _:.25 F5 F6 F7 F8 _:.25 F9 F10 F11 F12",
+        "` 1 2 3 4 5 6 7 8 9 0 - = Backspace:2",
+        "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5",
+        "Caps:1.75 A S D F G H J K L ; ' Enter:2.25",
+        "LShift:2.25 Z X C V B N M , . / RShift:1.75 _:.25 Up",
+        "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:6.25 RAlt Fn RCtrl _:.25 Left Down Right"
+      ], { 1: 0.25 }),
+      { id: "Knob", kind: "knob", x: 14.5, y: 0, w: 1.25, h: 1.25, r: 0, rx: 0, ry: 0, vks: [173, 174, 175] },
+      { id: "OLED", kind: "screen", x: 15.25, y: 1.25, w: 1.5, h: 1, r: 0, rx: 0, ry: 0 },
+      { id: "Roller", kind: "roller", dir: "h", x: 15.25, y: 2.35, w: 1.5, h: 0.55, r: 0, rx: 0, ry: 0, vks: [174, 175] },
+      { id: "Badge", kind: "badge", label: "KEYTRACE", x: 15.25, y: 3.25, w: 1.5, h: 1, r: 0, rx: 0, ry: 0 }
+    ]
+  }),
   blank: () => ({ name: "我的自定义配列", keys: [] })
 };
 
@@ -361,13 +434,25 @@ function parseAnyJson(parsed) {
   if (parsed && Array.isArray(parsed.keys)) {
     return {
       name: parsed.name || "",
-      keys: parsed.keys.map(k => ({
-        id: String(k.id || "Fn"),
-        x: Number(k.x || 0), y: Number(k.y || 0),
-        w: Number(k.w || 1), h: Number(k.h || 1),
-        r: Number(k.r || 0), rx: Number(k.rx || 0), ry: Number(k.ry || 0),
-        ...(typeof k.label === "string" && k.label.trim() ? { label: k.label.trim() } : {})
-      }))
+      keys: parsed.keys.map(k => {
+        const kind = normalizeKind(k.kind || k.type);
+        const vks = Array.isArray(k.vks) ? k.vks.map(Number).filter(v => Number.isFinite(v) && v > 0) : [];
+        const dir = kind === "roller" && (k.dir === "h" || k.dir === "v") ? k.dir : undefined;
+        const texAngle = kind === "roller" && typeof k.texAngle === "number" && Number.isFinite(k.texAngle) ? Math.round(k.texAngle) : undefined;
+        const group = typeof k.group === "string" && k.group.trim() ? k.group.trim() : undefined;
+        return {
+          id: String(k.id || (kind === "key" ? "Fn" : kind)),
+          ...(kind !== "key" ? { kind } : {}),
+          ...(dir ? { dir } : {}),
+          ...(texAngle !== undefined ? { texAngle } : {}),
+          ...(group ? { group } : {}),
+          x: Number(k.x || 0), y: Number(k.y || 0),
+          w: Number(k.w || 1), h: Number(k.h || 1),
+          r: Number(k.r || 0), rx: Number(k.rx || 0), ry: Number(k.ry || 0),
+          ...(typeof k.label === "string" && k.label.trim() ? { label: k.label.trim() } : {}),
+          ...(vks.length ? { vks } : {})
+        };
+      })
     };
   }
   if (parsed && Array.isArray(parsed.rows)) {
@@ -638,24 +723,70 @@ function renderStage() {
   stage.style.width = ((W + pad * 2) * u) + "px";
   stage.style.height = ((H + pad * 2) * u) + "px";
 
-  stage.querySelectorAll(".kcap").forEach(el => el.remove());
+  stage.querySelectorAll(".kcap,.group-box").forEach(el => el.remove());
+
+  // Render persistent group bounding boxes underneath keys
+  const groupMap = new Map();
+  state.keys.forEach((k, idx) => {
+    if (!k.group) return;
+    if (!groupMap.has(k.group)) groupMap.set(k.group, []);
+    groupMap.get(k.group).push(idx);
+  });
+  for (const [gid, idxs] of groupMap.entries()) {
+    if (idxs.length < 2) continue;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const i of idxs) {
+      const b = keyVisualBox(state.keys[i]);
+      if (b.minX < minX) minX = b.minX;
+      if (b.minY < minY) minY = b.minY;
+      if (b.maxX > maxX) maxX = b.maxX;
+      if (b.maxY > maxY) maxY = b.maxY;
+    }
+    const padG = 0.12;
+    const box = document.createElement("div");
+    const isEditing = state.editingGroup === gid;
+    const isAct = isEditing || idxs.some(i => state.sel.has(i));
+    box.className = "group-box" + (isEditing ? " editing" : isAct ? " active" : "");
+    box.style.left = ((minX + pad - padG) * u) + "px";
+    box.style.top = ((minY + pad - padG) * u) + "px";
+    box.style.width = ((maxX - minX + padG * 2) * u) + "px";
+    box.style.height = ((maxY - minY + padG * 2) * u) + "px";
+    box.innerHTML = `<span class="gb-lbl">${escHtml(gid)}</span>`;
+    stage.appendChild(box);
+  }
+
   const P = 0.05;
   state.keys.forEach((k, idx) => {
     const el = document.createElement("div");
-    el.className = "kcap" + (isWordKey(k) ? " word" : "") + (state.sel.has(idx) ? " sel" : "");
+    const kind = normalizeKind(k.kind || k.type);
+    const modCls = kind !== "key" ? ` mod-${kind}` + (kind === "roller" && rollerDirOf(k) === "v" ? " vertical" : "") : "";
+    const isDim = state.editingGroup && k.group !== state.editingGroup;
+    el.className = "kcap" + modCls + (kind === "key" && isWordKey(k) ? " word" : "") + (state.sel.has(idx) ? " sel" : "") + (isDim ? " dimmed" : "");
     el.dataset.idx = String(idx);
-    const left = (k.x + pad + P) * u;
-    const top = (k.y + pad + P) * u;
-    const width = (k.w - 2 * P) * u;
-    const height = (k.h - 2 * P) * u;
+    let left = (k.x + pad + P) * u;
+    let top = (k.y + pad + P) * u;
+    let width = (k.w - 2 * P) * u;
+    let height = (k.h - 2 * P) * u;
+    if (kind === "knob" || kind === "trackball") {
+      // Keep circular modules strictly 1:1 even if W and H differ in imported JSON
+      const side = Math.min(width, height);
+      left += (width - side) / 2;
+      top += (height - side) / 2;
+      width = side;
+      height = side;
+    }
     let css = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+    if (kind === "roller") {
+      css += `;--r-ang:${rollerTexAngleOf(k)}deg`;
+    }
     if (k.r) {
       const ox = ((k.rx || 0) - (k.x + P)) * u;
       const oy = ((k.ry || 0) - (k.y + P)) * u;
       css += `;transform-origin:${ox}px ${oy}px;transform:rotate(${k.r}deg)`;
     }
     el.style.cssText = css;
-    el.innerHTML = `<span>${dispHtml(k)}</span>${k.r ? `<span class="ksub">${k.r}°</span>` : ""}`;
+    const content = kind === "screen" ? dispHtml(k) : `<span>${dispHtml(k)}</span>`;
+    el.innerHTML = `${content}${k.r ? `<span class="ksub">${k.r}°</span>` : ""}`;
     stage.appendChild(el);
   });
 
@@ -671,61 +802,223 @@ function renderStage() {
     pivot.classList.remove("show");
   }
 
-  $("statusInfo").textContent = `${state.keys.length} 个按键` + (state.sel.size ? ` · 已选 ${state.sel.size} 个` : "");
+  $("statusInfo").textContent = wt("status_keys", { n: state.keys.length }) + (state.sel.size ? wt("status_sel", { n: state.sel.size }) : "");
+  if ($("groupEditBanner")) {
+    if (state.editingGroup && groupMembers(state.editingGroup).length === 0) state.editingGroup = null;
+    $("groupEditBanner").classList.toggle("show", !!state.editingGroup);
+    if (state.editingGroup) $("groupBannerName").textContent = state.editingGroup;
+  }
+}
+
+function groupMembers(gid) {
+  if (!gid) return [];
+  const res = [];
+  state.keys.forEach((k, i) => { if (k.group === gid) res.push(i); });
+  return res;
+}
+function selectedGroups() {
+  const gs = new Set();
+  for (const i of state.sel) {
+    const k = state.keys[i];
+    if (k && k.group) gs.add(k.group);
+  }
+  return [...gs];
+}
+function nextGroupId() {
+  const used = new Set(state.keys.map(k => k.group).filter(Boolean));
+  let n = 1;
+  while (used.has(`群组 ${n}`)) n++;
+  return `群组 ${n}`;
+}
+function groupSelection() {
+  if (state.sel.size < 2) return;
+  pushHistory();
+  const existing = selectedGroups();
+  const gid = existing.length === 1 ? existing[0] : nextGroupId();
+  for (const i of state.sel) {
+    if (state.keys[i]) state.keys[i].group = gid;
+  }
+  render();
+  showToast(existing.length === 1 ? wt("toast_merged", { g: gid, n: groupMembers(gid).length }) : wt("toast_grouped", { g: gid, n: state.sel.size }));
+}
+function enterGroupEdit(gid, focusIdx = null) {
+  if (!gid) return;
+  state.editingGroup = gid;
+  if (focusIdx !== null && state.keys[focusIdx]) {
+    state.sel = new Set([focusIdx]);
+  } else {
+    const m = groupMembers(gid);
+    state.sel = m.length ? new Set([m[0]]) : new Set();
+  }
+  render();
+}
+function exitGroupEdit(reselectGroup = true) {
+  if (!state.editingGroup) return;
+  const gid = state.editingGroup;
+  state.editingGroup = null;
+  if (reselectGroup) {
+    const m = groupMembers(gid);
+    if (m.length) state.sel = new Set(m);
+  }
+  render();
+}
+function removeSelectedFromGroup() {
+  if (!state.sel.size) return;
+  pushHistory();
+  for (const i of state.sel) {
+    if (state.keys[i]) delete state.keys[i].group;
+  }
+  render();
+  showToast(wt("toast_removed_group"));
+}
+function ungroupSelection() {
+  const gs = selectedGroups();
+  if (!gs.length) return;
+  pushHistory();
+  const gSet = new Set(gs);
+  for (const k of state.keys) {
+    if (k.group && gSet.has(k.group)) delete k.group;
+  }
+  render();
+  showToast(wt("toast_ungrouped"));
+}
+function alignSelection(axis) {
+  if (state.sel.size < 2) return;
+  pushHistory();
+  const idxs = [...state.sel];
+  if (axis === "top") {
+    const minY = Math.min(...idxs.map(i => state.keys[i].y));
+    for (const i of idxs) {
+      const k = state.keys[i];
+      const dy = round2(minY - k.y);
+      k.y = round2(minY);
+      if (k.r) k.ry = round2(k.ry + dy);
+    }
+  } else if (axis === "left") {
+    const minX = Math.min(...idxs.map(i => state.keys[i].x));
+    for (const i of idxs) {
+      const k = state.keys[i];
+      const dx = round2(minX - k.x);
+      k.x = round2(minX);
+      if (k.r) k.rx = round2(k.rx + dx);
+    }
+  }
+  render();
+}
+
+function setDockDisabled(disabled) {
+  const dock = $("propDock");
+  if (!dock) return;
+  dock.classList.toggle("idle", disabled);
+  dock.querySelectorAll("input,select,button").forEach(el => { el.disabled = disabled; });
 }
 
 function renderInspector() {
+  const dock = $("propDock");
+  if (!dock) return;
   const n = state.sel.size;
-  $("dupBtn").disabled = n === 0;
-  $("delBtn").disabled = n === 0;
-
   if (n === 0) {
-    $("selTitle").textContent = "未选中按键";
-    $("selSub").textContent = "点击画布中的按键，或拖拽框选一组按键进行批量移动、改尺寸与旋转。";
-    $("keyBindSec").style.display = "none";
-    $("sizeSec").style.display = "none";
-    $("rotSec").style.display = "none";
+    setDockDisabled(true);
+    if ($("coordAnchor")) $("coordAnchor").classList.remove("open");
+    $("dockSingle").style.display = "inline-flex";
+    $("dockMulti").style.display = "none";
+    $("keyIdCombo").style.display = "inline-flex";
+    $("listenKeyBtn").style.display = "inline-flex";
+    $("modVksSel").style.display = "none";
+    $("rollerDirBtn").style.display = "none";
+    $("rollerTexWrap").style.display = "none";
+    if ($("removeFromGroupBtn")) $("removeFromGroupBtn").style.display = "none";
+    $("knobDiamWrap").style.display = "none";
+    $("wWrap").style.display = "inline-flex";
+    $("hWrap").style.display = "inline-flex";
+    if ($("kindSel")) $("kindSel").value = "key";
+    $("keyIdInp").value = "";
+    $("inpLabel").value = "";
+    $("inpW").value = "";
+    $("inpH").value = "";
+    $("inpR").value = "";
     return;
   }
+  setDockDisabled(false);
 
   const selKeys = [...state.sel].map(i => state.keys[i]).filter(Boolean);
-  $("sizeSec").style.display = "flex";
-  $("rotSec").style.display = "flex";
+  const selGs = selectedGroups();
 
   if (n === 1) {
     const k = selKeys[0];
-    $("selTitle").textContent = `已选：${k.id}`;
-    $("selSub").textContent = "可拖拽调整位置，或修改键位 ID、宽高与角度。";
-    $("keyBindSec").style.display = "flex";
+    const kind = normalizeKind(k.kind || k.type);
+    const isDecor = kind === "screen" || kind === "badge" || kind === "trackball";
+    const isRound = kind === "knob" || kind === "trackball";
+    const isKnob = kind === "knob";
+    const isRoller = kind === "roller";
+
+    $("dockSingle").style.display = "inline-flex";
+    $("dockMulti").style.display = "none";
+
+    if ($("kindSel")) $("kindSel").value = kind;
+    $("keyIdCombo").style.display = isDecor ? "none" : "inline-flex";
+    $("listenKeyBtn").style.display = isDecor ? "none" : "inline-flex";
+    $("modVksSel").style.display = (isKnob || isRoller) ? "" : "none";
+    if (isKnob || isRoller) {
+      $("modVksSel").value = Array.isArray(k.vks) && k.vks.length ? k.vks.join(",") : "";
+    }
+
+    $("inpLabel").placeholder = kind === "screen" ? wt("label_ph_screen") : kind === "badge" ? wt("label_ph_badge") : wt("label_ph");
     if (document.activeElement !== $("keyIdInp")) $("keyIdInp").value = k.id;
     if (document.activeElement !== $("inpLabel")) $("inpLabel").value = k.label || "";
-    $("inpX").value = k.x;
-    $("inpY").value = k.y;
-    $("sizeTitle").textContent = "尺寸 W / H";
-    $("rotTitle").textContent = "单键旋转";
+
+    $("rollerDirBtn").style.display = isRoller ? "inline-flex" : "none";
+    $("rollerTexWrap").style.display = isRoller ? "inline-flex" : "none";
+    if ($("removeFromGroupBtn")) $("removeFromGroupBtn").style.display = k.group ? "inline-flex" : "none";
+    if (isRoller) {
+      const rdir = rollerDirOf(k);
+      $("rollerDirBtn").textContent = rdir === "v" ? wt("dir_v") : wt("dir_h");
+      if (document.activeElement !== $("inpTexAng")) $("inpTexAng").value = rollerTexAngleOf(k);
+    }
+
+    $("knobDiamWrap").style.display = isRound ? "inline-flex" : "none";
+    $("wWrap").style.display = isRound ? "none" : "inline-flex";
+    $("hWrap").style.display = isRound ? "none" : "inline-flex";
+    if (isRound && document.activeElement !== $("inpDiam")) {
+      $("inpDiam").value = round2(Math.min(k.w, k.h));
+    }
+    if ($("xyGrid")) $("xyGrid").style.display = "grid";
+    if (document.activeElement !== $("inpX")) $("inpX").value = k.x;
+    if (document.activeElement !== $("inpY")) $("inpY").value = k.y;
   } else {
-    $("selTitle").textContent = `已多选 ${n} 个按键`;
-    $("selSub").textContent = "拖动任意选中按键可整体平移；在下方可批量调整宽高或围绕选区中心旋转。";
-    $("keyBindSec").style.display = "none";
-    $("sizeTitle").textContent = `批量尺寸（${n} 个按键）`;
-    $("rotTitle").textContent = `批量旋转（${n} 键编组）`;
+    $("dockSingle").style.display = "none";
+    $("dockMulti").style.display = "inline-flex";
+
+    const isSingleGroup = selGs.length === 1 && groupMembers(selGs[0]).length === n && !state.editingGroup;
+    $("multiTag").style.display = isSingleGroup ? "none" : "";
+    $("multiTag").textContent = wt("multi_sel", { n });
+    $("groupNameWrap").style.display = isSingleGroup ? "inline-flex" : "none";
+    if (isSingleGroup && document.activeElement !== $("inpGroupName")) {
+      $("inpGroupName").value = selGs[0];
+    }
+    if ($("enterGroupBtn")) $("enterGroupBtn").style.display = isSingleGroup ? "inline-flex" : "none";
+    $("groupBtn").style.display = (isSingleGroup || state.editingGroup) ? "none" : "inline-flex";
+    if ($("groupBtnLbl")) {
+      $("groupBtnLbl").textContent = (!isSingleGroup && selGs.length === 1) ? wt("merge_into", { g: selGs[0] }) : wt("group_btn");
+    }
+    $("ungroupBtn").style.display = (selGs.length > 0 && !state.editingGroup) ? "inline-flex" : "none";
+
+    $("knobDiamWrap").style.display = "none";
+    $("wWrap").style.display = "inline-flex";
+    $("hWrap").style.display = "inline-flex";
+    if ($("xyGrid")) $("xyGrid").style.display = "none";
   }
 
   const sameW = selKeys.every(k => k.w === selKeys[0].w);
   const sameH = selKeys.every(k => k.h === selKeys[0].h);
-  $("inpW").value = sameW ? selKeys[0].w : "";
-  $("inpH").value = sameH ? selKeys[0].h : "";
-  document.querySelectorAll("#widthChips button").forEach(b => b.classList.toggle("on", sameW && Number(b.dataset.w) === selKeys[0].w));
-  document.querySelectorAll("#heightChips button").forEach(b => b.classList.toggle("on", sameH && Number(b.dataset.h) === selKeys[0].h));
+  if (document.activeElement !== $("inpW")) $("inpW").value = sameW ? selKeys[0].w : "";
+  if (document.activeElement !== $("inpH")) $("inpH").value = sameH ? selKeys[0].h : "";
 
   const ref = selKeys[0];
   const rVal = Math.round(ref.r || 0);
-  $("rotDegLbl").textContent = rVal + "°";
-  $("rotRange").value = Math.max(-45, Math.min(45, rVal));
-  $("inpR").value = rVal;
-  $("inpRx").value = round2(ref.rx || 0);
-  $("inpRy").value = round2(ref.ry || 0);
-  document.querySelectorAll("#rotChips button").forEach(b => b.classList.toggle("on", Number(b.dataset.r) === rVal));
+  if (document.activeElement !== $("inpR")) $("inpR").value = rVal;
+  if (document.activeElement !== $("inpRx")) $("inpRx").value = round2(ref.rx || 0);
+  if (document.activeElement !== $("inpRy")) $("inpRy").value = round2(ref.ry || 0);
 }
 
 function render() { renderStage(); renderInspector(); }
@@ -780,13 +1073,26 @@ $("stage").addEventListener("pointerdown", e => {
 
   if (cap) {
     const idx = Number(cap.dataset.idx);
+    const k = state.keys[idx];
+    if (state.editingGroup && (!k || k.group !== state.editingGroup)) {
+      state.editingGroup = null;
+    }
+    const inEditing = !!(state.editingGroup && k && k.group === state.editingGroup);
+    const targetIdxs = (k && k.group && !e.altKey && !inEditing) ? groupMembers(k.group) : [idx];
     if (e.shiftKey || e.ctrlKey || e.metaKey) {
-      if (state.sel.has(idx)) state.sel.delete(idx);
-      else state.sel.add(idx);
+      const allIn = targetIdxs.every(i => state.sel.has(i));
+      for (const i of targetIdxs) {
+        if (allIn) state.sel.delete(i);
+        else state.sel.add(i);
+      }
       render();
       return;
     }
-    if (!state.sel.has(idx)) {
+    if (!state.sel.has(idx) || ((e.altKey || inEditing) && state.sel.size > 1 && !state.sel.has(idx))) {
+      state.sel.clear();
+      for (const i of targetIdxs) state.sel.add(i);
+      render();
+    } else if (inEditing && state.sel.size > 1 && !e.shiftKey) {
       state.sel.clear();
       state.sel.add(idx);
       render();
@@ -797,6 +1103,7 @@ $("stage").addEventListener("pointerdown", e => {
     dragOrig = [...state.sel].map(i => ({ i, x: state.keys[i].x, y: state.keys[i].y, rx: state.keys[i].rx, ry: state.keys[i].ry }));
     $("stage").setPointerCapture(e.pointerId);
   } else {
+    if (state.editingGroup) state.editingGroup = null;
     if (!e.shiftKey && !e.ctrlKey && !e.metaKey) {
       state.sel.clear();
       render();
@@ -856,30 +1163,270 @@ $("stage").addEventListener("pointerup", () => {
   if (dragMode === "marquee") $("marquee").classList.remove("show");
   dragMode = null; dragStart = null; dragOrig = null;
 });
+$("stage").addEventListener("dblclick", e => {
+  const cap = e.target.closest(".kcap");
+  if (!cap) return;
+  const idx = Number(cap.dataset.idx);
+  const k = state.keys[idx];
+  if (k && k.group) {
+    enterGroupEdit(k.group, idx);
+  }
+});
+
+// Bottom Dock & group bindings
+if ($("enterGroupBtn")) {
+  $("enterGroupBtn").onclick = () => {
+    const gs = selectedGroups();
+    if (gs.length === 1) enterGroupEdit(gs[0]);
+  };
+}
+if ($("exitGroupBtn")) $("exitGroupBtn").onclick = () => exitGroupEdit(true);
+if ($("removeFromGroupBtn")) $("removeFromGroupBtn").onclick = removeSelectedFromGroup;
+if ($("groupBtn")) $("groupBtn").onclick = groupSelection;
+if ($("ungroupBtn")) $("ungroupBtn").onclick = ungroupSelection;
+if ($("alignTopBtn")) $("alignTopBtn").onclick = () => alignSelection("top");
+if ($("alignLeftBtn")) $("alignLeftBtn").onclick = () => alignSelection("left");
+if ($("inpGroupName")) {
+  $("inpGroupName").onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
+  $("inpGroupName").onchange = e => {
+    const gs = selectedGroups();
+    if (gs.length !== 1) return;
+    const oldG = gs[0];
+    const newG = e.target.value.trim();
+    if (!newG || newG === oldG) { e.target.value = oldG; return; }
+    pushHistory();
+    for (const k of state.keys) {
+      if (k.group === oldG) k.group = newG;
+    }
+    render();
+  };
+}
+if ($("coordBtn")) {
+  $("coordBtn").onclick = e => {
+    e.stopPropagation();
+    $("coordAnchor").classList.toggle("open");
+  };
+  document.addEventListener("mousedown", e => {
+    if ($("coordAnchor").classList.contains("open") && !$("coordAnchor").contains(e.target)) {
+      $("coordAnchor").classList.remove("open");
+    }
+  });
+}
+if ($("zoomOutBtn")) {
+  $("zoomOutBtn").onclick = () => {
+    state.u = Math.max(24, state.u - 4);
+    $("zoomRange").value = state.u;
+    renderStage();
+  };
+}
+if ($("zoomInBtn")) {
+  $("zoomInBtn").onclick = () => {
+    state.u = Math.min(72, state.u + 4);
+    $("zoomRange").value = state.u;
+    renderStage();
+  };
+}
+if ($("helpBtn") && $("helpModal")) {
+  $("helpBtn").onclick = () => $("helpModal").classList.add("show");
+  $("closeHelpBtn").onclick = () => $("helpModal").classList.remove("show");
+  $("helpModal").onclick = e => { if (e.target === $("helpModal")) $("helpModal").classList.remove("show"); };
+}
 
 /* ---------- Toolbar & inspector controls ---------- */
-$("addKeyBtn").onclick = () => {
+function addCanvasItem(kind) {
   pushHistory();
   let x = 0, y = 0;
   if (state.sel.size) {
     const last = state.keys[[...state.sel][state.sel.size - 1]];
-    x = round2(last.x + last.w); y = last.y;
+    x = round2(last.x + last.w + (kind === "key" ? 0 : 0.25)); y = last.y;
   } else if (state.keys.length) {
     const last = state.keys[state.keys.length - 1];
-    x = round2(last.x + last.w); y = last.y;
+    x = round2(last.x + last.w + (kind === "key" ? 0 : 0.25)); y = last.y;
   }
-  state.keys.push({ id: "A", x, y, w: 1, h: 1, r: 0, rx: 0, ry: 0 });
+  const item = createModuleItem(kind, x, y);
+  if (state.editingGroup) item.group = state.editingGroup;
+  state.keys.push(item);
   state.sel = new Set([state.keys.length - 1]);
   render();
-};
+}
+$("addKeyBtn").onclick = () => addCanvasItem("key");
+if ($("addModBtn")) {
+  const closeModMenu = () => $("addModWrap").classList.remove("open");
+  $("addModBtn").onclick = e => {
+    e.stopPropagation();
+    const wrap = $("addModWrap");
+    const opening = !wrap.classList.contains("open");
+    if (opening) {
+      const r = $("addModBtn").getBoundingClientRect();
+      const menu = $("addModMenu");
+      menu.style.left = `${Math.max(8, Math.round(r.left))}px`;
+      menu.style.top = `${Math.round(r.bottom + 5)}px`;
+    }
+    wrap.classList.toggle("open", opening);
+  };
+  $("addModMenu").onclick = e => {
+    const b = e.target.closest("button[data-kind]");
+    if (!b) return;
+    closeModMenu();
+    addCanvasItem(b.dataset.kind);
+    showToast(wt("toast_added", { name: wt("kind_" + b.dataset.kind) }));
+  };
+  document.addEventListener("mousedown", e => {
+    if ($("addModWrap").classList.contains("open") && !$("addModWrap").contains(e.target)) {
+      closeModMenu();
+    }
+  });
+  window.addEventListener("resize", closeModMenu);
+}
+if ($("kindSel")) {
+  $("kindSel").onchange = e => {
+    const k = singleKey();
+    if (!k) return;
+    const nextKind = normalizeKind(e.target.value);
+    if (normalizeKind(k.kind || k.type) === nextKind) return;
+    pushHistory();
+    if (nextKind === "key") {
+      delete k.kind;
+      delete k.vks;
+      delete k.dir;
+      delete k.texAngle;
+    } else {
+      k.kind = nextKind;
+      if (nextKind === "knob") {
+        const d = round2(Math.max(0.75, Math.min(2.5, k.w || 1.25)));
+        k.w = d; k.h = d;
+        delete k.dir;
+        delete k.texAngle;
+        if (!k.vks) k.vks = [173, 174, 175];
+      }
+      if (nextKind === "roller") {
+        k.dir = rollerDirOf(k);
+        if (Math.abs(k.w - k.h) < 0.1) {
+          if (k.dir === "v") { k.w = 0.6; k.h = 2; }
+          else { k.w = 2; k.h = 0.6; }
+        }
+        if (!k.vks) k.vks = [174, 175];
+      }
+      if (nextKind === "trackball") {
+        const d = round2(Math.max(1, Math.min(3, k.w || 1.75)));
+        k.w = d; k.h = d;
+        delete k.vks;
+        delete k.dir;
+        delete k.texAngle;
+      }
+      if (nextKind === "screen" || nextKind === "badge") {
+        delete k.vks;
+        delete k.dir;
+        delete k.texAngle;
+      }
+    }
+    render();
+  };
+}
+if ($("modVksSel")) {
+  $("modVksSel").onchange = e => {
+    const k = singleKey();
+    if (!k) return;
+    pushHistory();
+    const raw = e.target.value;
+    if (!raw) delete k.vks;
+    else k.vks = raw.split(",").map(Number).filter(Boolean);
+    render();
+  };
+}
+if ($("rollerDirBtn")) {
+  $("rollerDirBtn").onclick = () => {
+    const k = singleKey();
+    if (!k) return;
+    const curDir = rollerDirOf(k);
+    const nextDir = curDir === "v" ? "h" : "v";
+    pushHistory();
+    k.dir = nextDir;
+    const oldW = k.w, oldH = k.h;
+    k.w = oldH; k.h = oldW;
+    delete k.texAngle;
+    render();
+  };
+}
+if ($("inpTexAng")) {
+  $("inpTexAng").onchange = e => {
+    const k = singleKey();
+    if (!k) return;
+    pushHistory();
+    k.texAngle = Number(e.target.value) || 0;
+    render();
+  };
+}
+if ($("inpDiam")) {
+  $("inpDiam").onchange = e => {
+    const v = Number(e.target.value);
+    if (!Number.isFinite(v) || v <= 0) return;
+    applySizeToSelection("w", v);
+  };
+}
+
+// Mouse-wheel numeric scrubbing on Dock number inputs (keeps keyboard ↑/↓ intact)
+function bindWheelStep(id, step, shiftStep, min, max, onApply) {
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener("wheel", e => {
+    if (el.disabled || !state.sel.size) return;
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 1 : -1;
+    const inc = e.shiftKey ? shiftStep : step;
+    const cur = Number(el.value);
+    const base = Number.isFinite(cur) ? cur : 0;
+    let next = round2(base + delta * inc);
+    if (typeof min === "number") next = Math.max(min, next);
+    if (typeof max === "number") next = Math.min(max, next);
+    el.value = next;
+    onApply(next);
+  }, { passive: false });
+  el.addEventListener("focus", () => el.select());
+}
+bindWheelStep("inpW", 0.25, 0.125, 0.25, 10, v => applySizeToSelection("w", v));
+bindWheelStep("inpH", 0.25, 0.125, 0.25, 4, v => applySizeToSelection("h", v));
+bindWheelStep("inpDiam", 0.25, 0.125, 0.5, 4, v => applySizeToSelection("w", v));
+bindWheelStep("inpR", 1, 5, -180, 180, v => applyRotationToSelection(v, null, true));
+bindWheelStep("inpTexAng", 5, 15, 0, 180, v => {
+  const k = singleKey(); if (!k) return;
+  pushHistory(); k.texAngle = v; render();
+});
+bindWheelStep("inpX", 0.25, 0.125, -50, 50, v => {
+  const k = singleKey(); if (!k) return;
+  pushHistory(); k.x = v; render();
+});
+bindWheelStep("inpY", 0.25, 0.125, -50, 50, v => {
+  const k = singleKey(); if (!k) return;
+  pushHistory(); k.y = v; render();
+});
+bindWheelStep("inpRx", 0.25, 0.125, -50, 50, v => {
+  const k = state.keys[[...state.sel][0]]; if (!k) return;
+  applyRotationToSelection(k.r || 0, { rx: v, ry: Number($("inpRy").value) || 0 }, true);
+});
+bindWheelStep("inpRy", 0.25, 0.125, -50, 50, v => {
+  const k = state.keys[[...state.sel][0]]; if (!k) return;
+  applyRotationToSelection(k.r || 0, { rx: Number($("inpRx").value) || 0, ry: v }, true);
+});
 
 function duplicateSelection() {
   if (!state.sel.size) return;
   pushHistory();
   const nextSel = new Set();
+  const clonedGroupMap = new Map();
   for (const i of [...state.sel]) {
     const k = state.keys[i];
-    const copy = { ...k, x: round2(k.x + 0.5), y: round2(k.y + 0.5) };
+    const copy = { ...k, ...(Array.isArray(k.vks) ? { vks: [...k.vks] } : {}), x: round2(k.x + 0.5), y: round2(k.y + 0.5) };
+    if (copy.group && !state.editingGroup) {
+      if (!clonedGroupMap.has(copy.group)) {
+        let cand = `${copy.group} 副本`;
+        let n = 2;
+        const used = new Set([...state.keys.map(x => x.group).filter(Boolean), ...clonedGroupMap.values()]);
+        while (used.has(cand)) cand = `${copy.group} 副本 ${n++}`;
+        clonedGroupMap.set(copy.group, cand);
+      }
+      copy.group = clonedGroupMap.get(copy.group);
+    }
     if (copy.r) { copy.rx = round2(copy.rx + 0.5); copy.ry = round2(copy.ry + 0.5); }
     state.keys.push(copy);
     nextSel.add(state.keys.length - 1);
@@ -992,7 +1539,14 @@ function applySizeToSelection(prop, val) {
   pushHistory();
   for (const i of state.sel) {
     const k = state.keys[i];
-    if (k) k[prop] = clamped;
+    if (!k) continue;
+    const knd = normalizeKind(k.kind || k.type);
+    if (knd === "knob" || knd === "trackball") {
+      k.w = clamped;
+      k.h = clamped;
+    } else {
+      k[prop] = clamped;
+    }
   }
   render();
 }
@@ -1006,27 +1560,9 @@ $("inpH").onchange = e => {
   if (!Number.isFinite(v) || v <= 0) return;
   applySizeToSelection("h", v);
 };
-$("widthChips").onclick = e => {
-  const b = e.target.closest("button");
-  if (!b || !state.sel.size) return;
-  applySizeToSelection("w", Number(b.dataset.w));
-};
-$("heightChips").onclick = e => {
-  const b = e.target.closest("button");
-  if (!b || !state.sel.size) return;
-  applySizeToSelection("h", Number(b.dataset.h));
-};
 
-// Rotation controls (single + multi-select!)
-let rotDragging = false;
-$("rotRange").onpointerdown = () => { if (state.sel.size) { pushHistory(); rotDragging = true; } };
-$("rotRange").oninput = e => applyRotationToSelection(Number(e.target.value), null, !rotDragging);
-$("rotRange").onpointerup = () => { rotDragging = false; };
+// Rotation controls (numeric direct input, single + multi-select)
 $("inpR").onchange = e => applyRotationToSelection(Number(e.target.value) || 0, null, true);
-$("rotChips").onclick = e => {
-  const b = e.target.closest("button"); if (!b) return;
-  applyRotationToSelection(Number(b.dataset.r), null, true);
-};
 $("resetRotBtn").onclick = () => applyRotationToSelection(0, null, true);
 $("inpRx").onchange = () => {
   const k = state.keys[[...state.sel][0]]; if (!k) return;
@@ -1040,8 +1576,9 @@ $("inpRy").onchange = () => {
 // Physical key listener
 function setListening(on) {
   state.listening = on;
-  $("listenKeyBtn").classList.toggle("listening", on);
-  $("listenKeyBtn").textContent = on ? "请按下任意按键..." : "按下键盘录入";
+  const btn = $("listenKeyBtn");
+  btn.classList.toggle("listening", on);
+  btn.dataset.tip = on ? wt("listening_btn") : wt("listen_btn");
 }
 $("listenKeyBtn").onclick = () => setListening(!state.listening);
 
@@ -1073,9 +1610,18 @@ document.addEventListener("keydown", e => {
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); doRedo(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelection(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") {
+    e.preventDefault();
+    if (e.shiftKey) ungroupSelection();
+    else groupSelection();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); state.sel = new Set(state.keys.map((_, i) => i)); render(); return; }
   if (e.key === "Delete" || e.key === "Backspace") { if (state.sel.size) { e.preventDefault(); deleteSelection(); } return; }
-  if (e.key === "Escape") { state.sel.clear(); render(); return; }
+  if (e.key === "Escape") {
+    if (state.editingGroup) { exitGroupEdit(true); return; }
+    state.sel.clear(); render(); return;
+  }
 
   const step = state.snap > 0 ? state.snap : 0.1;
   const nudge = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
@@ -1096,8 +1642,12 @@ function buildExportPayload() {
   const name = $("layoutNameInp").value.trim() || `Custom ${state.keys.length}`;
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || ("custom-" + state.keys.length);
   const keys = state.keys.map(k => {
-    const out = { id: k.id, x: round2(k.x), y: round2(k.y), w: round2(k.w), h: round2(k.h) };
+    const kind = normalizeKind(k.kind || k.type);
+    const defTex = kind === "roller" ? (rollerDirOf(k) === "v" ? 90 : 0) : 0;
+    const hasCustomTex = kind === "roller" && typeof k.texAngle === "number" && rollerTexAngleOf(k) !== defTex;
+    const out = { id: k.id, ...(kind !== "key" ? { kind } : {}), ...(kind === "roller" ? { dir: rollerDirOf(k) } : {}), ...(hasCustomTex ? { texAngle: rollerTexAngleOf(k) } : {}), ...(k.group ? { group: k.group } : {}), x: round2(k.x), y: round2(k.y), w: round2(k.w), h: round2(k.h) };
     if (k.r) { out.r = round2(k.r); out.rx = round2(k.rx); out.ry = round2(k.ry); }
+    if (Array.isArray(k.vks) && k.vks.length) out.vks = [...k.vks];
     if (k.label) {
       const compact = /<svg[\s>]/i.test(k.label) ? sanitizeCustomSvg(k.label, 14, true) : null;
       out.label = compact || k.label;
@@ -1121,7 +1671,7 @@ async function copyExportJson(toastMsg) {
     ta.value = text; document.body.appendChild(ta); ta.select();
     document.execCommand("copy"); document.body.removeChild(ta);
   }
-  showToast(toastMsg || "已复制 JSON！打开 Keytrace「导入配列」直接粘贴即可");
+  showToast(toastMsg || wt("toast_copied"));
 }
 
 $("exportMenuBtn").onclick = e => {
@@ -1237,6 +1787,10 @@ async function bootStudio() {
   syncHistoryBtns();
   render();
   fitToView();
+}
+if (window.KT_WEB_I18N) {
+  window.KT_WEB_I18N.initLangSelector("langSel");
+  window.addEventListener("kt-lang-change", () => render());
 }
 bootStudio();
 window.addEventListener("resize", fitToView);
