@@ -209,8 +209,8 @@ def main() -> None:
                 tray_bytes[base + c] = max(0, min(255, int(round(row[c] * 255.0))))
         (tauri_icons / "tray_masks.bin").write_bytes(tray_bytes)
 
-        # 3. macOS monochrome layered-opacity template icon from icon/keyboard.svg (36x36 @2x)
-        mac_weights = compute_layer_weights(inkscape, keyboard_svg, tmp_dir, MAC_TRAY_SIZE, include_logo=False)
+        # 3. macOS monochrome layered-opacity template icon from icon/icon.svg with hollowed K logo (36x36 @2x)
+        mac_weights = compute_layer_weights(inkscape, icon_svg, tmp_dir, MAC_TRAY_SIZE, include_logo=True)
         mac_alpha = bytearray(MAC_TRAY_SIZE * MAC_TRAY_SIZE)
         mac_rgba = bytearray(MAC_TRAY_SIZE * MAC_TRAY_SIZE * 4)
         op_list = (
