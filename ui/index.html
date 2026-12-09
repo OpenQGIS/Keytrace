@@ -1372,15 +1372,18 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
         <div class="head" style="align-items:center">
           <div>
             <div class="title">输入事件探针（外设键位诊断）</div>
-            <div class="sub">默认关闭零开销；开启后实时显示系统原始按键、侧键、横滚与 HID 码位，便于反馈适配</div>
+            <div class="sub">默认关闭零开销；开启后自动去重汇总特殊侧键、横向滚轮与 HID 码位，点击操作本身不会混入记录</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px">
-            <button class="btn" id="copyProbeBtn" style="height:26px;padding:0 10px">复制</button>
+            <button class="btn" id="copyProbeBtn" style="height:26px;padding:0 10px">复制报告</button>
             <button class="btn" id="clearProbeBtn" style="height:26px;padding:0 10px">清空</button>
             <button class="switch" id="inputProbeSwitch" title="开启或关闭原始输入事件探针"></button>
           </div>
         </div>
-        <pre id="labsProbeLog" style="margin:8px 0 0;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:var(--mono);font-size:11px;line-height:1.5;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-all">探针未开启。打开右上角开关后，操作鼠标侧键、横向滚轮或特殊按键即可捕获原始代码。</pre>
+        <div id="labsProbeLatest" style="margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--plate);font-size:12px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span>探针未开启。打开右上角开关后，操作鼠标侧键、横向滚轮或特殊按键即可自动归类显示。</span>
+        </div>
+        <div id="labsProbeList" style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;max-height:220px;overflow:auto"></div>
       </section>
     </div>
   </main>

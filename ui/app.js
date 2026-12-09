@@ -18,7 +18,7 @@ for (let i = 0; i <= 9; i++) VK["Num" + i] = 96 + i;
 const VK_TO_ID = {};
 for (const [k, v] of Object.entries(VK)) VK_TO_ID[v] = k;
 
-const MOUSE_NAMES = {1001:"鼠标左键",1002:"鼠标右键",1003:"鼠标中键",1004:"后退侧键",1005:"前进侧键",1006:"滚轮向上",1007:"滚轮向下"};
+const MOUSE_NAMES = {1001:"鼠标左键",1002:"鼠标右键",1003:"鼠标中键",1004:"后退侧键",1005:"前进侧键",1006:"滚轮向上",1007:"滚轮向下",1008:"横滚向左",1009:"横滚向右"};
 
 const POWER_KEY_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M12 3v8"/><path d="M17.66 6.34a8 8 0 1 1-11.32 0"/></svg>`;
 const WIN_KEY_PATH = "M419.84 540.16v400.384L0 883.2v-342.528h419.84z m0-457.216v405.504H0V140.8l419.84-57.856z m604.16 457.216V1024L465.92 947.2v-406.528h558.08zM1024 0v488.448H465.92V76.8L1024 0z";
@@ -642,7 +642,7 @@ function applyI18n() {
     const k = el.dataset.i18n;
     if (k) el.textContent = t(k);
   });
-  for (const id of [1001, 1002, 1003, 1004, 1005, 1006, 1007]) {
+  for (const id of [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009]) {
     MOUSE_NAMES[id] = t("m_" + id);
   }
   $("langSelect").value = state.lang;
@@ -1903,7 +1903,7 @@ function paintBoard() {
     }
   });
   const clicks = (mouse[1001] || 0) + (mouse[1002] || 0) + (mouse[1003] || 0) + (mouse[1004] || 0) + (mouse[1005] || 0);
-  const scrolls = (mouse[1006] || 0) + (mouse[1007] || 0);
+  const scrolls = (mouse[1006] || 0) + (mouse[1007] || 0) + (mouse[1008] || 0) + (mouse[1009] || 0);
   const clickPct = mTotal ? Math.round(clicks / mTotal * 100) : 0;
   const scrollPct = mTotal ? 100 - clickPct : 0;
   const leftPct = clicks ? Math.round((mouse[1001] || 0) / clicks * 100) : 0;
@@ -1912,6 +1912,7 @@ function paintBoard() {
 
   // Structured mouse breakdown panel (summary KPIs + 2-column grouped bars)
   const mOrder = [1001, 1006, 1002, 1007, 1003, 1005, 1004];
+  if ((mouse[1008] || 0) > 0 || (mouse[1009] || 0) > 0) mOrder.push(1008, 1009);
   const mDenom = Math.max(1, mMax);
   const rowsHtml = mOrder.map(vk => {
     const c = mouse[vk] || 0;
@@ -3833,19 +3834,149 @@ if ($("clearTracksBtn")) {
     renderLabsTracks();
   };
 }
-const probeLines = [];
+const probeMap = new Map();
+let probeLatest = null;
+let probePointerInside = false;
+if ($("labsProbeCard")) {
+  $("labsProbeCard").addEventListener("pointerenter", () => { probePointerInside = true; });
+  $("labsProbeCard").addEventListener("pointerleave", () => { probePointerInside = false; });
+}
+
+function parseProbeEvent(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  // Filter noisy rollover usage=0xFFFFFFFF on standard keyboard/mouse pages
+  if (/usagePage=0x0[179]\b.*usage=0xFFFFFFFF/i.test(s)) return null;
+
+  let m;
+  if ((m = s.match(/^IOHID usagePage=(0x[0-9A-F]+) usage=(0x[0-9A-F]+) val=(-?\d+) dev=(.+)$/i))) {
+    const [, up, u, val, dev] = m;
+    const upN = parseInt(up, 16), uN = parseInt(u, 16);
+    if (upN === 0xFF43) {
+      return {
+        key: `hid:${up}:${dev}`,
+        title: "罗技 HID++ 私有协议 (驱动拦截)",
+        badge: "未直出标准键",
+        detail: `${up} · val=${val}`,
+        dev,
+        raw: s,
+      };
+    }
+    if (upN === 0x0C && uN === 0x238) {
+      return {
+        key: `hid:hwheel:${dev}`,
+        title: `横向滚轮 HID (${Number(val) < 0 ? "←" : "→"})`,
+        badge: "已支持",
+        detail: `0x0C:0x238 · val=${val}`,
+        dev,
+        raw: s,
+      };
+    }
+    if (upN === 0x09) {
+      return {
+        key: `hid:btn:${uN}:${dev}`,
+        title: `鼠标按键 HID #${uN}`,
+        badge: uN <= 5 ? "标准" : "扩展键",
+        detail: `0x09:${u} · val=${val}`,
+        dev,
+        raw: s,
+      };
+    }
+    return {
+      key: `hid:${up}:${u}:${dev}`,
+      title: `HID 事件 (${up}:${u})`,
+      badge: upN >= 0xFF00 ? "厂商自定义" : "HID",
+      detail: `${up}:${u} · val=${val}`,
+      dev,
+      raw: s,
+    };
+  }
+
+  if ((m = s.match(/^CGEvent ScrollWheel axis1=(-?\d+) axis2=(-?\d+) pt1=(-?\d+) pt2=(-?\d+) dev=(.+)$/))) {
+    const [, a1, a2, p1, p2, dev] = m;
+    const isH = Number(a2) !== 0 || (Number(a1) === 0 && Number(p2) !== 0);
+    return {
+      key: `cg:scroll:${isH ? "h" : "v"}:${dev}`,
+      title: isH ? "横向滚轮 (1008 / 1009)" : "垂直滚轮 (1006 / 1007)",
+      badge: "已计入统计",
+      detail: isH ? `axis2=${a2} pt2=${p2}` : `axis1=${a1} pt1=${p1}`,
+      dev,
+      raw: s,
+    };
+  }
+
+  if ((m = s.match(/^CGEvent OtherMouseDown btn=(\d+) dev=(.+)$/))) {
+    const [, btn, dev] = m;
+    const bN = Number(btn);
+    const known = bN === 2 ? "中键 (1003)" : bN === 3 ? "后退侧键 (1004)" : bN === 4 ? "前进侧键 (1005)" : `扩展侧键 btn=${btn}`;
+    return {
+      key: `cg:mbtn:${btn}:${dev}`,
+      title: known,
+      badge: bN <= 4 ? "已计入统计" : "待适配码位",
+      detail: `OtherMouseDown btn=${btn}`,
+      dev,
+      raw: s,
+    };
+  }
+
+  if ((m = s.match(/^CGEvent (LeftMouseDown|RightMouseDown) vk=(\d+) dev=(.+)$/))) {
+    const [, kind, vk, dev] = m;
+    return {
+      key: `cg:${kind}:${dev}`,
+      title: kind === "LeftMouseDown" ? "鼠标左键 (1001)" : "鼠标右键 (1002)",
+      badge: "已计入统计",
+      detail: `vk=${vk}`,
+      dev,
+      raw: s,
+    };
+  }
+
+  if ((m = s.match(/^CGEvent KeyDown mac_code=(0x[0-9A-F]+) \((\d+)\) dev=(.+)$/i))) {
+    const [, hex, dec, dev] = m;
+    return {
+      key: `cg:key:${hex}:${dev}`,
+      title: `键盘按键 ${hex}`,
+      badge: "CGEvent",
+      detail: `mac_code=${hex} (${dec})`,
+      dev,
+      raw: s,
+    };
+  }
+
+  return { key: s, title: s, badge: "RAW", detail: "", dev: "-", raw: s };
+}
+
 function renderProbeLog() {
-  const el = $("labsProbeLog");
-  if (!el) return;
-  if (!probeLines.length) {
-    el.textContent = state.inputProbeOn
-      ? "探针已开启。请操作鼠标侧键、横向滚轮或特殊按键..."
-      : "探针未开启。打开右上角开关后，操作鼠标侧键、横向滚轮或特殊按键即可捕获原始代码。";
+  const latestEl = $("labsProbeLatest");
+  const listEl = $("labsProbeList");
+  if (!latestEl || !listEl) return;
+  if (!state.inputProbeOn && !probeMap.size) {
+    latestEl.innerHTML = `<span>探针未开启。打开右上角开关后，操作鼠标侧键、横向滚轮或特殊按键即可自动归类显示。</span>`;
+    listEl.innerHTML = "";
     return;
   }
-  el.textContent = probeLines.join("\n");
-  el.scrollTop = el.scrollHeight;
+  if (!probeMap.size) {
+    latestEl.innerHTML = `<span style="color:var(--accent-deep);font-weight:600">探针监听中</span><span>请操作鼠标侧键、横向滚轮或特殊按键（窗口内点击按钮不会计入）</span>`;
+    listEl.innerHTML = "";
+    return;
+  }
+  if (probeLatest) {
+    latestEl.innerHTML = `<span><b>最新捕获：</b>${escHtml(probeLatest.title)} <span style="opacity:.7">(${escHtml(probeLatest.detail)})</span></span><span class="labs-dev-tag">${escHtml(probeLatest.dev)}</span>`;
+  }
+  const rows = [...probeMap.values()].sort((a, b) => b.lastTs - a.lastTs);
+  listEl.innerHTML = rows.map(r => `<div class="labs-dev-item" style="padding:8px 10px;gap:4px">
+    <div class="labs-dev-top">
+      <span class="labs-dev-title" style="font-size:12px">${escHtml(r.title)}</span>
+      <span class="labs-dev-tag">×${r.count}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:var(--muted)">
+      <span style="font-family:var(--mono)">${escHtml(r.detail)}</span>
+      <span>${escHtml(r.badge)}</span>
+    </div>
+    <div style="font-size:10.5px;color:var(--muted);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(r.dev)}</div>
+  </div>`).join("");
 }
+
 if ($("inputProbeSwitch")) {
   $("inputProbeSwitch").onclick = async () => {
     state.inputProbeOn = !state.inputProbeOn;
@@ -3856,14 +3987,18 @@ if ($("inputProbeSwitch")) {
 }
 if ($("clearProbeBtn")) {
   $("clearProbeBtn").onclick = () => {
-    probeLines.length = 0;
+    probeMap.clear();
+    probeLatest = null;
     renderProbeLog();
   };
 }
 if ($("copyProbeBtn")) {
   $("copyProbeBtn").onclick = () => {
-    if (!probeLines.length) return;
-    navigator.clipboard?.writeText(probeLines.join("\n")).then(() => {
+    if (!probeMap.size) return;
+    const lines = [...probeMap.values()]
+      .sort((a, b) => b.lastTs - a.lastTs)
+      .map(r => `[×${r.count}] ${r.title} | ${r.detail} | ${r.dev} | ${r.raw}`);
+    navigator.clipboard?.writeText(lines.join("\n")).then(() => {
       const b = $("copyProbeBtn");
       const old = b.textContent;
       b.textContent = "已复制";
@@ -4000,11 +4135,22 @@ async function loadInitial() {
       syncOsdUI();
     }).catch(() => {});
     window.__TAURI__.event.listen("keytrace://input-probe", ({ payload }) => {
-      if (!state.inputProbeOn || !payload) return;
-      const now = new Date();
-      const ts = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0")}`;
-      probeLines.push(`${ts}  ${payload}`);
-      if (probeLines.length > 100) probeLines.shift();
+      if (!state.inputProbeOn || !payload || probePointerInside) return;
+      const item = parseProbeEvent(payload);
+      if (!item) return;
+      const now = Date.now();
+      const prev = probeMap.get(item.key);
+      if (prev) {
+        prev.count += 1;
+        prev.detail = item.detail;
+        prev.raw = item.raw;
+        prev.lastTs = now;
+        probeLatest = prev;
+      } else {
+        const entry = { ...item, count: 1, lastTs: now };
+        probeMap.set(item.key, entry);
+        probeLatest = entry;
+      }
       renderProbeLog();
     }).catch(() => {});
   }

@@ -62,7 +62,7 @@ window.KT_I18N = {
     set_style_dir: "样式配置目录（style/）", set_style_dir_d: "存放 config.json、自定义字体与配列",
     btn_open_data: "打开 data", btn_open_style: "打开 style", btn_export: "导出",
     set_privacy: "安全与功耗声明", set_privacy_d: "零本地端口 · 不监听鼠标移动 · 关窗即销毁 WebView",
-    m_1001: "鼠标左键", m_1002: "鼠标右键", m_1003: "鼠标中键", m_1004: "后退侧键", m_1005: "前进侧键", m_1006: "滚轮向上", m_1007: "滚轮向下",
+    m_1001: "鼠标左键", m_1002: "鼠标右键", m_1003: "鼠标中键", m_1004: "后退侧键", m_1005: "前进侧键", m_1006: "滚轮向上", m_1007: "滚轮向下", m_1008: "横滚向左", m_1009: "横滚向右",
     m_clicks: "按键点击", m_scrolls: "滚轮操作", m_left_ratio: "左键占比", m_in_clicks: "点击中",
     times: "次", today: "今天", keys_unit: "键"
   },
@@ -128,7 +128,7 @@ window.KT_I18N = {
     set_style_dir: "樣式設定目錄（style/）", set_style_dir_d: "存放 config.json、自訂字體與配列",
     btn_open_data: "開啟 data", btn_open_style: "開啟 style", btn_export: "匯出",
     set_privacy: "安全與功耗聲明", set_privacy_d: "零本地埠 · 不監聽滑鼠移動 · 關窗即銷毀 WebView",
-    m_1001: "滑鼠左鍵", m_1002: "滑鼠右鍵", m_1003: "滑鼠中鍵", m_1004: "後退側鍵", m_1005: "前進側鍵", m_1006: "滾輪向上", m_1007: "滾輪向下",
+    m_1001: "滑鼠左鍵", m_1002: "滑鼠右鍵", m_1003: "滑鼠中鍵", m_1004: "後退側鍵", m_1005: "前進側鍵", m_1006: "滾輪向上", m_1007: "滾輪向下", m_1008: "橫滾向左", m_1009: "橫滾向右",
     m_clicks: "按鍵點擊", m_scrolls: "滾輪操作", m_left_ratio: "左鍵佔比", m_in_clicks: "點擊中",
     times: "次", today: "今天", keys_unit: "鍵"
   },
@@ -194,7 +194,7 @@ window.KT_I18N = {
     set_style_dir: "Style Directory (style/)", set_style_dir_d: "Stores config.json, custom fonts & layouts",
     btn_open_data: "Open data", btn_open_style: "Open style", btn_export: "Export",
     set_privacy: "Privacy & Power", set_privacy_d: "Zero local ports · No mouse-move polling · WebView destroyed on close",
-    m_1001: "Left Click", m_1002: "Right Click", m_1003: "Middle Click", m_1004: "Back Side", m_1005: "Forward Side", m_1006: "Scroll Up", m_1007: "Scroll Down",
+    m_1001: "Left Click", m_1002: "Right Click", m_1003: "Middle Click", m_1004: "Back Side", m_1005: "Forward Side", m_1006: "Scroll Up", m_1007: "Scroll Down", m_1008: "Scroll Left", m_1009: "Scroll Right",
     m_clicks: "Clicks", m_scrolls: "Scrolls", m_left_ratio: "Left Ratio", m_in_clicks: "of clicks",
     times: "", today: "Today", keys_unit: "Keys"
   },
@@ -257,7 +257,7 @@ window.KT_I18N = {
     set_style_dir: "スタイル設定 (style/)", set_style_dir_d: "config.json・カスタムフォント・配列",
     btn_open_data: "data を開く", btn_open_style: "style を開く", btn_export: "書き出し",
     set_privacy: "プライバシーと省電力", set_privacy_d: "ポート未使用・移動追跡なし・閉窓時WebView破棄",
-    m_1001: "左クリック", m_1002: "右クリック", m_1003: "中クリック", m_1004: "戻るボタン", m_1005: "進むボタン", m_1006: "上スクロール", m_1007: "下スクロール",
+    m_1001: "左クリック", m_1002: "右クリック", m_1003: "中クリック", m_1004: "戻るボタン", m_1005: "進むボタン", m_1006: "上スクロール", m_1007: "下スクロール", m_1008: "左スクロール", m_1009: "右スクロール",
     m_clicks: "クリック", m_scrolls: "スクロール", m_left_ratio: "左比率", m_in_clicks: "クリック中",
     times: "回", today: "今日", keys_unit: "キー"
   },
@@ -320,7 +320,7 @@ window.KT_I18N = {
     set_style_dir: "스타일 폴더 (style/)", set_style_dir_d: "config.json·글꼴·레이아웃 저장",
     btn_open_data: "data 열기", btn_open_style: "style 열기", btn_export: "내보내기",
     set_privacy: "보안 및 저전력", set_privacy_d: "로컬 포트 없음 · 이동 추적 없음 · 닫으면 WebView 해제",
-    m_1001: "좌클릭", m_1002: "우클릭", m_1003: "중간 클릭", m_1004: "뒤로 버튼", m_1005: "앞으로 버튼", m_1006: "위로 스크롤", m_1007: "아래로 스크롤",
+    m_1001: "좌클릭", m_1002: "우클릭", m_1003: "중간 클릭", m_1004: "뒤로 버튼", m_1005: "앞으로 버튼", m_1006: "위로 스크롤", m_1007: "아래로 스크롤", m_1008: "왼쪽 스크롤", m_1009: "오른쪽 스크롤",
     m_clicks: "클릭", m_scrolls: "스크롤", m_left_ratio: "좌클릭 비율", m_in_clicks: "클릭 중",
     times: "회", today: "오늘", keys_unit: "키"
   },
@@ -383,7 +383,7 @@ window.KT_I18N = {
     set_style_dir: "Stilordner (style/)", set_style_dir_d: "config.json, Schriften & Layouts",
     btn_open_data: "data öffnen", btn_open_style: "style öffnen", btn_export: "Export",
     set_privacy: "Datenschutz & Energie", set_privacy_d: "Keine offenen Ports · Kein Maus-Polling · WebView wird beendet",
-    m_1001: "Linksklick", m_1002: "Rechtsklick", m_1003: "Mittelklick", m_1004: "Zurück", m_1005: "Vorwärts", m_1006: "Hochscrollen", m_1007: "Runterscrollen",
+    m_1001: "Linksklick", m_1002: "Rechtsklick", m_1003: "Mittelklick", m_1004: "Zurück", m_1005: "Vorwärts", m_1006: "Hochscrollen", m_1007: "Runterscrollen", m_1008: "Linksscrollen", m_1009: "Rechtsscrollen",
     m_clicks: "Klicks", m_scrolls: "Scrolls", m_left_ratio: "Links-Anteil", m_in_clicks: "der Klicks",
     times: "", today: "Heute", keys_unit: "Tasten"
   },
@@ -446,7 +446,7 @@ window.KT_I18N = {
     set_style_dir: "Dossier style (style/)", set_style_dir_d: "config.json, polices & dispositions",
     btn_open_data: "Ouvrir data", btn_open_style: "Ouvrir style", btn_export: "Exporter",
     set_privacy: "Confidentialité & Énergie", set_privacy_d: "Zéro port local · Zéro suivi mouvement · WebView détruit",
-    m_1001: "Clic gauche", m_1002: "Clic droit", m_1003: "Clic milieu", m_1004: "Précédent", m_1005: "Suivant", m_1006: "Molette haut", m_1007: "Molette bas",
+    m_1001: "Clic gauche", m_1002: "Clic droit", m_1003: "Clic milieu", m_1004: "Précédent", m_1005: "Suivant", m_1006: "Molette haut", m_1007: "Molette bas", m_1008: "Défil. gauche", m_1009: "Défil. droit",
     m_clicks: "Clics", m_scrolls: "Molette", m_left_ratio: "Ratio gauche", m_in_clicks: "des clics",
     times: "", today: "Aujourd'hui", keys_unit: "Touches"
   },
@@ -509,7 +509,7 @@ window.KT_I18N = {
     set_style_dir: "Estilo (style/)", set_style_dir_d: "config.json, fuentes y diseños",
     btn_open_data: "Abrir data", btn_open_style: "Abrir style", btn_export: "Exportar",
     set_privacy: "Privacidad y Energía", set_privacy_d: "Cero puertos locales · Sin rastreo de movimiento · WebView liberado",
-    m_1001: "Clic Izq.", m_1002: "Clic Der.", m_1003: "Clic Central", m_1004: "Atrás", m_1005: "Adelante", m_1006: "Rueda Arriba", m_1007: "Rueda Abajo",
+    m_1001: "Clic Izq.", m_1002: "Clic Der.", m_1003: "Clic Central", m_1004: "Atrás", m_1005: "Adelante", m_1006: "Rueda Arriba", m_1007: "Rueda Abajo", m_1008: "Rueda Izq.", m_1009: "Rueda Der.",
     m_clicks: "Clics", m_scrolls: "Rueda", m_left_ratio: "Ratio Izq.", m_in_clicks: "de clics",
     times: "", today: "Hoy", keys_unit: "Teclas"
   }
