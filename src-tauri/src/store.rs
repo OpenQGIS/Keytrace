@@ -310,6 +310,10 @@ impl Store {
         if !style_path.exists() {
             let _ = write_json_atomic(&style_path, &style);
         }
+        // Ensure style/mice/ exists with the default ergonomic mouse SVG template
+        if let Some(style_dir) = style_path.parent() {
+            let _ = ensure_default_mouse_template(&style_dir.join("mice"), false);
+        }
 
         let store = Arc::new(Self {
             stats_path,
@@ -346,6 +350,10 @@ impl Store {
     /// Reserved directory for custom SVG mouse layouts (`style/mice/`).
     pub fn mice_dir(&self) -> PathBuf {
         self.style_dir().join("mice")
+    }
+
+    pub fn export_default_mouse(&self) -> Result<String, String> {
+        ensure_default_mouse_template(&self.mice_dir(), true)
     }
 
     pub fn add(self: &Arc<Self>, vk: u16) -> AddResult {
@@ -712,6 +720,35 @@ fn resolve_paths() -> (PathBuf, PathBuf) {
         base.join("data").join("stats.json"),
         base.join("style").join("config.json"),
     )
+}
+
+const DEFAULT_MOUSE_TEMPLATE_JSON: &str = r##"{
+  "id": "ergo-default",
+  "name": "5键人体工学鼠",
+  "viewBox": "0 0 112 168",
+  "svg": "<path class=\"mshell\" d=\"M22,48 C22,20 38,10 58,10 C78,10 94,20 94,48 L96,112 C96,144 79,158 58,158 C37,158 20,144 20,112 Z\"/><path class=\"mpart\" data-mvk=\"1001\" d=\"M24,48 C24,23 38,13 56,12 L56,22.25 A8,8 0 0,0 50,30 L50,54 A8,8 0 0,0 56,61.75 L56,66 L23,66 Z\"/><path class=\"mpart\" data-mvk=\"1002\" d=\"M60,12 C78,13 92,23 92,48 L93,66 L60,66 L60,61.75 A8,8 0 0,0 66,54 L66,30 A8,8 0 0,0 60,22.25 Z\"/><path class=\"mwheel-ind\" data-mvk=\"1006\" d=\"M52,32 L52,29 A6,6 0 0,1 64,29 L64,32 Z\"/><rect class=\"mwheel-ind\" data-mvk=\"1003\" x=\"52\" y=\"34\" width=\"12\" height=\"16\" rx=\"4\"/><path class=\"mwheel-ind\" data-mvk=\"1007\" d=\"M52,52 L64,52 L64,55 A6,6 0 0,1 52,55 Z\"/><rect class=\"mpart\" data-mvk=\"1005\" x=\"14\" y=\"68\" width=\"7\" height=\"19\" rx=\"3.5\"/><rect class=\"mpart\" data-mvk=\"1004\" x=\"14\" y=\"90\" width=\"7\" height=\"19\" rx=\"3.5\"/><text class=\"mlbl\" data-mlbl=\"1001\" x=\"39\" y=\"40\">L</text><text class=\"mval\" data-mval=\"1001\" x=\"39\" y=\"53\"></text><text class=\"mlbl\" data-mlbl=\"1002\" x=\"77\" y=\"40\">R</text><text class=\"mval\" data-mval=\"1002\" x=\"77\" y=\"53\"></text><text class=\"mlbl\" id=\"mousePalmPct\" x=\"58\" y=\"122\" style=\"font-size:8.5px;opacity:.72\"></text><rect id=\"mousePalmHit\" x=\"24\" y=\"72\" width=\"68\" height=\"78\" rx=\"28\" fill=\"transparent\" style=\"cursor:pointer\"><title>点击切换：总次数 / 百分比</title></rect><path d=\"M58,25 L55.5,29 L60.5,29 Z\" fill=\"var(--muted)\" style=\"pointer-events:none\"/><path d=\"M58,59 L55.5,55 L60.5,55 Z\" fill=\"var(--muted)\" style=\"pointer-events:none\"/>"
+}
+"##;
+
+const BASIC_MOUSE_TEMPLATE_JSON: &str = r##"{
+  "id": "basic-3",
+  "name": "3键通用鼠",
+  "viewBox": "0 0 112 168",
+  "svg": "<path class=\"mshell\" d=\"M22,48 C22,20 38,10 58,10 C78,10 94,20 94,48 L96,112 C96,144 79,158 58,158 C37,158 20,144 20,112 Z\"/><path class=\"mpart\" data-mvk=\"1001\" d=\"M24,48 C24,23 38,13 56,12 L56,22.25 A8,8 0 0,0 50,30 L50,54 A8,8 0 0,0 56,61.75 L56,66 L23,66 Z\"/><path class=\"mpart\" data-mvk=\"1002\" d=\"M60,12 C78,13 92,23 92,48 L93,66 L60,66 L60,61.75 A8,8 0 0,0 66,54 L66,30 A8,8 0 0,0 60,22.25 Z\"/><path class=\"mwheel-ind\" data-mvk=\"1006\" d=\"M52,32 L52,29 A6,6 0 0,1 64,29 L64,32 Z\"/><rect class=\"mwheel-ind\" data-mvk=\"1003\" x=\"52\" y=\"34\" width=\"12\" height=\"16\" rx=\"4\"/><path class=\"mwheel-ind\" data-mvk=\"1007\" d=\"M52,52 L64,52 L64,55 A6,6 0 0,1 52,55 Z\"/><text class=\"mlbl\" data-mlbl=\"1001\" x=\"39\" y=\"40\">L</text><text class=\"mval\" data-mval=\"1001\" x=\"39\" y=\"53\"></text><text class=\"mlbl\" data-mlbl=\"1002\" x=\"77\" y=\"40\">R</text><text class=\"mval\" data-mval=\"1002\" x=\"77\" y=\"53\"></text><text class=\"mlbl\" id=\"mousePalmPct\" x=\"58\" y=\"122\" style=\"font-size:8.5px;opacity:.72\"></text><rect id=\"mousePalmHit\" x=\"24\" y=\"72\" width=\"68\" height=\"78\" rx=\"28\" fill=\"transparent\" style=\"cursor:pointer\"><title>点击切换：总次数 / 百分比</title></rect><path d=\"M58,25 L55.5,29 L60.5,29 Z\" fill=\"var(--muted)\" style=\"pointer-events:none\"/><path d=\"M58,59 L55.5,55 L60.5,55 Z\" fill=\"var(--muted)\" style=\"pointer-events:none\"/>"
+}
+"##;
+
+pub fn ensure_default_mouse_template(mice_dir: &Path, overwrite: bool) -> Result<String, String> {
+    fs::create_dir_all(mice_dir).map_err(|e| e.to_string())?;
+    let target = mice_dir.join("ergo-default.json");
+    if overwrite || !target.exists() {
+        fs::write(&target, DEFAULT_MOUSE_TEMPLATE_JSON).map_err(|e| e.to_string())?;
+    }
+    let basic = mice_dir.join("basic-3.json");
+    if overwrite || !basic.exists() {
+        fs::write(&basic, BASIC_MOUSE_TEMPLATE_JSON).map_err(|e| e.to_string())?;
+    }
+    Ok(target.to_string_lossy().to_string())
 }
 
 #[cfg(test)]

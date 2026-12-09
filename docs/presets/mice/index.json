@@ -1,0 +1,65 @@
+[
+  {
+    "id": "ergo-default",
+    "name": "5键人体工学鼠（带侧键）",
+    "model": "Keytrace Built-in · 5-Button + Wheel",
+    "author": "Keytrace",
+    "tags": ["内置", "人体工学", "5键"],
+    "hotspots": 7,
+    "file": "ergo-default.json"
+  },
+  {
+    "id": "basic-3",
+    "name": "3键通用鼠标（无侧键）",
+    "model": "Keytrace Built-in · 3-Button + Wheel",
+    "author": "Keytrace",
+    "tags": ["内置", "通用", "3键"],
+    "hotspots": 5,
+    "file": "basic-3.json"
+  },
+  {
+    "id": "logitech-m500s",
+    "name": "Logitech M500s（罗技有线工学鼠）",
+    "model": "Logitech M500s · 5-Button + Hyper-Fast Wheel",
+    "author": "OpenQGIS",
+    "tags": ["罗技", "人体工学", "5键", "社区扩展"],
+    "hotspots": 7,
+    "file": "logitech-m500s.json"
+  },
+  {
+    "id": "logitech-mx-ergo",
+    "name": "Logitech MX Ergo（罗技轨迹球）",
+    "model": "Logitech MX Ergo · Thumb Trackball",
+    "author": "OpenQGIS",
+    "tags": ["罗技", "轨迹球", "人体工学", "社区扩展"],
+    "hotspots": 8,
+    "file": "logitech-mx-ergo.json"
+  },
+  {
+    "id": "logitech-mx-vertical",
+    "name": "Logitech MX Vertical（罗技垂直鼠）",
+    "model": "Logitech MX Vertical · 57° Ergonomic",
+    "author": "OpenQGIS",
+    "tags": ["罗技", "垂直鼠", "人体工学", "5键", "社区扩展"],
+    "hotspots": 7,
+    "file": "logitech-mx-vertical.json"
+  },
+  {
+    "id": "logitech-mx-master-4",
+    "name": "Logitech MX Master 4（罗技大师）",
+    "model": "Logitech MX Master 4 · MagSpeed + Thumb Wheel",
+    "author": "OpenQGIS",
+    "tags": ["罗技", "人体工学", "5键", "社区扩展"],
+    "hotspots": 7,
+    "file": "logitech-mx-master-4.json"
+  },
+  {
+    "id": "ergo-trackball",
+    "name": "拇指轨迹球鼠标",
+    "model": "Thumb Trackball · 5-Button + Ball",
+    "author": "Keytrace",
+    "tags": ["轨迹球", "人体工学", "社区扩展"],
+    "hotspots": 8,
+    "file": "ergo-trackball.json"
+  }
+]

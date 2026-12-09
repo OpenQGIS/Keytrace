@@ -412,6 +412,35 @@ const calLevelColor = lvl => lvl === 0 ? "var(--empty)" : heat([0, .14, .42, .72
 /* ---------- helpers ---------- */
 const fmt = n => Number(n || 0).toLocaleString("en-US");
 const shortFmt = n => n >= 10000 ? (n / 1000).toFixed(0) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n);
+const isPrivacyFull = () => state.privacy === "full";
+const isPrivacyActive = () => state.privacy === "half" || state.privacy === "full";
+const pfmt = n => isPrivacyFull() ? "•••" : fmt(n);
+const pshort = n => isPrivacyFull() ? "•••" : shortFmt(n);
+
+const TOP_DIGIT_VKS = [48, 49, 50, 51, 52, 53, 54, 55, 56, 57];
+const NUM_DIGIT_VKS = [96, 97, 98, 99, 100, 101, 102, 103, 104, 105];
+const isTopDigitVk = vk => vk >= 48 && vk <= 57;
+const isNumDigitVk = vk => vk >= 96 && vk <= 105;
+const isDigitVk = vk => isTopDigitVk(vk) || isNumDigitVk(vk);
+function isDigitKeyDef(k) {
+  if (!k) return false;
+  if (Array.isArray(k.vks) && k.vks.length) return k.vks.some(v => isDigitVk(Number(v)));
+  return k.vk != null && isDigitVk(Number(k.vk));
+}
+function digitZoneAvg(keys, vks) {
+  let sum = 0;
+  for (const vk of vks) sum += Number(keys[vk] || 0);
+  return sum > 0 ? sum / vks.length : 0;
+}
+function displayKeyCount(k, keys, topAvg, numAvg) {
+  if (!isDigitKeyDef(k)) return keyHeatCount(k, keys);
+  if (state.privacy === "full") return 0;
+  if (state.privacy === "half") {
+    const vk = Array.isArray(k.vks) && k.vks.length ? Number(k.vks[0]) : Number(k.vk);
+    return isNumDigitVk(vk) ? numAvg : topAvg;
+  }
+  return keyHeatCount(k, keys);
+}
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parseIso = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const WD = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -444,10 +473,12 @@ const state = {
   hourScope: "today", // "today" | "all"
   rankScope: "key", // "key" | "mouse"
   layout: safeGet("kt.layout", "68"),
+  mouseLayout: safeGet("kt.mouseLayout", "default"),
   lang: safeGet("kt.lang", "auto"),
   font: safeGet("kt.font", "misans"),
   customFonts: [],
   customLayoutIds: [],
+  customMouseIds: [],
   theme: safeGet("kt.theme", "auto"),
   palette: safeGet("kt.palette", "lime"),
   customColor: safeGet("kt.customColor", "#80CC28"),
@@ -455,6 +486,11 @@ const state = {
   sensitivity: safeGet("kt.sensitivity", "normal"),
   keyStyle: safeGet("kt.keyStyle", "auto"),
   showCounts: safeGet("kt.showCounts", "false") === "true",
+  privacy: (() => {
+    const v = safeGet("kt.privacy", "off");
+    if (v === "off" || v === "half" || v === "full") return v;
+    return v === "1" ? "full" : "off";
+  })(),
   trackMouse: safeGet("kt.trackMouse", "true") === "true",
   autoCheckUpdate: safeGet("kt.autoCheckUpdate", "false") === "true",
   appVersion: "0.1.5",
@@ -508,7 +544,6 @@ function switchTab(tab) {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + tab));
   $("heatRangeSeg").classList.toggle("hide", tab !== "heat");
   $("countsBtn").classList.toggle("hide", tab !== "heat");
-  $("picker").classList.toggle("hide", tab !== "heat");
   $("trendUnitSeg").classList.toggle("hide", tab !== "trend");
   if ($("trendNav")) {
     $("trendNav").classList.toggle("hide", tab !== "trend");
@@ -517,7 +552,7 @@ function switchTab(tab) {
   $("trendViewSeg").classList.toggle("hide", tab !== "trend" || !state.trackMouse);
   $("quickPal").classList.toggle("hide", tab === "settings");
   hideTip();
-  if (tab === "heat") { sizeBoard(); paintHeat(); }
+  if (tab === "heat") { sizeBoard(); paintHeat(); animateBoardIn($("board")); animateBoardIn($("mouseWrap")); }
   if (tab === "trend") paintTrends();
   if (tab === "osd") { loadOsdMonitors(); renderOsdPreview(); }
   if (tab === "settings") renderSettingsPreview();
@@ -721,6 +756,7 @@ function applyAppearance() {
   $("autoUpdateSwitch").classList.toggle("on", state.autoCheckUpdate);
   $("board").classList.toggle("show-counts", state.showCounts);
   $("mouseWrap").classList.toggle("show-counts", state.showCounts);
+  syncPrivacyUI();
   const effView = state.trackMouse ? state.heatView : "kb";
   $("heatViewSeg").classList.toggle("hide", !state.trackMouse);
   $("trendViewSeg").classList.toggle("hide", state.tab !== "trend" || !state.trackMouse);
@@ -729,6 +765,8 @@ function applyAppearance() {
   document.querySelectorAll("#trendViewSeg button").forEach(b => b.classList.toggle("on", b.dataset.val === effTrendView));
   $("kbTitle").textContent = effView === "mouse" ? t("title_mouse") : effView === "both" ? t("title_both") : t("title_kb");
   $("boardWrap").classList.toggle("hide", effView === "mouse");
+  $("picker").classList.toggle("hide", effView === "mouse");
+  if ($("mousePicker")) $("mousePicker").classList.toggle("hide", effView === "kb");
   $("mouseWrap").classList.toggle("hide", effView === "kb");
   $("mouseWrap").classList.toggle("solo", effView === "mouse");
   $("mTotalStat").classList.toggle("hide", !state.trackMouse);
@@ -752,9 +790,7 @@ function renderSettingsPreview() {
   const layDef = LAYOUTS[state.layout];
   if (!layDef) return;
   const lay = parseLayout(layDef);
-  if ($("settingsPreviewMeta")) {
-    $("settingsPreviewMeta").textContent = `${layDef.name || state.layout} · 今日热力`;
-  }
+  const mDef = (typeof MOUSE_LAYOUTS !== "undefined" && (MOUSE_LAYOUTS[state.mouseLayout] || MOUSE_LAYOUTS.default)) || null;
 
   const todayBucket = state.days[state.today];
   const todayKeys = (todayBucket && todayBucket.keys) || {};
@@ -770,6 +806,9 @@ function renderSettingsPreview() {
     kMax = 100;
   }
   const scale = Math.max(kMax, 10);
+
+  const topDigitAvg = useReal ? digitZoneAvg(todayKeys, TOP_DIGIT_VKS) : 42;
+  const numDigitAvg = useReal ? digitZoneAvg(todayKeys, NUM_DIGIT_VKS) : 34;
 
   const escXml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const parts = lay.keys.map((k, idx) => {
@@ -787,9 +826,12 @@ function renderSettingsPreview() {
       const txt = custom || k.id;
       return `<g${tf}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="var(--plate)" stroke="var(--border-strong)" stroke-width="1"/><text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="var(--ink-2)" font-size="8.5" font-weight="700" letter-spacing="1" font-family="var(--sans)">${escXml(txt)}</text></g>`;
     }
+    const isDig = isDigitKeyDef(k);
     const c = useReal
-      ? keyHeatCount(k, todayKeys)
-      : (hasBoundVk(k) ? ([18, 65, 92, 34, 80, 12, 48, 0, 72, 26][(idx * 7 + 3) % 10]) : 0);
+      ? displayKeyCount(k, todayKeys, topDigitAvg, numDigitAvg)
+      : (isDig
+          ? (state.privacy === "full" ? 0 : state.privacy === "half" ? (isNumDigitVk(k.vk) ? numDigitAvg : topDigitAvg) : ([18, 65, 92, 34, 80, 12, 48, 0, 72, 26][(idx * 7 + 3) % 10]))
+          : (hasBoundVk(k) ? ([18, 65, 92, 34, 80, 12, 48, 0, 72, 26][(idx * 7 + 3) % 10]) : 0));
     const t = c ? Math.pow(c / scale, gamma) : 0;
     const fill = c ? heat(t) : "var(--empty)";
     const tc = !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : "var(--ink)";
@@ -810,10 +852,12 @@ function renderSettingsPreview() {
     }
     const txt = custom || (k.id === "Space" ? "" : (label(k.id) || ""));
     const fs = txt.length > 5 ? 8 : txt.length > 3 ? 9 : txt.length > 1 ? 10.5 : 13;
-    const cntHtml = state.showCounts && c > 0
+    const hideMiniCnt = isPrivacyFull() || (state.privacy === "half" && isDig);
+    const showMiniCnt = state.showCounts && !hideMiniCnt && c > 0;
+    const cntHtml = showMiniCnt
       ? `<text x="${(x + 4).toFixed(1)}" y="${(y + 11).toFixed(1)}" fill="${tc}" opacity="0.82" font-size="8.5" font-weight="700" font-family="var(--sans)">${shortFmt(c)}</text>`
       : "";
-    const lblY = state.showCounts && c > 0 ? y + h * 0.64 : y + h * 0.56;
+    const lblY = showMiniCnt ? y + h * 0.64 : y + h * 0.56;
     let lblHtml = "";
     if (custom) {
       lblHtml = sanitizeCustomSvg(custom, 13, { cx, cy: lblY, color: tc })
@@ -832,6 +876,45 @@ function renderSettingsPreview() {
 
   const vw = (lay.W * U).toFixed(1), vh = (lay.H * U).toFixed(1);
   kbEl.innerHTML = `<svg viewBox="0 0 ${vw} ${vh}" aria-label="当前键盘配列今日热力预览">${parts}</svg>`;
+
+  const mEl = $("settingsMiniMouse");
+  const mStage = $("settingsMouseStage");
+  if (mEl) {
+    if (mStage) mStage.classList.toggle("off", !state.trackMouse);
+    mEl.classList.toggle("show-counts", !!state.showCounts && !isPrivacyFull());
+    if (mDef) {
+      const safeInner = String(mDef.svg || "")
+        .replace(/\sid\s*=\s*["']mousePalmPct["']/g, ' data-mpalm="1"')
+        .replace(/\sid\s*=\s*["']mousePalmHit["']/g, "");
+      mEl.innerHTML = `<svg class="mouse-svg" viewBox="${mDef.viewBox || "0 0 112 168"}" aria-label="当前鼠标配列今日热力预览">${safeInner}</svg>`;
+      const todayMouse = (todayBucket && todayBucket.mouse) || {};
+      const hasRealMouse = Number(todayBucket?.mouse_total || 0) > 0;
+      const demoMouse = { 1001: 420, 1002: 110, 1003: 32, 1004: 45, 1005: 28, 1006: 165, 1007: 190 };
+      const mSrc = hasRealMouse ? todayMouse : demoMouse;
+      let mMax = 0, mSum = 0;
+      for (const v of Object.values(mSrc)) { const n = Number(v || 0); mMax = Math.max(mMax, n); mSum += n; }
+      const mScale = Math.max(mMax, 20);
+      mEl.querySelectorAll("[data-mvk]").forEach(part => {
+        const mvk = part.dataset.mvk;
+        const c = Number(mSrc[mvk] || 0);
+        const t = c ? Math.pow(c / mScale, gamma) : 0;
+        part.style.setProperty("--c", c ? heat(t) : "var(--empty)");
+        const tc = !c ? "var(--muted)" : t > .56 ? "#FFF8F2" : "var(--ink)";
+        const lbl = mEl.querySelector(`[data-mlbl="${mvk}"]`);
+        const val = mEl.querySelector(`[data-mval="${mvk}"]`);
+        if (lbl) lbl.style.setProperty("--tc", tc);
+        if (val) {
+          val.style.setProperty("--tc", tc);
+          val.textContent = (!isPrivacyFull() && c) ? shortFmt(c) : "";
+          val.classList.toggle("has-c", !isPrivacyFull() && c > 0 && state.showCounts);
+        }
+      });
+      const palm = mEl.querySelector("[data-mpalm]");
+      if (palm) palm.textContent = (!isPrivacyFull() && mSum) ? shortFmt(mSum) : "";
+    } else {
+      mEl.innerHTML = "";
+    }
+  }
 }
 function savePrefs(patch) {
   Object.assign(state, patch);
@@ -873,15 +956,58 @@ $("fontSelect").onchange = e => savePrefs({ font: e.target.value });
 $("openFontsBtn").onclick = () => { if (hasTauri()) invoke("open_fonts_folder").catch(() => {}); };
 $("reloadFontsBtn").onclick = () => refreshCustomFonts();
 const STUDIO_URL = "https://openqgis.github.io/Keytrace/presets.html";
-const openStudio = () => {
-  if (hasTauri()) invoke("open_release_page", { url: STUDIO_URL }).catch(() => {});
-  else window.open(STUDIO_URL, "_blank", "noopener");
+const MOUSE_STUDIO_URL = "https://openqgis.github.io/Keytrace/presets.html?type=mouse";
+const openUrlExternal = url => {
+  if (hasTauri()) invoke("open_release_page", { url }).catch(() => {});
+  else window.open(url, "_blank", "noopener");
 };
+const openStudio = () => openUrlExternal(STUDIO_URL);
+const openMouseStudio = () => openUrlExternal(MOUSE_STUDIO_URL);
 $("openStudioBtn").onclick = openStudio;
-$("impStudioBtn").onclick = openStudio;
+if ($("openMouseStudioBtn")) $("openMouseStudioBtn").onclick = openMouseStudio;
+$("impStudioBtn").onclick = () => (impMode === "mouse" ? openMouseStudio() : openStudio());
 $("openLayoutsBtn").onclick = () => { if (hasTauri()) invoke("open_layouts_folder").catch(() => {}); };
-$("exportTplBtn").onclick = () => { if (hasTauri()) invoke("export_layout_template").then(() => refreshCustomLayouts()).catch(() => {}); };
 $("reloadLayoutsBtn").onclick = () => refreshCustomLayouts();
+if ($("openMiceBtn")) $("openMiceBtn").onclick = () => { if (hasTauri()) invoke("open_mice_folder").catch(() => {}); };
+if ($("reloadMiceBtn")) $("reloadMiceBtn").onclick = () => refreshCustomMice();
+
+function syncPrivacyUI() {
+  const mode = state.privacy || "off";
+  document.body.classList.toggle("privacy-half", mode === "half");
+  document.body.classList.toggle("privacy-full", mode === "full");
+  const btn = $("privacyBtn");
+  if (btn) {
+    btn.dataset.privacy = mode;
+    btn.classList.toggle("priv-half", mode === "half");
+    btn.classList.toggle("priv-full", mode === "full");
+    btn.title = mode === "half"
+      ? "半隐私模式：数字区频次均摊并隐藏角标（点击切换为全隐私）"
+      : mode === "full"
+        ? "全隐私模式：隐藏数字区热力与全部统计数字（点击关闭）"
+        : "隐私模式已关闭（点击切换为半隐私：数字区均摊热力）";
+  }
+  if ($("countsBtn")) {
+    $("countsBtn").title = mode === "full"
+      ? "全隐私模式下已隐藏所有数字（退出全隐私后自动恢复）"
+      : "在键帽和鼠标上直接显示具体次数";
+  }
+}
+if ($("privacyBtn")) {
+  $("privacyBtn").onclick = () => {
+    const order = ["off", "half", "full"];
+    state.privacy = order[(order.indexOf(state.privacy) + 1) % order.length];
+    safeSet("kt.privacy", state.privacy);
+    if (isPrivacyActive() && state.key && isDigitVk(VK[state.key])) {
+      state.key = null;
+    }
+    syncPrivacyUI();
+    hideTip();
+    state._skipOverviewAnim = true;
+    paintAll();
+    renderSettingsPreview();
+    state._skipOverviewAnim = false;
+  };
+}
 
 $("countsBtn").onclick = () => savePrefs({ showCounts: !state.showCounts });
 $("setCountsSwitch").onclick = () => savePrefs({ showCounts: !state.showCounts });
@@ -891,7 +1017,7 @@ $("themeSeg").onclick = e => { const b = e.target.closest("button"); if (b) save
 $("paletteGroup").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.pal) savePrefs({ palette: b.dataset.pal }); };
 $("customColorInput").oninput = e => savePrefs({ palette: "custom", customColor: e.target.value });
 const quickPal = $("quickPal");
-$("quickPalBtn").onclick = e => { e.stopPropagation(); picker.classList.remove("open"); quickPal.classList.toggle("open"); };
+$("quickPalBtn").onclick = e => { e.stopPropagation(); picker.classList.remove("open"); if (mousePicker) mousePicker.classList.remove("open"); quickPal.classList.toggle("open"); };
 $("quickPalMenu").onclick = e => e.stopPropagation();
 $("quickPalGroup").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.pal) savePrefs({ palette: b.dataset.pal }); };
 $("quickCustomColor").oninput = e => savePrefs({ palette: "custom", customColor: e.target.value });
@@ -900,14 +1026,13 @@ $("radiusSeg").onclick = e => { const b = e.target.closest("button"); if (b) sav
 $("sensSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ sensitivity: b.dataset.val }); };
 $("keyStyleSeg").onclick = e => { const b = e.target.closest("button"); if (b) savePrefs({ keyStyle: b.dataset.val }); };
 $("permBtn").onclick = () => { if (hasTauri()) invoke("open_mac_permission_settings").catch(() => {}); };
-if ($("mousePalmHit")) {
-  $("mousePalmHit").onclick = () => {
-    const isSolo = state.trackMouse && state.heatView === "mouse";
-    const curPct = state.mouseValMode ? state.mouseValMode === "pct" : isSolo;
-    state.mouseValMode = curPct ? "count" : "pct";
-    renderAll();
-  };
-}
+$("mouseBody").addEventListener("click", e => {
+  if (!e.target.closest("#mousePalmHit")) return;
+  const isSolo = state.trackMouse && state.heatView === "mouse";
+  const curPct = state.mouseValMode ? state.mouseValMode === "pct" : isSolo;
+  state.mouseValMode = curPct ? "count" : "pct";
+  paintBoard();
+});
 $("autostartSwitch").onclick = () => {
   if (!hasTauri()) return;
   invoke("set_autostart", { enabled: !state.autostart }).then(on => {
@@ -1075,8 +1200,8 @@ if ($("mergeDataBtn") && $("mergeDataInput")) {
           state.days = data.days || {};
           buildCalendar();
           state._skipOverviewAnim = true;
-      paintAll();
-      state._skipOverviewAnim = false;
+          paintAll();
+          state._skipOverviewAnim = false;
           showMergeMsg(`合并成功：新增 ${res.added_days} 天，累加 ${res.merged_days} 天（+${fmt(res.added_keys)} 键 / +${fmt(res.added_mouse)} 鼠标）`, false);
         } else {
           const parsed = JSON.parse(content);
@@ -1115,8 +1240,8 @@ if ($("mergeDataBtn") && $("mergeDataInput")) {
           }
           buildCalendar();
           state._skipOverviewAnim = true;
-      paintAll();
-      state._skipOverviewAnim = false;
+          paintAll();
+          state._skipOverviewAnim = false;
           showMergeMsg(`合并成功（预览模式）：新增 ${addedDays} 天，累加 ${mergedDays} 天（+${fmt(addedKeys)} 键 / +${fmt(addedMouse)} 鼠标）`, false);
         }
       } catch (err) {
@@ -1127,29 +1252,246 @@ if ($("mergeDataBtn") && $("mergeDataInput")) {
   };
 }
 
-/* ---------- layout picker & import modal ---------- */
+/* ---------- layout picker & mouse picker & import modal ---------- */
+const BUILTIN_MOUSE = {
+  id: "default",
+  name: "5键人体工学鼠",
+  viewBox: $("mouseBody") ? ($("mouseBody").getAttribute("viewBox") || "0 0 112 168") : "0 0 112 168",
+  svg: $("mouseBody") ? $("mouseBody").innerHTML : ""
+};
+const BUILTIN_BASIC_MOUSE = {
+  id: "basic-3",
+  name: "3键通用鼠",
+  viewBox: "0 0 112 168",
+  svg: BUILTIN_MOUSE.svg
+    .replace(/<rect[^>]*data-mvk="1005"[^>]*\/?>/gi, "")
+    .replace(/<rect[^>]*data-mvk="1004"[^>]*\/?>/gi, "")
+};
+const MOUSE_LAYOUTS = { default: BUILTIN_MOUSE, "basic-3": BUILTIN_BASIC_MOUSE };
+const MOUSE_ORDER = ["default", "basic-3"];
+
+function sanitizeMouseSvgFragment(raw) {
+  return String(raw || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+    .replace(/<metadata[\s\S]*?<\/metadata>/gi, "")
+    .replace(/<sodipodi:namedview[\s\S]*?(?:\/>|<\/sodipodi:namedview>)/gi, "")
+    .replace(/<defs[\s\S]*?(?:\/>|<\/defs>)/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+}
+const MOUSE_ID_MAP = {
+  left: [1001, "mpart"], lmb: [1001, "mpart"], "btn-left": [1001, "mpart"], button0: [1001, "mpart"],
+  right: [1002, "mpart"], rmb: [1002, "mpart"], "btn-right": [1002, "mpart"], button1: [1002, "mpart"],
+  middle: [1003, "mwheel-ind"], mmb: [1003, "mwheel-ind"], "wheel-click": [1003, "mwheel-ind"], button2: [1003, "mwheel-ind"],
+  back: [1004, "mpart"], "side-back": [1004, "mpart"], x1: [1004, "mpart"], button3: [1004, "mpart"],
+  forward: [1005, "mpart"], "side-forward": [1005, "mpart"], x2: [1005, "mpart"], button4: [1005, "mpart"],
+  "wheel-up": [1006, "mwheel-ind"], "scroll-up": [1006, "mwheel-ind"], up: [1006, "mwheel-ind"],
+  "wheel-down": [1007, "mwheel-ind"], "scroll-down": [1007, "mwheel-ind"], down: [1007, "mwheel-ind"],
+  "wheel-left": [1008, "mwheel-ind"], "tilt-left": [1008, "mwheel-ind"],
+  "wheel-right": [1009, "mwheel-ind"], "tilt-right": [1009, "mwheel-ind"],
+  trackball: [1010, "mpart"], ball: [1010, "mpart"]
+};
+function autoBindMouseSvg(svgRoot) {
+  if (!svgRoot) return;
+  svgRoot.querySelectorAll("path,rect,circle,ellipse,polygon").forEach(el => {
+    if (el.id === "mousePalmHit" || el.hasAttribute("data-mvk")) return;
+    const rawName = (el.getAttribute("inkscape:label") || el.id || "").trim().toLowerCase().replace(/^#/, "");
+    if (!rawName) return;
+    const base = rawName.replace(/[-_]\d+$/, "");
+    const hit = MOUSE_ID_MAP[rawName] || MOUSE_ID_MAP[base];
+    const stripPaint = () => {
+      el.removeAttribute("fill"); el.removeAttribute("stroke");
+      el.style.removeProperty("fill"); el.style.removeProperty("stroke"); el.style.removeProperty("stroke-width");
+    };
+    if (hit) {
+      el.setAttribute("data-mvk", String(hit[0]));
+      el.classList.remove("mshell", "mpart", "mwheel-ind");
+      el.classList.add(hit[1]);
+      stripPaint();
+      return;
+    }
+    const vkM = rawName.match(/^vk[-_](\d+)$/);
+    if (vkM) {
+      el.setAttribute("data-mvk", vkM[1]);
+      el.classList.remove("mshell", "mwheel-ind");
+      el.classList.add("mpart");
+      stripPaint();
+      return;
+    }
+    if (/^(grip|rubber|side-grip)/.test(base)) {
+      el.classList.add("mgrip");
+      stripPaint();
+    } else if (/^(middleside|wheel-side)/.test(base)) {
+      stripPaint();
+      el.setAttribute("fill", "var(--card)");
+      el.setAttribute("stroke", "none");
+      el.style.pointerEvents = "none";
+    } else if (/^(line|crease|divider)/.test(base) || (el.getAttribute("fill") === "none" || /fill\s*:\s*none/i.test(el.getAttribute("style") || ""))) {
+      el.setAttribute("fill", "none");
+      el.style.pointerEvents = "none";
+    } else if (/^(shell|body|palm|trim|base|mousebg|mousefirst)/.test(base)) {
+      el.classList.add("mshell");
+      stripPaint();
+    } else if (/^(dpi|mode|dummy|deco-btn|function|hwheel)/.test(base)) {
+      el.classList.add("mpart");
+      stripPaint();
+    } else if (/^(arrow|icon)/.test(base)) {
+      stripPaint();
+      el.setAttribute("fill", "var(--muted)");
+      el.style.pointerEvents = "none";
+    } else if (/^(highlight|shine|gloss|led)/.test(base)) {
+      el.style.pointerEvents = "none";
+    }
+  });
+}
+function applyMouseLayout(id) {
+  const def = MOUSE_LAYOUTS[id] || MOUSE_LAYOUTS.default;
+  state.mouseLayout = def.id;
+  const svg = $("mouseBody");
+  if (svg) {
+    svg.setAttribute("viewBox", def.viewBox || "0 0 112 168");
+    svg.innerHTML = def.svg;
+    autoBindMouseSvg(svg);
+  }
+  renderMouseMenu();
+  paintBoard();
+  animateBoardIn($("mouseBody"));
+  renderSettingsPreview();
+}
+function renderMouseMenu() {
+  if ($("mouseMenu")) {
+    $("mouseMenu").innerHTML = MOUSE_ORDER.map(id => {
+      const m = MOUSE_LAYOUTS[id];
+      const nm = m ? m.name : id;
+      return `<button data-id="${id}" class="${id === state.mouseLayout ? "on" : ""}">${nm}</button>`;
+    }).join("")
+      + `<button data-action="import-mouse" style="justify-content:center;border-top:1px solid var(--border);margin-top:3px;padding-top:7px;color:var(--accent-deep)">+ ${t("btn_import_layout")}</button>`;
+  }
+  if ($("mouseLayoutName")) {
+    const cur = MOUSE_LAYOUTS[state.mouseLayout] || MOUSE_LAYOUTS.default;
+    $("mouseLayoutName").textContent = cur ? cur.name : "人体工学鼠";
+  }
+  if ($("setMouseSel")) {
+    $("setMouseSel").innerHTML = MOUSE_ORDER.map(id => {
+      const m = MOUSE_LAYOUTS[id];
+      const nm = m ? m.name : id;
+      return `<option value="${id}">${nm}</option>`;
+    }).join("");
+    $("setMouseSel").value = state.mouseLayout;
+  }
+}
+async function refreshCustomMice() {
+  for (const id of state.customMouseIds) {
+    delete MOUSE_LAYOUTS[id];
+    const idx = MOUSE_ORDER.indexOf(id);
+    if (idx >= 0) MOUSE_ORDER.splice(idx, 1);
+  }
+  state.customMouseIds = [];
+  if (hasTauri()) {
+    try {
+      const items = await invoke("list_custom_mice");
+      for (const [stem, content] of (items || [])) {
+        const trimmed = String(content || "").trim();
+        if (!trimmed) continue;
+        let id = stem, name = stem, viewBox = "0 0 112 168", svg = "";
+        if (trimmed.startsWith("{")) {
+          try {
+            const obj = JSON.parse(trimmed);
+            if (!obj || typeof obj.svg !== "string") continue;
+            id = String(obj.id || stem).trim() || stem;
+            name = String(obj.name || id).trim();
+            viewBox = String(obj.viewBox || "0 0 112 168");
+            svg = sanitizeMouseSvgFragment(obj.svg);
+          } catch { continue; }
+        } else if (/<svg[\s>]/i.test(trimmed)) {
+          const vbM = trimmed.match(/viewBox\s*=\s*["']([^"']+)["']/i);
+          if (vbM) viewBox = vbM[1];
+          const innerM = trimmed.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
+          svg = sanitizeMouseSvgFragment(innerM ? innerM[1] : trimmed);
+        } else {
+          continue;
+        }
+        if (id === "ergo-default" || id === "basic-3") continue;
+        MOUSE_LAYOUTS[id] = { id, name, viewBox, svg };
+        if (!MOUSE_ORDER.includes(id)) MOUSE_ORDER.push(id);
+        state.customMouseIds.push(id);
+      }
+    } catch {}
+  }
+  if (!MOUSE_LAYOUTS[state.mouseLayout]) state.mouseLayout = "default";
+  applyMouseLayout(state.mouseLayout);
+}
+
 const picker = $("picker");
-$("pickerBtn").onclick = e => { e.stopPropagation(); quickPal.classList.remove("open"); picker.classList.toggle("open"); };
-document.addEventListener("click", () => { picker.classList.remove("open"); quickPal.classList.remove("open"); });
+const mousePicker = $("mousePicker");
+$("pickerBtn").onclick = e => { e.stopPropagation(); quickPal.classList.remove("open"); if (mousePicker) mousePicker.classList.remove("open"); picker.classList.toggle("open"); };
+if ($("mousePickerBtn")) {
+  $("mousePickerBtn").onclick = e => { e.stopPropagation(); picker.classList.remove("open"); quickPal.classList.remove("open"); mousePicker.classList.toggle("open"); };
+}
+if ($("mouseMenu")) {
+  $("mouseMenu").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.action === "import-mouse") { mousePicker.classList.remove("open"); openImportModal("mouse"); return; }
+    const id = b.dataset.id;
+    mousePicker.classList.remove("open");
+    safeSet("kt.mouseLayout", id);
+    if (hasTauri()) invoke("set_mouse_layout", { layout: id }).catch(() => {});
+    applyMouseLayout(id);
+  };
+}
+if ($("setMouseSel")) {
+  $("setMouseSel").onchange = e => {
+    const id = e.target.value;
+    safeSet("kt.mouseLayout", id);
+    if (hasTauri()) invoke("set_mouse_layout", { layout: id }).catch(() => {});
+    applyMouseLayout(id);
+  };
+}
+document.addEventListener("click", () => { picker.classList.remove("open"); if (mousePicker) mousePicker.classList.remove("open"); quickPal.classList.remove("open"); });
 function renderMenu() {
   $("menu").innerHTML = ORDER.map(id => `<button data-id="${id}" class="${id === state.layout ? "on" : ""}">${layoutTitle(id)}</button>`).join("")
     + `<button data-action="import" style="grid-column:1/-1;justify-content:center;border-top:1px solid var(--border);margin-top:3px;padding-top:7px;color:var(--accent-deep)">+ ${t("btn_import_layout")}</button>`;
   $("layoutName").textContent = layoutTitle(state.layout);
+  if ($("setLayoutSel")) {
+    $("setLayoutSel").innerHTML = ORDER.map(id => `<option value="${id}">${layoutTitle(id)}</option>`).join("");
+    $("setLayoutSel").value = state.layout;
+  }
 }
+function selectKbLayout(id) {
+  if (!id || !LAYOUTS[id]) return;
+  state.layout = id; safeSet("kt.layout", state.layout);
+  if (hasTauri()) invoke("set_layout", { layout: state.layout }).catch(() => {});
+  if (state.key && !parseLayout(LAYOUTS[state.layout]).keys.some(k => k.id === state.key)) state.key = null;
+  renderMenu(); buildBoard(); paintHeat(); renderSettingsPreview();
+}
+if ($("setLayoutSel")) $("setLayoutSel").onchange = e => selectKbLayout(e.target.value);
 $("menu").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.action === "import") { picker.classList.remove("open"); openImportModal(); return; }
-  state.layout = b.dataset.id; safeSet("kt.layout", state.layout);
-  if (hasTauri()) invoke("set_layout", { layout: state.layout }).catch(() => {});
-  if (state.key && !parseLayout(LAYOUTS[state.layout]).keys.some(k => k.id === state.key)) state.key = null;
-  renderMenu(); buildBoard(); paintHeat();
+  picker.classList.remove("open");
+  selectKbLayout(b.dataset.id);
 };
 
+let impMode = "kb";
 let impNameManual = false;
 function autoFillImportName() {
   if (impNameManual && $("impName").value.trim()) return;
   const raw = $("impJson").value.trim();
   if (!raw) return;
+  if (impMode === "mouse") {
+    if (raw.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.name === "string" && parsed.name.trim()) $("impName").value = parsed.name.trim();
+        $("impErr").textContent = "";
+      } catch {}
+    } else if (raw.startsWith("<svg")) {
+      if (!$("impName").value.trim()) $("impName").value = "自定义鼠标";
+      $("impErr").textContent = "";
+    }
+    return;
+  }
   try {
     const parsed = JSON.parse(raw);
     const metaName = Array.isArray(parsed) && parsed[0] && !Array.isArray(parsed[0]) && parsed[0].name ? String(parsed[0].name).trim() : "";
@@ -1163,16 +1505,22 @@ function autoFillImportName() {
     $("impErr").textContent = "";
   } catch {}
 }
-function openImportModal() {
+function openImportModal(mode = "kb") {
+  impMode = mode === "mouse" ? "mouse" : "kb";
   impNameManual = false;
   $("impErr").textContent = "";
   $("impName").value = "";
   $("impJson").value = "";
+  const titleEl = $("importModal") && $("importModal").querySelector(".modal-title");
+  const hintEl = $("importModal") && $("importModal").querySelector(".fdesc");
+  if (titleEl) titleEl.textContent = impMode === "mouse" ? "导入自定义鼠标配列（支持 Keytrace 鼠标 JSON / SVG）" : t("imp_title");
+  if (hintEl) hintEl.textContent = impMode === "mouse" ? "直接粘贴鼠标配列 JSON 或 SVG 代码，或选择本地 .json / .svg 文件" : t("imp_hint");
   $("importModal").classList.add("show");
   setTimeout(() => $("impJson").focus(), 30);
 }
 function closeImportModal() { $("importModal").classList.remove("show"); }
-$("importLayoutBtn").onclick = openImportModal;
+$("importLayoutBtn").onclick = () => openImportModal("kb");
+if ($("importMouseBtn")) $("importMouseBtn").onclick = () => openImportModal("mouse");
 $("impCloseBtn").onclick = closeImportModal;
 $("impCancelBtn").onclick = closeImportModal;
 $("importModal").onclick = e => { if (e.target === $("importModal")) closeImportModal(); };
@@ -1182,7 +1530,7 @@ $("impPickFileBtn").onclick = () => $("impFileInput").click();
 $("impFileInput").onchange = e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  if (!$("impName").value.trim()) $("impName").value = f.name.replace(/\.json$/i, "");
+  if (!$("impName").value.trim()) $("impName").value = f.name.replace(/\.(json|svg)$/i, "");
   const reader = new FileReader();
   reader.onload = () => { $("impJson").value = String(reader.result || ""); $("impErr").textContent = ""; autoFillImportName(); };
   reader.readAsText(f);
@@ -1190,7 +1538,52 @@ $("impFileInput").onchange = e => {
 };
 $("impSaveBtn").onclick = async () => {
   const rawText = $("impJson").value.trim();
-  if (!rawText) { $("impErr").textContent = "请先粘贴 JSON 内容或选择 .json 文件"; return; }
+  if (!rawText) { $("impErr").textContent = impMode === "mouse" ? "请先粘贴鼠标 JSON / SVG 内容或选择文件" : "请先粘贴 JSON 内容或选择 .json 文件"; return; }
+  if (impMode === "mouse") {
+    let viewBox = "0 0 112 168", svg = "", baseId = "", baseName = "";
+    if (rawText.startsWith("{")) {
+      let parsed;
+      try { parsed = JSON.parse(rawText); } catch (err) { $("impErr").textContent = "JSON 格式无效：" + err.message; return; }
+      if (!parsed || typeof parsed.svg !== "string" || !parsed.svg.trim()) {
+        $("impErr").textContent = "未识别到有效的鼠标 SVG 字段（需要包含 svg 字符串）"; return;
+      }
+      baseId = String(parsed.id || "").trim();
+      baseName = String(parsed.name || "").trim();
+      viewBox = String(parsed.viewBox || "0 0 112 168");
+      svg = sanitizeMouseSvgFragment(parsed.svg);
+    } else if (/<svg[\s>]/i.test(rawText)) {
+      const vbM = rawText.match(/viewBox\s*=\s*["']([^"']+)["']/i);
+      if (vbM) viewBox = vbM[1];
+      const innerM = rawText.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
+      svg = sanitizeMouseSvgFragment(innerM ? innerM[1] : rawText);
+    } else {
+      $("impErr").textContent = "请粘贴有效的 Keytrace 鼠标 JSON 或 <svg>...</svg> 代码"; return;
+    }
+    const displayName = $("impName").value.trim() || baseName || "自定义鼠标";
+    const slug = (baseId || displayName).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "") || ("mouse-" + Date.now().toString(36));
+    const payload = { id: slug, name: displayName, viewBox, svg };
+    if (hasTauri()) {
+      try {
+        const savedId = await invoke("save_custom_mouse", { id: payload.id, content: JSON.stringify(payload, null, 2) });
+        payload.id = savedId;
+        await refreshCustomMice();
+        safeSet("kt.mouseLayout", savedId);
+        invoke("set_mouse_layout", { layout: savedId }).catch(() => {});
+        applyMouseLayout(savedId);
+        closeImportModal();
+      } catch (err) {
+        $("impErr").textContent = "保存失败：" + String(err);
+      }
+    } else {
+      MOUSE_LAYOUTS[payload.id] = payload;
+      if (!MOUSE_ORDER.includes(payload.id)) MOUSE_ORDER.push(payload.id);
+      if (!state.customMouseIds.includes(payload.id)) state.customMouseIds.push(payload.id);
+      safeSet("kt.mouseLayout", payload.id);
+      applyMouseLayout(payload.id);
+      closeImportModal();
+    }
+    return;
+  }
   let parsed;
   try { parsed = JSON.parse(rawText); } catch (err) { $("impErr").textContent = "JSON 格式无效：" + err.message; return; }
   const test = parseLayout(parsed);
@@ -1238,7 +1631,8 @@ $("heatViewSeg").onclick = e => {
   applyAppearance();
   sizeBoard();
   paintHeat();
-  paintCalendar();
+  if (state.heatView !== "mouse") animateBoardIn($("board"));
+  if (state.heatView !== "kb") animateBoardIn($("mouseWrap"));
 };
 
 /* ---------- aggregate counts for heat tab ---------- */
@@ -1268,10 +1662,24 @@ function aggregatedHeat() {
 }
 
 /* ---------- keyboard & mouse board ---------- */
+const boardAnimTimers = new WeakMap();
+function animateBoardIn(el) {
+  if (!el) return;
+  const old = boardAnimTimers.get(el);
+  if (old) clearTimeout(old);
+  el.classList.remove("board-anim");
+  void el.offsetWidth;
+  el.classList.add("board-anim");
+  boardAnimTimers.set(el, setTimeout(() => {
+    el.classList.remove("board-anim");
+    boardAnimTimers.delete(el);
+  }, 600));
+}
 function buildBoard() {
   layout = parseLayout(LAYOUTS[state.layout]);
   const board = $("board"); board.innerHTML = ""; keyItems = [];
   board.style.setProperty("--w", layout.W); board.style.setProperty("--h", layout.H);
+  animateBoardIn(board);
   const P = .05;
   layout.keys.forEach((k, idx) => {
     const el = document.createElement("button");
@@ -1294,11 +1702,8 @@ function buildBoard() {
       bw = side;
       bh = side;
     }
-    let css = `left:calc(var(--u)*${bx});top:calc(var(--u)*${by});width:calc(var(--u)*${bw});height:calc(var(--u)*${bh})`;
-    if (kind === "trackball") {
-      const rad = Math.min(w, h) / 2;
-      return `<g${tf}><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="var(--plate)" stroke="var(--border-strong)" stroke-width="1.6"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(rad * 0.82).toFixed(1)}" fill="var(--muted)" fill-opacity="0.55"/><circle cx="${(cx - rad * 0.25).toFixed(1)}" cy="${(cy - rad * 0.26).toFixed(1)}" r="${(rad * 0.22).toFixed(1)}" fill="#fff" fill-opacity="0.45"/></g>`;
-    }
+    const kd = Math.round(((Math.max(0, k.x) / Math.max(1, layout.W)) * 180) + ((Math.max(0, k.y) / Math.max(1, layout.H)) * 65));
+    let css = `left:calc(var(--u)*${bx});top:calc(var(--u)*${by});width:calc(var(--u)*${bw});height:calc(var(--u)*${bh});--kd:${kd}ms`;
     if (kind === "roller") {
       const tang = typeof k.texAngle === "number" ? k.texAngle : (isVertRoller ? 90 : 0);
       css += `;--r-ang:${tang}deg`;
@@ -1347,6 +1752,8 @@ function sizeBoard() {
 }
 $("board").addEventListener("click", e => {
   const el = e.target.closest(".key"); if (!el || el.classList.contains("fn")) return;
+  const item = keyItems[Number(el.dataset.kidx)];
+  if (item && isPrivacyActive() && isDigitKeyDef(item.k)) return;
   e.stopPropagation();
   state.key = state.key === el.dataset.id ? null : el.dataset.id;
   paintHeat();
@@ -1364,9 +1771,13 @@ $("board").addEventListener("mouseover", e => {
     const modDesc = kind === "knob" ? "旋钮未绑定按键码，可配置 vk / vks 参与统计" : kind === "roller" ? "滚轮未绑定按键码，可配置 vk / vks 参与统计" : "由键盘固件处理，系统无法统计";
     return showTip(el, `<span class="cap">${escHtmlKey(dispName)}</span><span class="dim">${modDesc}</span>`);
   }
+  if (isDigitKeyDef(k) && isPrivacyActive()) {
+    const tipText = state.privacy === "half" ? "数字区已保护（频次均摊）" : "数字区已隐藏";
+    return showTip(el, `<span class="cap">${escHtmlKey(dispName)}</span><span class="dim">${tipText}</span>`);
+  }
   const { keys } = aggregatedHeat();
   const c = keyHeatCount(k, keys);
-  showTip(el, `<span class="cap">${escHtmlKey(dispName)}</span><span class="num">${fmt(c)} 次</span>`);
+  showTip(el, `<span class="cap">${escHtmlKey(dispName)}</span><span class="num">${isPrivacyFull() ? "•••" : `${fmt(c)} 次`}</span>`);
 });
 $("board").addEventListener("mouseleave", hideTip);
 $("mouseBody").addEventListener("mouseover", e => {
@@ -1375,19 +1786,70 @@ $("mouseBody").addEventListener("mouseover", e => {
   const { mouse, mTotal } = aggregatedHeat();
   const c = mouse[mvk] || 0;
   const pct = mTotal ? Math.round(c / mTotal * 100) : 0;
-  showTip(el, `<span class="cap">${MOUSE_NAMES[mvk]}</span><span class="num">${fmt(c)} 次</span><span class="dim">${pct}%</span>`);
+  showTip(el, isPrivacyFull()
+    ? `<span class="cap">${MOUSE_NAMES[mvk]}</span><span class="num">•••</span>`
+    : `<span class="cap">${MOUSE_NAMES[mvk]}</span><span class="num">${fmt(c)} 次</span><span class="dim">${pct}%</span>`);
 });
 $("mouseBody").addEventListener("mouseleave", hideTip);
+const tapTimers = new WeakMap();
+function pulseEl(el) {
+  if (!el) return;
+  const old = tapTimers.get(el);
+  if (old) clearTimeout(old);
+  el.classList.add("tap-press");
+  tapTimers.set(el, setTimeout(() => { el.classList.remove("tap-press"); tapTimers.delete(el); }, 120));
+}
+function pulseTap(vk, isMouse) {
+  if (state.tab !== "heat") return;
+  const numVk = Number(vk);
+  if (!isMouse && isPrivacyActive() && isDigitVk(numVk)) return;
+  if (isMouse) {
+    document.querySelectorAll(`#mouseBody [data-mvk="${numVk}"]`).forEach(pulseEl);
+    return;
+  }
+  for (const { el, k } of keyItems) {
+    if (isDecorativeMod(k)) continue;
+    if (k.vk === numVk || (Array.isArray(k.vks) && k.vks.includes(numVk))) pulseEl(el);
+  }
+}
+document.addEventListener("keydown", e => {
+  if (hasTauri() || state.tab !== "heat") return;
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  const codeMap = {
+    Escape: 27, Backquote: 192, Minus: 189, Equal: 187, BracketLeft: 219, BracketRight: 221, Backslash: 220,
+    Semicolon: 186, Quote: 222, Comma: 188, Period: 190, Slash: 191, Tab: 9, CapsLock: 20, Enter: 13,
+    Backspace: 8, ShiftLeft: 160, ShiftRight: 161, ControlLeft: 162, ControlRight: 163, AltLeft: 164, AltRight: 165,
+    MetaLeft: 91, MetaRight: 92, Space: 32, ContextMenu: 93, Delete: 46, Insert: 45, Home: 36, End: 35,
+    PageUp: 33, PageDown: 34, PrintScreen: 44, ScrollLock: 145, Pause: 19,
+    ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40,
+    NumLock: 144, NumpadDivide: 111, NumpadMultiply: 106, NumpadSubtract: 109, NumpadAdd: 107, NumpadEnter: 108, NumpadDecimal: 110
+  };
+  let vk = codeMap[e.code];
+  if (!vk && /^Key([A-Z])$/.test(e.code)) vk = e.code.charCodeAt(3);
+  if (!vk && /^Digit([0-9])$/.test(e.code)) vk = e.code.charCodeAt(5);
+  if (!vk && /^F([1-9]|1[0-2])$/.test(e.code)) vk = 111 + Number(e.code.slice(1));
+  if (!vk && /^Numpad([0-9])$/.test(e.code)) vk = 96 + Number(e.code.slice(6));
+  if (vk) pulseTap(vk, false);
+});
+
 $("kbCard").addEventListener("click", e => { if (state.key && !e.target.closest(".key")) { state.key = null; paintHeat(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && state.key) { state.key = null; paintHeat(); } });
 
 function paintBoard() {
   const { keys, mouse, kTotal, mTotal } = aggregatedHeat();
-  let max = 0, top = null;
+  const topDigitAvg = digitZoneAvg(keys, TOP_DIGIT_VKS);
+  const numDigitAvg = digitZoneAvg(keys, NUM_DIGIT_VKS);
+  let max = 0, top = null, bestNonDig = 0;
   for (const { k } of keyItems) {
     if (isDecorativeMod(k)) continue;
-    const c = keyHeatCount(k, keys);
-    if (c > max) { max = c; top = k; }
+    const isDig = isDigitKeyDef(k);
+    const c = displayKeyCount(k, keys, topDigitAvg, numDigitAvg);
+    if (c > max) max = c;
+    if (!(isDig && isPrivacyActive()) && c > bestNonDig) {
+      bestNonDig = c;
+      top = k;
+    }
   }
   const floorBase = state.sensitivity === "low" ? 240 : state.sensitivity === "high" ? 30 : 100;
   const gamma = state.sensitivity === "low" ? 0.9 : state.sensitivity === "high" ? 0.55 : 0.75;
@@ -1395,19 +1857,21 @@ function paintBoard() {
   for (const { el, k } of keyItems) {
     if (isDecorativeMod(k)) {
       const live = el.querySelector("[data-screen-live]");
-      if (live) live.textContent = shortFmt(kTotal);
+      if (live) live.textContent = pshort(kTotal);
       el.classList.remove("has-c", "sel");
       continue;
     }
-    const c = keyHeatCount(k, keys);
+    const isDig = isDigitKeyDef(k);
+    const c = displayKeyCount(k, keys, topDigitAvg, numDigitAvg);
     const t = c ? Math.pow(c / scale, gamma) : 0;
     const darkBg = state.palette === "lime" ? t > .78 : t > .56;
     el.style.setProperty("--c", c ? heat(t) : "var(--empty)");
     el.style.setProperty("--tc", !c ? "var(--muted)" : darkBg ? "#FFF8F2" : t > .18 ? "var(--ink)" : "var(--ink-2)");
     el.style.setProperty("--nbg", darkBg ? "rgba(20,16,14,.72)" : "rgba(255,255,255,.90)");
     el.style.setProperty("--ntc", darkBg ? "#FFFFFF" : "#18181B");
-    el.querySelector(".n").textContent = c ? shortFmt(c) : "";
-    el.classList.toggle("has-c", c > 0);
+    const hideKeyBadge = isPrivacyFull() || (state.privacy === "half" && isDig);
+    el.querySelector(".n").textContent = (!hideKeyBadge && c) ? shortFmt(c) : "";
+    el.classList.toggle("has-c", !hideKeyBadge && c > 0);
     el.classList.toggle("sel", k.id === state.key);
   }
   $("board").classList.toggle("has-sel", !!state.key);
@@ -1452,16 +1916,16 @@ function paintBoard() {
     return `<div class="md-row">
       <div class="md-top">
         <span class="md-name"><i class="md-dot" style="background:${dotColor}"></i>${MOUSE_NAMES[vk]}</span>
-        <span class="md-val">${fmt(c)}<small>${pctStr}</small></span>
+        <span class="md-val">${pfmt(c)}<small>${isPrivacyFull() ? "••%" : pctStr}</small></span>
       </div>
       <div class="md-bar"><div class="md-fill" style="width:${(c / mDenom * 100).toFixed(1)}%"></div></div>
     </div>`;
   }).join("");
   $("mouseDetail").innerHTML = `
     <div class="md-summary">
-      <div class="md-kpi"><span>按键点击</span><b>${fmt(clicks)}<small>${clickPct}%</small></b></div>
-      <div class="md-kpi"><span>滚轮操作</span><b>${fmt(scrolls)}<small>${scrollPct}%</small></b></div>
-      <div class="md-kpi"><span>左键占比</span><b>${leftPct}%<small>点击中</small></b></div>
+      <div class="md-kpi"><span>按键点击</span><b>${pfmt(clicks)}<small>${isPrivacyFull() ? "••%" : `${clickPct}%`}</small></b></div>
+      <div class="md-kpi"><span>滚轮操作</span><b>${pfmt(scrolls)}<small>${isPrivacyFull() ? "••%" : `${scrollPct}%`}</small></b></div>
+      <div class="md-kpi"><span>左键占比</span><b>${isPrivacyFull() ? "••%" : `${leftPct}%`}<small>点击中</small></b></div>
     </div>
     <div class="md-grid">${rowsHtml}</div>`;
 
@@ -1471,7 +1935,7 @@ function paintBoard() {
   for (const [vkStr, cnt] of Object.entries(keys)) {
     if (cnt > 0 && !visibleVks.has(Number(vkStr))) { hiddenKinds++; hiddenSum += cnt; }
   }
-  const extraHtml = hiddenKinds ? `<span class="extra-keys" title="当前配列未绘制的扩展键/小键盘统计">· 另有 ${hiddenKinds} 个其他键 (${fmt(hiddenSum)} 次)</span>` : "";
+  const extraHtml = hiddenKinds ? `<span class="extra-keys" title="当前配列未绘制的扩展键/小键盘统计">· 另有 ${hiddenKinds} 个其他键 (${isPrivacyFull() ? "•••" : `${fmt(hiddenSum)} 次`})</span>` : "";
   const rangeLabel = state.heatRange === "day"
     ? (state.selectedDay && state.selectedDay !== state.today ? dayText(parseIso(state.selectedDay)) : dayText(parseIso(state.today)) + " · 今天")
     : state.heatRange === "7d" ? "近 7 天累计" : state.heatRange === "30d" ? "近 30 天累计" : state.heatRange === "1y" ? "近 1 年累计" : "历史全部累计";
@@ -1479,8 +1943,8 @@ function paintBoard() {
   $("dayResetChip").innerHTML = (state.heatRange === "day" && state.selectedDay && state.selectedDay !== state.today)
     ? `<button class="chip" id="resetDayBtn">${state.selectedDay} × 回到今天</button>` : "";
   if ($("resetDayBtn")) $("resetDayBtn").onclick = () => { state.selectedDay = null; paintHeat(); };
-  $("kTotal").textContent = fmt(kTotal);
-  $("mTotal").textContent = fmt(mTotal);
+  $("kTotal").textContent = pfmt(kTotal);
+  $("mTotal").textContent = pfmt(mTotal);
   if (isSoloMouse) {
     let topMvk = null, topMc = 0;
     for (const [mvk, mc] of Object.entries(mouse)) {
@@ -1707,7 +2171,7 @@ function paintCalendar() {
         const c = e.target.closest(".sq-cell"); if (!c) return hideTip();
         const item = cellItems[Number(c.dataset.idx)];
         if (!item) return hideTip();
-        showTip(c, `<span class="cap">${item.tip}</span><span class="num">${fmt(item.val)} 次</span>`);
+        showTip(c, `<span class="cap">${item.tip}</span><span class="num">${isPrivacyFull() ? "•••" : `${fmt(item.val)} 次`}</span>`);
       };
       strip.onmouseleave = hideTip;
     } else {
@@ -1722,9 +2186,9 @@ function paintCalendar() {
     }
   }
 
-  $("sTotal").textContent = fmt(sum);
-  $("sAvg").textContent = fmt(active ? Math.round(sum / active) : 0);
-  $("sMax").textContent = fmt(max);
+  $("sTotal").textContent = pfmt(sum);
+  $("sAvg").textContent = pfmt(active ? Math.round(sum / active) : 0);
+  $("sMax").textContent = pfmt(max);
   if (state.key) {
     $("keyChip").innerHTML = `<button class="chip" id="clearKey">${nameOf(state.key)} ×</button>`;
     $("clearKey").onclick = e => { e.stopPropagation(); state.key = null; paintHeat(); };
@@ -1746,7 +2210,7 @@ $("grid").addEventListener("click", e => {
 $("grid").addEventListener("mouseover", e => {
   const el = e.target.closest(".day"); if (!el || el.classList.contains("future")) return hideTip();
   const who = state.key ? `<span class="cap">${nameOf(state.key)}</span>` : "";
-  showTip(el, `${who}<span class="num">${fmt(valueOf(el.dataset.d))} 次</span><span class="dim">${dayText(parseIso(el.dataset.d))}</span>`);
+  showTip(el, `${who}<span class="num">${isPrivacyFull() ? "•••" : `${fmt(valueOf(el.dataset.d))} 次`}</span><span class="dim">${dayText(parseIso(el.dataset.d))}</span>`);
 });
 $("grid").addEventListener("mouseleave", hideTip);
 
@@ -1938,7 +2402,7 @@ function renderBarLineSvg(box, data, opts = {}) {
   let gridLines = `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ch}" stroke="var(--border-strong)" stroke-width="1" opacity="0.7"/>`;
   ticks.forEach(r => {
     const gy = yOf(max * r).toFixed(1);
-    const valLbl = r === 0 ? "0" : shortFmt(Math.round(max * r));
+    const valLbl = isPrivacyFull() ? "" : (r === 0 ? "0" : shortFmt(Math.round(max * r)));
     const isBase = r === 0;
     const isMajor = r === 0.5 || r === 1;
     const strokeAttr = isBase
@@ -1998,7 +2462,7 @@ function renderBarLineSvg(box, data, opts = {}) {
     ? `<polygon fill="var(--accent)" opacity="0.12" points="${(padL + step / 2).toFixed(1)},${padT + ch} ${pts.join(" ")} ${(padL + (data.length - 0.5) * step).toFixed(1)},${padT + ch}"/>`
     : "";
   const line = opts.line && pts.length > 1 ? `<polyline class="anim-line" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>` : "";
-  const avgStr = `均 ${shortFmt(Math.round(avg))}`;
+  const avgStr = isPrivacyFull() ? "均 •••" : `均 ${shortFmt(Math.round(avg))}`;
   const avgPillW = Math.max(32, avgStr.length * 6.2 + 10);
   const avgLine = avg > 0 && opts.avg
     ? `<line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="var(--accent)" stroke-dasharray="4 4" opacity="0.58"/>
@@ -2019,7 +2483,9 @@ function renderBarLineSvg(box, data, opts = {}) {
     const r = e.target.closest(".sbar");
     if (!r) return hideTip();
     const d = data[Number(r.dataset.idx)];
-    showTip(r, `<span class="cap">${d.full}</span><span class="num">${fmt(d.val)} 次</span>${d.sub ? `<span class="dim">${d.sub}</span>` : ""}`);
+    showTip(r, isPrivacyFull()
+      ? `<span class="cap">${d.full}</span><span class="num">•••</span>`
+      : `<span class="cap">${d.full}</span><span class="num">${fmt(d.val)} 次</span>${d.sub ? `<span class="dim">${d.sub}</span>` : ""}`);
   };
   box.onclick = e => {
     const r = e.target.closest(".sbar"); if (!r) return;
@@ -2052,7 +2518,10 @@ function paintRanking() {
   const agg = {};
   for (const s of cachedSeries) {
     const src = state.rankScope === "key" ? s.keys : s.mice;
-    for (const [k, v] of Object.entries(src)) agg[k] = (agg[k] || 0) + v;
+    for (const [k, v] of Object.entries(src)) {
+      if (state.rankScope === "key" && isPrivacyActive() && isDigitVk(Number(k))) continue;
+      agg[k] = (agg[k] || 0) + v;
+    }
   }
   const list = Object.entries(agg).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const max = list.length ? list[0][1] : 1;
@@ -2061,7 +2530,7 @@ function paintRanking() {
   rl.innerHTML = list.length
     ? list.map(([vk, cnt], idx) => {
         const nm = state.rankScope === "key" ? (VK_TO_ID[vk] ? nameOf(VK_TO_ID[vk]) : `Key(${vk})`) : (MOUSE_NAMES[vk] || `Mouse(${vk})`);
-        return `<div class="rank-row"><span class="rank-k">${nm}</span><div class="rank-bar"><div class="rank-fill" style="width:${(cnt / max * 100).toFixed(1)}%;animation-delay:${idx * 25}ms"></div></div><span class="rank-v">${fmt(cnt)}</span></div>`;
+        return `<div class="rank-row"><span class="rank-k">${nm}</span><div class="rank-bar"><div class="rank-fill" style="width:${(cnt / max * 100).toFixed(1)}%;animation-delay:${idx * 25}ms"></div></div><span class="rank-v">${pfmt(cnt)}</span></div>`;
       }).join("")
     : `<div class="sub" style="padding:12px 0">当前周期暂无记录</div>`;
   if (list.length && !state._skipOverviewAnim) { void rl.offsetWidth; rl.classList.add("rank-anim"); }
@@ -2123,17 +2592,17 @@ function paintTrends() {
   $("tKeySum").parentElement.classList.toggle("hide", !showKeyKpi);
   $("kpiRow").classList.toggle("no-mouse", !(showMouseKpi && showKeyKpi));
 
-  $("tKeySum").textContent = fmt(kSum);
-  $("tMouseSum").textContent = fmt(mSum);
+  $("tKeySum").textContent = pfmt(kSum);
+  $("tMouseSum").textContent = pfmt(mSum);
   $("tKeySub").textContent = tv === "both"
-    ? `占总操作 ${kSum + mSum ? Math.round(kSum / (kSum + mSum) * 100) : 0}%`
+    ? `占总操作 ${isPrivacyFull() ? "••%" : `${kSum + mSum ? Math.round(kSum / (kSum + mSum) * 100) : 0}%`}`
     : "纯键盘模式";
   $("tMouseSub").textContent = tv === "both"
-    ? `占总操作 ${kSum + mSum ? Math.round(mSum / (kSum + mSum) * 100) : 0}%`
+    ? `占总操作 ${isPrivacyFull() ? "••%" : `${kSum + mSum ? Math.round(mSum / (kSum + mSum) * 100) : 0}%`}`
     : "含左/右/中键与滚轮";
-  $("tAvg").textContent = fmt(active ? Math.round((kSum + mSum) / active) : 0);
+  $("tAvg").textContent = pfmt(active ? Math.round((kSum + mSum) / active) : 0);
   $("tActiveDays").textContent = `${active} 个活跃周期`;
-  $("tPeak").textContent = fmt(peak);
+  $("tPeak").textContent = pfmt(peak);
   $("tPeakLabel").textContent = peakLbl;
   $("trendChartSub").textContent = tv === "both"
     ? "下段键盘 · 上段鼠标 · 整柱为合计（虚线为周期均值）"
@@ -2148,7 +2617,7 @@ function paintTrends() {
       val: ks + ms,
       keyVal: ks,
       mouseVal: ms,
-      sub: tv === "both" ? `键盘 ${fmt(ks)} · 鼠标 ${fmt(ms)}` : ""
+      sub: tv === "both" ? `键盘 ${pfmt(ks)} · 鼠标 ${pfmt(ms)}` : ""
     };
   });
   const rawTs = state.trendStyle || "combo";
@@ -2635,8 +3104,17 @@ document.addEventListener("keydown", e => {
 function demoData() {
   let s = 20261207;
   const rnd = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const w = {E:12.7,T:9.1,A:8.2,O:7.5,I:7,N:6.7,S:6.3,H:6.1,R:6,D:4.3,L:4,C:2.8,U:2.8,M:2.4,W:2.4,F:2.2,G:2,Y:2,P:1.9,B:1.5,V:1,K:.8,
-    Space:18,Backspace:6,Enter:3,LShift:3.5,LCtrl:2.4,LAlt:.6,Tab:.9,",":1.2,".":1.3,Esc:.6,Left:.6,Right:.6,Up:.5,Down:.5};
+  const w = {
+    E:12.7,T:9.1,A:8.2,O:7.5,I:7,N:6.7,S:6.3,H:6.1,R:6,D:4.3,L:4,C:2.8,U:2.8,M:2.4,W:2.4,F:2.2,G:2,Y:2,P:1.9,B:1.5,V:1,K:.8,J:.45,X:.35,Q:.25,Z:.2,
+    "1":5.4,"2":4.2,"3":.8,"4":.08,"5":1.2,"6":6.2,"7":.12,"8":5.8,"9":.45,"0":4.6,
+    F1:.15,F2:4.8,F3:.6,F4:1.9,F5:5.6,F6:.05,F7:.04,F8:.45,F9:.08,F10:.35,F11:1.6,F12:3.9,
+    Space:18,Backspace:6,Enter:3,LShift:3.5,RShift:.9,LCtrl:2.4,RCtrl:.3,LAlt:.7,RAlt:.2,LWin:.35,Tab:1.0,Caps:.45,Esc:.7,
+    "`":.35,"-":.7,"=":.55,"[":.55,"]":.55,"\\":.3,";":.75,"'":.6,",":1.2,".":1.3,"/":.75,
+    Del:.65,Home:.3,End:.35,PgUp:.2,PgDn:.25,PrtSc:.15,
+    Left:.65,Right:.65,Up:.55,Down:.55,
+    Num0:4.2,Num1:3.6,Num2:.7,Num3:.35,Num4:.06,Num5:5.2,Num6:1.1,Num7:.08,Num8:4.8,Num9:.15,NumEnter:1.4,"Num+":.45,"Num-":.35,"Num*":.12,"Num/":.15,"Num.":.5,
+    VolUp:.55,VolDn:.48,Mute:.18
+  };
   const tw = Object.values(w).reduce((a, b) => a + b, 0);
   const days = {}, today = new Date();
   for (let i = 0; i < 370; i++) {
@@ -2645,8 +3123,20 @@ function demoData() {
     if (i > 0 && rnd() < (weekend ? .42 : .08)) continue;
     const total = Math.round((weekend ? 1600 : 4800) * (.4 + rnd() * 1.2));
     const keys = {};
-    for (const [k, v] of Object.entries(w)) { const n = Math.round(total * v / tw * (.75 + rnd() * .5)); if (n) keys[VK[k]] = n; }
-    const mouse = { 1001: Math.round(total * .18), 1002: Math.round(total * .04), 1003: Math.round(total * .01), 1006: Math.round(total * .06), 1007: Math.round(total * .07) };
+    for (const [k, v] of Object.entries(w)) {
+      if (VK[k] === undefined) continue;
+      const n = Math.round(total * v / tw * (.65 + rnd() * .7));
+      if (n) keys[VK[k]] = n;
+    }
+    const mouse = {
+      1001: Math.round(total * .18),
+      1002: Math.round(total * .04),
+      1003: Math.round(total * .012),
+      1004: Math.round(total * .015),
+      1005: Math.round(total * .009),
+      1006: Math.round(total * .06),
+      1007: Math.round(total * .07)
+    };
     const hours = new Array(24).fill(0);
     for (let h = 9; h <= 22; h++) hours[h] = Math.round((total / 14) * (h === 10 || h === 15 || h === 21 ? 1.6 : .6 + rnd() * .8));
     days[iso(d)] = { total: Object.values(keys).reduce((a, b) => a + b, 0), mouse_total: Object.values(mouse).reduce((a, b) => a + b, 0), hours, keys, mouse };
@@ -2678,7 +3168,9 @@ async function loadInitial() {
       if (data.lang) state.lang = data.lang;
       if (data.font) state.font = data.font;
       await refreshCustomLayouts();
+      await refreshCustomMice();
       if (data.layout && LAYOUTS[data.layout]) state.layout = data.layout;
+      if (data.mouse_layout && MOUSE_LAYOUTS[data.mouse_layout]) applyMouseLayout(data.mouse_layout);
       if (data.theme) state.theme = data.theme;
       if (data.palette) state.palette = data.palette;
       if (data.custom_color) state.customColor = data.custom_color;
@@ -2708,7 +3200,7 @@ async function loadInitial() {
 (async () => {
   renderFontOptions();
   applyAppearance();
-  renderMenu(); buildCalendar(); buildBoard(); paintHeat(); syncOsdUI(); syncTabPill(true);
+  renderMenu(); renderMouseMenu(); buildCalendar(); buildBoard(); paintHeat(); syncOsdUI(); syncTabPill(true);
   new ResizeObserver(() => syncTabPill(true)).observe($("navTabs"));
   const syncHeatCollapse = () => {
     const vh = $("view-heat"), kb = $("kbCard"), ov = $("ovCard") || document.querySelector("#view-heat .card.ov");
@@ -2747,7 +3239,7 @@ async function loadInitial() {
   await loadInitial();
   renderFontOptions();
   applyAppearance();
-  renderMenu(); buildCalendar(); buildBoard(); paintAll(); syncOsdUI(); renderUpdateUI(); syncTabPill(true);
+  renderMenu(); renderMouseMenu(); buildCalendar(); buildBoard(); paintAll(); syncOsdUI(); renderUpdateUI(); syncTabPill(true);
   if (hasTauri() && window.__TAURI__.event) {
     window.__TAURI__.event.listen("keytrace://update-progress", ({ payload }) => {
       if (!payload) return;
@@ -2775,6 +3267,7 @@ async function loadInitial() {
       }
       state._skipOverviewAnim = true;
       paintAll();
+      pulseTap(payload.vk, payload.is_mouse);
       state._skipOverviewAnim = false;
     }).catch(() => {});
     window.__TAURI__.event.listen("keytrace://osd-state", ({ payload }) => {

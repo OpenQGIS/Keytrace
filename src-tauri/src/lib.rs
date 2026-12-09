@@ -354,6 +354,11 @@ fn open_mice_folder(state: State<'_, Arc<AppState>>) {
 }
 
 #[tauri::command]
+fn export_mouse_template(state: State<'_, Arc<AppState>>) -> Result<String, String> {
+    state.store.export_default_mouse()
+}
+
+#[tauri::command]
 fn list_custom_mice(state: State<'_, Arc<AppState>>) -> Vec<(String, String)> {
     let dir = state.store.mice_dir();
     let mut out = Vec::new();
@@ -373,6 +378,7 @@ fn list_custom_mice(state: State<'_, Arc<AppState>>) -> Vec<(String, String)> {
             }
         }
     }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
     out
 }
 
@@ -485,6 +491,29 @@ fn save_custom_layout(
     // Validate JSON syntax before writing
     let _: serde_json::Value = serde_json::from_str(&content).map_err(|e| format!("Invalid JSON: {e}"))?;
     let dir = state.store.layouts_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let target = dir.join(format!("{clean}.json"));
+    std::fs::write(&target, content).map_err(|e| e.to_string())?;
+    Ok(clean)
+}
+
+#[tauri::command]
+fn save_custom_mouse(
+    id: String,
+    content: String,
+    state: State<'_, Arc<AppState>>,
+) -> Result<String, String> {
+    let clean: String = id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .take(48)
+        .collect();
+    let clean = clean.trim_matches('-').to_string();
+    if clean.is_empty() {
+        return Err("Invalid mouse layout ID".into());
+    }
+    let _: serde_json::Value = serde_json::from_str(&content).map_err(|e| format!("Invalid JSON: {e}"))?;
+    let dir = state.store.mice_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let target = dir.join(format!("{clean}.json"));
     std::fs::write(&target, content).map_err(|e| e.to_string())?;
@@ -1063,8 +1092,10 @@ pub fn run() {
             load_custom_font,
             list_custom_layouts,
             list_custom_mice,
+            export_mouse_template,
             export_layout_template,
             save_custom_layout,
+            save_custom_mouse,
             open_mac_permission_settings,
             open_main_from_popover,
             hide_popover,

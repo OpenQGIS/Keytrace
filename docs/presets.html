@@ -73,8 +73,25 @@ header{position:sticky;top:0;z-index:30;min-height:46px;padding:6px 14px;backgro
 .btn.primary:hover{opacity:.92;color:#142606;background:var(--accent)}
 
 .seg{display:inline-flex;align-items:center;padding:2px;border-radius:7px;background:var(--plate);border:1px solid var(--border)}
-.seg button{height:23px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:500;color:var(--ink-2);white-space:nowrap;flex-shrink:0}
+.seg button{display:inline-flex;align-items:center;gap:5px;height:23px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:500;color:var(--ink-2);white-space:nowrap;flex-shrink:0}
+.seg button svg{width:13px;height:13px;flex:none;display:block}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.dev-seg{display:inline-flex;align-items:center;gap:2px;height:30px;padding:3px;border-radius:8px;
+  background:color-mix(in srgb,var(--plate) 88%,var(--ink) 5%);
+  box-shadow:inset 0 1px 2.5px rgba(0,0,0,.11),inset 0 0 0 1px var(--border)}
+.dev-seg button,.dev-seg a{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:6px;
+  font-size:12px;font-weight:500;color:var(--ink-2);text-decoration:none;white-space:nowrap;transition:all .14s}
+.dev-seg button:hover:not(.on),.dev-seg a:hover:not(.on){color:var(--ink)}
+.dev-seg button svg,.dev-seg a svg{width:13.5px;height:13.5px;flex:none;display:block}
+.dev-seg button.on,.dev-seg a.on{background:var(--card);color:var(--ink);font-weight:600;
+  box-shadow:0 1px 3px rgba(0,0,0,.11),0 0 0 1px rgba(0,0,0,.04)}
+.mouse-preview-svg{width:auto!important;max-height:178px!important;height:178px!important}
+.mouse-preview-svg .mshell{fill:color-mix(in srgb,var(--plate) 62%,var(--card));stroke:var(--border-strong);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mouse-preview-svg .mgrip{fill:color-mix(in srgb,var(--plate) 74%,var(--ink) 14%);stroke:var(--border-strong);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mouse-preview-svg .mpart{fill:color-mix(in srgb,var(--plate) 92%,var(--ink) 4%);stroke:var(--card);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mouse-preview-svg .mwheel-ind{fill:color-mix(in srgb,var(--plate) 92%,var(--ink) 4%);stroke:var(--border);stroke-width:1;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mouse-preview-svg .mlbl{fill:var(--muted);font-size:9px;font-weight:600;text-anchor:middle;font-family:system-ui,sans-serif}
+.mouse-preview-svg .mval{display:none}
 
 .badge{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent-deep);white-space:nowrap}
 
@@ -188,12 +205,26 @@ footer a{color:var(--accent-deep)}
         </g>
       </svg>
       <h1>Keytrace</h1>
-      <small data-i18n="pl_sub">配列预设库</small>
     </a>
+    <div class="dev-seg" id="devSeg" aria-label="设备类型">
+      <button type="button" data-dev="kb" class="on">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 4L19 4C20.6569 4 22 5.3431 22 7L22 17C22 18.6569 20.6569 20 19 20L5 20C3.3431 20 2 18.6569 2 17L2 7C2 5.3431 3.3431 4 5 4ZM8 16L16 16" fill="none"/>
+          <path d="M5.5 7L6.5 7C6.7761 7 7 7.2239 7 7.5L7 8.5C7 8.7761 6.7761 9 6.5 9L5.5 9C5.2239 9 5 8.7761 5 8.5L5 7.5C5 7.2239 5.2239 7 5.5 7ZM9.5 7L10.5 7C10.7761 7 11 7.2239 11 7.5L11 8.5C11 8.7761 10.7761 9 10.5 9L9.5 9C9.2239 9 9 8.7761 9 8.5L9 7.5C9 7.2239 9.2239 7 9.5 7ZM13.5 7L14.5 7C14.7761 7 15 7.2239 15 7.5L15 8.5C15 8.7761 14.7761 9 14.5 9L13.5 9C13.2239 9 13 8.7761 13 8.5L13 7.5C13 7.2239 13.2239 7 13.5 7ZM17.5 7L18.5 7C18.7761 7 19 7.2239 19 7.5L19 8.5C19 8.7761 18.7761 9 18.5 9L17.5 9C17.2239 9 17 8.7761 17 8.5L17 7.5C17 7.2239 17.2239 7 17.5 7ZM5.5 11L6.5 11C6.7761 11 7 11.2239 7 11.5L7 12.5C7 12.7761 6.7761 13 6.5 13L5.5 13C5.2239 13 5 12.7761 5 12.5L5 11.5C5 11.2239 5.2239 11 5.5 11ZM9.5 11L10.5 11C10.7761 11 11 11.2239 11 11.5L11 12.5C11 12.7761 10.7761 13 10.5 13L9.5 13C9.2239 13 9 12.7761 9 12.5L9 11.5C9 11.2239 9.2239 11 9.5 11ZM13.5 11L14.5 11C14.7761 11 15 11.2239 15 11.5L15 12.5C15 12.7761 14.7761 13 14.5 13L13.5 13C13.2239 13 13 12.7761 13 12.5L13 11.5C13 11.2239 13.2239 11 13.5 11ZM17.5 11L18.5 11C18.7761 11 19 11.2239 19 11.5L19 12.5C19 12.7761 18.7761 13 18.5 13L17.5 13C17.2239 13 17 12.7761 17 12.5L17 11.5C17 11.2239 17.2239 11 17.5 11Z" fill="currentColor" stroke="none"/>
+        </svg>
+        <span>键盘</span>
+      </button>
+      <button type="button" data-dev="mouse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3C15.3137 3 18 5.6863 18 9L18 15C18 18.3137 15.3137 21 12 21C8.6863 21 6 18.3137 6 15L6 9C6 5.6863 8.6863 3 12 3ZM12 7L12 8"/>
+        </svg>
+        <span>鼠标</span>
+      </button>
+    </div>
     <span class="badge" id="countBadge">加载中...</span>
   </div>
   <div class="h-right">
-    <a class="btn" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.9371 21.3335C3.8326 21.3694 3.7228 21.3878 3.6122 21.3878C3.0599 21.3878 2.6122 20.9401 2.6122 20.3878C2.6122 20.2772 2.6306 20.1674 2.6665 20.0629L4.1467 15.7542C4.1961 15.6103 4.2777 15.4796 4.3853 15.372L14.7577 4.9996C15.3203 4.437 16.0834 4.121 16.879 4.121C17.6747 4.121 18.4377 4.437 19.0004 4.9996C19.563 5.5623 19.879 6.3253 19.879 7.121C19.879 7.9166 19.563 8.6797 19.0004 9.2423L8.628 19.6147C8.5204 19.7223 8.3897 19.8039 8.2458 19.8533L3.9371 21.3335ZM4.2218 15.5355L8.4645 19.7782M4.2925 2.8783C4.8551 2.3157 5.6182 1.9996 6.4139 1.9996C7.2095 1.9996 7.9726 2.3157 8.5352 2.8783L12.7071 7.0503L7.0503 12.7071L2.8783 8.5352C2.3157 7.9726 1.9996 7.2095 1.9996 6.4139C1.9996 5.6182 2.3157 4.8551 2.8783 4.2925L4.2925 2.8783ZM16.9497 11.2929L21.1217 15.4648C21.6843 16.0274 22.0004 16.7905 22.0004 17.5861C22.0004 18.3818 21.6843 19.1449 21.1217 19.7075L19.7075 21.1217C19.1449 21.6843 18.3818 22.0004 17.5861 22.0004C16.7905 22.0004 16.0274 21.6843 15.4648 21.1217L11.2929 16.9497L16.9497 11.2929ZM9.5251 3.8683L7.4038 5.9896M20.1317 14.4749L18.0104 16.5962"/></svg><span data-i18n="pl_back_studio">可视化编辑器</span></a>
+    <a class="btn" id="studioLinkBtn" href="index.html" target="_blank" rel="noopener"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.9371 21.3335C3.8326 21.3694 3.7228 21.3878 3.6122 21.3878C3.0599 21.3878 2.6122 20.9401 2.6122 20.3878C2.6122 20.2772 2.6306 20.1674 2.6665 20.0629L4.1467 15.7542C4.1961 15.6103 4.2777 15.4796 4.3853 15.372L14.7577 4.9996C15.3203 4.437 16.0834 4.121 16.879 4.121C17.6747 4.121 18.4377 4.437 19.0004 4.9996C19.563 5.5623 19.879 6.3253 19.879 7.121C19.879 7.9166 19.563 8.6797 19.0004 9.2423L8.628 19.6147C8.5204 19.7223 8.3897 19.8039 8.2458 19.8533L3.9371 21.3335ZM4.2218 15.5355L8.4645 19.7782M4.2925 2.8783C4.8551 2.3157 5.6182 1.9996 6.4139 1.9996C7.2095 1.9996 7.9726 2.3157 8.5352 2.8783L12.7071 7.0503L7.0503 12.7071L2.8783 8.5352C2.3157 7.9726 1.9996 7.2095 1.9996 6.4139C1.9996 5.6182 2.3157 4.8551 2.8783 4.2925L4.2925 2.8783ZM16.9497 11.2929L21.1217 15.4648C21.6843 16.0274 22.0004 16.7905 22.0004 17.5861C22.0004 18.3818 21.6843 19.1449 21.1217 19.7075L19.7075 21.1217C19.1449 21.6843 18.3818 22.0004 17.5861 22.0004C16.7905 22.0004 16.0274 21.6843 15.4648 21.1217L11.2929 16.9497L16.9497 11.2929ZM9.5251 3.8683L7.4038 5.9896M20.1317 14.4749L18.0104 16.5962"/></svg><span data-i18n="pl_back_studio">可视化编辑器</span></a>
     <a class="btn primary" id="submitBtn" href="https://github.com/OpenQGIS/Keytrace/issues/new?labels=preset&title=%5B%E9%A2%84%E8%AE%BE%E6%8A%95%E7%A8%BF%5D%20" target="_blank" rel="noopener"><svg viewBox="0 0 1024 1024" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M513.7 816.8L321 703.6v320.2l192.7-207zM1024 0.2L0 444.7 341.2 629l670.9-611.2-569.2 665.8 390.7 211.5L1024 0.2z"/></svg><span data-i18n="submit_preset">投稿配列</span></a>
     <div class="lang-wrap" id="langWrap">
       <button type="button" class="btn icon-only" id="langBtn" aria-label="Language" title="Language"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11L6 2L10 11M3.3333 8L8.6667 8M16 11L18 11M12 15L22 15M14 15C14.4767 16.1439 15.5203 18.0076 17 19.543C18.1074 20.6922 19.459 21.6576 21 22M20 15C19.5234 16.1439 18.4797 18.0076 17 19.543C15.8926 20.6922 14.541 21.6576 13 22"/><path d="M5.5492 15.3739L6.1373 16.8648C6.3173 17.3213 6.6787 17.6827 7.1352 17.8627L8.6261 18.4508C8.8518 18.5397 9 18.7576 9 19C9 19.2424 8.8518 19.4603 8.6261 19.5492L7.1352 20.1373C6.6787 20.3173 6.3173 20.6787 6.1373 21.1352L5.5492 22.6261C5.4603 22.8518 5.2424 23 5 23C4.7576 23 4.5397 22.8518 4.4508 22.6261L3.8627 21.1352C3.6827 20.6787 3.3213 20.3173 2.8648 20.1373L1.3739 19.5492C1.1482 19.4603 1 19.2424 1 19C1 18.7576 1.1482 18.5397 1.3739 18.4508L2.8648 17.8627C3.3213 17.6827 3.6827 17.3213 3.8627 16.8648L4.4508 15.3739C4.5397 15.1482 4.7576 15 5 15C5.2424 15 5.4603 15.1482 5.5492 15.3739ZM19.8433 2.2337L20.2108 3.1655C20.3233 3.4508 20.5492 3.6767 20.8345 3.7892L21.7663 4.1567C21.9074 4.2123 22 4.3485 22 4.5C22 4.6515 21.9074 4.7877 21.7663 4.8433L20.8345 5.2108C20.5492 5.3233 20.3233 5.5492 20.2108 5.8345L19.8433 6.7663C19.7877 6.9074 19.6515 7 19.5 7C19.3485 7 19.2123 6.9074 19.1567 6.7663L18.7892 5.8345C18.6767 5.5492 18.4508 5.3233 18.1655 5.2108L17.2337 4.8433C17.0926 4.7877 17 4.6515 17 4.5C17 4.3485 17.0926 4.2123 17.2337 4.1567L18.1655 3.7892C18.4508 3.6767 18.6767 3.4508 18.7892 3.1655L19.1567 2.2337C19.2123 2.0926 19.3485 2 19.5 2C19.6515 2 19.7877 2.0926 19.8433 2.2337Z" fill="currentColor" stroke="none"/></svg></button>
@@ -482,7 +513,47 @@ const BUILTINS = [
     ]) }
 ];
 
-const state = { list: [], payloads: new Map(), tag: "全部", q: "" };
+const urlDev = new URLSearchParams(location.search).get("type");
+const initDev = (urlDev === "mouse" || urlDev === "kb")
+  ? urlDev
+  : (localStorage.getItem("kt.presets.dev") === "mouse" ? "mouse" : "kb");
+const state = { dev: initDev, list: [], payloads: new Map(), mouseList: [], mousePayloads: new Map(), tag: "全部", q: "" };
+function curList() { return state.dev === "mouse" ? state.mouseList : state.list; }
+function curPayloads() { return state.dev === "mouse" ? state.mousePayloads : state.payloads; }
+function renderMouseSvg(payload) {
+  if (!payload || typeof payload.svg !== "string") return `<span style="color:var(--muted)">加载预览中...</span>`;
+  const clean = payload.svg
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\sid\s*=\s*["'][^"']+["']/gi, "");
+  return `<svg class="mouse-preview-svg" viewBox="${escHtml(payload.viewBox || "0 0 112 168")}" xmlns="http://www.w3.org/2000/svg">${clean}</svg>`;
+}
+function syncDevUrl(dev, push) {
+  try {
+    const u = new URL(location.href);
+    if (dev === "mouse") u.searchParams.set("type", "mouse");
+    else u.searchParams.delete("type");
+    if (push) history.pushState({ dev }, "", u.toString());
+    else history.replaceState({ dev }, "", u.toString());
+  } catch {}
+}
+function switchDev(dev, updateHistory = true) {
+  state.dev = dev === "mouse" ? "mouse" : "kb";
+  state.tag = "全部";
+  try { localStorage.setItem("kt.presets.dev", state.dev); } catch {}
+  if (updateHistory) syncDevUrl(state.dev, true);
+  else syncDevUrl(state.dev, false);
+  $("devSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.dev === state.dev));
+  if ($("studioLinkBtn")) $("studioLinkBtn").href = state.dev === "mouse" ? "mouse-studio.html" : "index.html";
+  renderTags();
+  renderGrid();
+}
+$("devSeg").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.dev !== state.dev) switchDev(b.dataset.dev, true); };
+window.addEventListener("popstate", () => {
+  const d = new URLSearchParams(location.search).get("type") === "mouse" ? "mouse" : "kb";
+  if (d !== state.dev) switchDev(d, false);
+});
 
 function renderSvg(keys, isMac = false) {
   if (!keys || !keys.length) return `<span style="color:var(--muted)">无按键预览</span>`;
@@ -553,8 +624,9 @@ function renderSvg(keys, isMac = false) {
 }
 
 function renderTags() {
-  const tagSet = new Set(["全部", "社区扩展", "软件内置"]);
-  for (const item of state.list) (item.tags || []).forEach(t => tagSet.add(t));
+  const list = curList();
+  const tagSet = state.dev === "mouse" ? new Set(["全部"]) : new Set(["全部", "社区扩展", "软件内置"]);
+  for (const item of list) (item.tags || []).forEach(t => tagSet.add(t));
   $("tagBar").innerHTML = [...tagSet].map(t =>
     `<button class="chip${state.tag === t ? " on" : ""}" data-tag="${escHtml(t)}">${escHtml(t)}</button>`
   ).join("");
@@ -564,28 +636,38 @@ function renderTags() {
 }
 
 function renderGrid() {
+  const list = curList();
+  const payloads = curPayloads();
+  const isMouse = state.dev === "mouse";
   const q = state.q.trim().toLowerCase();
-  const filtered = state.list.filter(item => {
+  const filtered = list.filter(item => {
     if (state.tag !== "全部" && !(item.tags || []).includes(state.tag)) return false;
     if (!q) return true;
     const hay = [item.name, item.brand, item.model, item.author, ...(item.tags || [])].join(" ").toLowerCase();
     return hay.includes(q);
   });
   const wt = (k, v) => (window.KT_WEB_I18N ? window.KT_WEB_I18N.t(k, v) : k);
-  $("countBadge").textContent = wt("pl_count", { cur: filtered.length, total: state.list.length });
+  $("countBadge").textContent = wt("pl_count", { cur: filtered.length, total: list.length });
   const grid = $("grid");
   if (!filtered.length) {
     grid.innerHTML = `<div class="empty">${escHtml(wt("pl_empty"))}</div>`;
     return;
   }
   grid.innerHTML = filtered.map(item => {
-    const payload = state.payloads.get(item.id);
-    const preview = payload ? renderSvg(payload.keys, isMacPreset(item)) : `<span style="color:var(--muted)">加载预览中...</span>`;
+    const payload = payloads.get(item.id);
+    const preview = payload
+      ? (isMouse ? renderMouseSvg(payload) : renderSvg(payload.keys, isMacPreset(item)))
+      : `<span style="color:var(--muted)">加载预览中...</span>`;
     const tags = (item.tags || []).map(t => `<span class="tag">${escHtml(t)}</span>`).join("");
-    const editUrl = `index.html?preset=${encodeURIComponent(item.editId || item.id)}`;
+    const editUrl = isMouse
+      ? `mouse-studio.html?preset=${encodeURIComponent(item.id)}`
+      : `index.html?preset=${encodeURIComponent(item.editId || item.id)}`;
+    const badgeText = isMouse
+      ? `${item.hotspots || "?"} 热区`
+      : `${item.keysCount || (payload ? payload.keys.length : "?")} 键`;
     return `<article class="card" data-pid="${escHtml(item.id)}">
       <div class="preview">
-        <span class="badge preview-badge">${item.keysCount || (payload ? payload.keys.length : "?")} 键</span>
+        <span class="badge preview-badge">${badgeText}</span>
         ${preview}
         ${item.author ? `<span class="preview-author">by ${escHtml(item.author)}</span>` : ""}
       </div>
@@ -606,20 +688,22 @@ function renderGrid() {
 
   grid.querySelectorAll(".card").forEach(card => {
     const pid = card.dataset.pid;
-    const item = state.list.find(x => x.id === pid);
+    const item = list.find(x => x.id === pid);
     const previewEl = card.querySelector(".preview");
     if (previewEl) {
       previewEl.title = "点击放大查看";
-      previewEl.onclick = () => openLightbox(item, state.payloads.get(pid));
+      previewEl.onclick = () => openLightbox(item, payloads.get(pid));
     }
     card.querySelectorAll("button[data-act]").forEach(btn => {
       btn.onclick = async () => {
-        const payload = state.payloads.get(pid);
+        const payload = payloads.get(pid);
         if (!payload) { showToast("预设仍在加载中，请稍候"); return; }
         const outJson = JSON.stringify(namedPresetPayload(item, payload), null, 2);
         if (btn.dataset.act === "copy") {
           await copyText(outJson);
-          showToast(`已复制 ${item.name} JSON！打开 Keytrace「导入配列」粘贴即可`);
+          showToast(isMouse
+            ? `已复制 ${item.name} JSON！放入 style/mice/ 目录即可生效`
+            : `已复制 ${item.name} JSON！打开 Keytrace「导入配列」粘贴即可`);
         } else if (btn.dataset.act === "download") {
           const blob = new Blob([outJson], { type: "application/json" });
           const a = document.createElement("a");
@@ -651,13 +735,16 @@ function applyLbTransform() {
 function resetLbView() { lbScale = 1; lbTx = 0; lbTy = 0; applyLbTransform(); }
 function openLightbox(item, payload) {
   if (!payload) { showToast("预设仍在加载中，请稍候"); return; }
-  lbCurrent = { item, payload };
+  const isMouse = state.dev === "mouse";
+  lbCurrent = { item, payload, isMouse };
   $("lbTitle").textContent = item.name;
   $("lbModel").textContent = item.model || "";
-  $("lbCount").textContent = `${item.keysCount || payload.keys.length} 键`;
-  $("lbInner").innerHTML = renderSvg(payload.keys, isMacPreset(item));
+  $("lbCount").textContent = isMouse ? `${item.hotspots || "?"} 热区` : `${item.keysCount || payload.keys.length} 键`;
+  $("lbInner").innerHTML = isMouse ? renderMouseSvg(payload) : renderSvg(payload.keys, isMacPreset(item));
   $("lbTags").innerHTML = (item.tags || []).map(t => `<span class="tag">${escHtml(t)}</span>`).join("");
-  $("lbEditBtn").href = `index.html?preset=${encodeURIComponent(item.editId || item.id)}`;
+  $("lbEditBtn").href = isMouse
+    ? `mouse-studio.html?preset=${encodeURIComponent(item.id)}`
+    : `index.html?preset=${encodeURIComponent(item.editId || item.id)}`;
   resetLbView();
   document.body.style.overflow = "hidden";
   $("lbMask").classList.add("show");
@@ -748,29 +835,94 @@ async function boot() {
     return { ...b, id: "builtin-" + b.id, editId: b.id, file: `${b.id}.json` };
   });
   state.list = [...builtins];
-  renderTags();
-  renderGrid();
+  switchDev(state.dev, false);
 
-  try {
-    const res = await fetch("presets/index.json", { cache: "no-store" });
-    if (!res.ok) return;
-    const list = await res.json();
-    const community = (Array.isArray(list) ? list : []).map(item => ({
-      ...item,
-      editId: item.id,
-      tags: item.tags && item.tags.includes("社区扩展") ? item.tags : ["社区扩展", ...(item.tags || [])]
-    }));
-    state.list = [...community, ...builtins];
-    renderTags();
-    renderGrid();
-    await Promise.all(community.map(async item => {
-      try {
-        const r = await fetch(`presets/${item.file}`, { cache: "no-store" });
-        if (r.ok) state.payloads.set(item.id, await r.json());
-      } catch {}
-    }));
-    renderGrid();
-  } catch {}
+  const loadKb = (async () => {
+    try {
+      const res = await fetch("presets/index.json", { cache: "no-store" });
+      if (!res.ok) return;
+      const list = await res.json();
+      const community = (Array.isArray(list) ? list : []).map(item => ({
+        ...item,
+        editId: item.id,
+        tags: item.tags && item.tags.includes("社区扩展") ? item.tags : ["社区扩展", ...(item.tags || [])]
+      }));
+      state.list = [...community, ...builtins];
+      if (state.dev === "kb") { renderTags(); renderGrid(); }
+      await Promise.all(community.map(async item => {
+        try {
+          const r = await fetch(`presets/${item.file}`, { cache: "no-store" });
+          if (r.ok) state.payloads.set(item.id, await r.json());
+        } catch {}
+      }));
+      if (state.dev === "kb") renderGrid();
+    } catch {}
+  })();
+
+  const BUILTIN_MICE_FALLBACK = [
+    {
+      id: "ergo-default", name: "5键人体工学鼠（带侧键）", model: "Keytrace Built-in · 5-Button + Wheel",
+      author: "Keytrace", tags: ["内置", "人体工学", "5键"], hotspots: 7, file: "ergo-default.json",
+      payload: { id: "ergo-default", name: "5键人体工学鼠（带侧键）", viewBox: "0 0 112 168", svg: `<path class="mshell" d="M22,48 C22,20 38,10 58,10 C78,10 94,20 94,48 L96,112 C96,144 79,158 58,158 C37,158 20,144 20,112 Z"/><path class="mpart" data-mvk="1001" d="M24,48 C24,23 38,13 56,12 L56,22.25 A8,8 0 0,0 50,30 L50,54 A8,8 0 0,0 56,61.75 L56,66 L23,66 Z"/><path class="mpart" data-mvk="1002" d="M60,12 C78,13 92,23 92,48 L93,66 L60,66 L60,61.75 A8,8 0 0,0 66,54 L66,30 A8,8 0 0,0 60,22.25 Z"/><path class="mwheel-ind" data-mvk="1006" d="M52,32 L52,29 A6,6 0 0,1 64,29 L64,32 Z"/><rect class="mwheel-ind" data-mvk="1003" x="52" y="34" width="12" height="16" rx="4"/><path class="mwheel-ind" data-mvk="1007" d="M52,52 L64,52 L64,55 A6,6 0 0,1 52,55 Z"/><rect class="mpart" data-mvk="1005" x="14" y="68" width="7" height="19" rx="3.5"/><rect class="mpart" data-mvk="1004" x="14" y="90" width="7" height="19" rx="3.5"/><text class="mlbl" data-mlbl="1001" x="39" y="40">L</text><text class="mlbl" data-mlbl="1002" x="77" y="40">R</text><path d="M58,25 L55.5,29 L60.5,29 Z" fill="var(--muted)" style="pointer-events:none"/><path d="M58,59 L55.5,55 L60.5,55 Z" fill="var(--muted)" style="pointer-events:none"/>` }
+    },
+    {
+      id: "basic-3", name: "3键通用鼠标（无侧键）", model: "Keytrace Built-in · 3-Button + Wheel",
+      author: "Keytrace", tags: ["内置", "通用", "3键"], hotspots: 5, file: "basic-3.json",
+      payload: { id: "basic-3", name: "3键通用鼠标（无侧键）", viewBox: "0 0 112 168", svg: `<path class="mshell" d="M22,48 C22,20 38,10 58,10 C78,10 94,20 94,48 L96,112 C96,144 79,158 58,158 C37,158 20,144 20,112 Z"/><path class="mpart" data-mvk="1001" d="M24,48 C24,23 38,13 56,12 L56,22.25 A8,8 0 0,0 50,30 L50,54 A8,8 0 0,0 56,61.75 L56,66 L23,66 Z"/><path class="mpart" data-mvk="1002" d="M60,12 C78,13 92,23 92,48 L93,66 L60,66 L60,61.75 A8,8 0 0,0 66,54 L66,30 A8,8 0 0,0 60,22.25 Z"/><path class="mwheel-ind" data-mvk="1006" d="M52,32 L52,29 A6,6 0 0,1 64,29 L64,32 Z"/><rect class="mwheel-ind" data-mvk="1003" x="52" y="34" width="12" height="16" rx="4"/><path class="mwheel-ind" data-mvk="1007" d="M52,52 L64,52 L64,55 A6,6 0 0,1 52,55 Z"/><text class="mlbl" data-mlbl="1001" x="39" y="40">L</text><text class="mlbl" data-mlbl="1002" x="77" y="40">R</text><path d="M58,25 L55.5,29 L60.5,29 Z" fill="var(--muted)" style="pointer-events:none"/><path d="M58,59 L55.5,55 L60.5,55 Z" fill="var(--muted)" style="pointer-events:none"/>` }
+    },
+    {
+      id: "logitech-m500s", name: "Logitech M500s（罗技有线工学鼠）", model: "Logitech M500s · 5-Button + Hyper-Fast Wheel",
+      author: "OpenQGIS", tags: ["罗技", "人体工学", "5键", "社区扩展"], hotspots: 7, file: "logitech-m500s.json",
+      payload: { id: "logitech-m500s", name: "Logitech M500s（罗技有线工学鼠）", viewBox: "0 0 245.2 410.3", svg: `<path class="mshell" d="m 79.262054,29.462891 -12.9707,0.04102 c -12.735,21.002718 -11.86248,16.282648 0,0 -29.24036,37.440131 -39.6252,75.514519 -41.45313,108.167969 -0.006,-3.08212 -0.008,-6.16879 -0.0371,-9.29883 -7.6204,13.905 -5.56937,50.89111 1.79688,49.30859 0.0796,0.56258 0.16107,1.12053 0.24414,1.67578 -8.02975,2.39999 0.48667,35.20345 10.33594,55.09181 l 0.0645,0.51758 c -0.0516,0.009 -0.0829,0.076 -0.0898,0.21093 -4.46805,87.34281 29.5005,135.09818 69.148436,148.57032 l 12.76563,3.59764 c 70.44026,5.74935 114.33455,-49.21008 104.01758,-146.35937 l -0.4122,-3.2438 -2.08194,-18.59213 c -3.55307,-33.63322 0.31814,-51.10586 -7.05469,-99.23047 -8.17907,-53.387213 -9.02108,-79.804024 -79.73438,-88.675774 l -5.53515,-0.150391 z"/><path fill="var(--card)" stroke="var(--border-strong)" stroke-width="1.1" style="vector-effect:non-scaling-stroke" d="m 65.573866,29.504567 12.970465,-0.04193 c -46.952612,66.607 -39.25832,137.434673 -13.640008,192.741493 5.407718,11.6746 13.121148,22.10102 19.124141,32.58399 19.428466,33.92773 72.183546,78.97221 34.320206,132.55782 l -12.76542,-3.59701 c 23.04906,-37.4308 3.65589,-56.09704 -31.994645,-111.04748 -25.147073,-38.7608 -50.809736,-79.7729 -41.576942,-162.64463 2.622015,-23.534689 9.95749,-41.623077 33.562203,-80.552253 z"/><g transform="translate(-68.7916,-390.0058)"><path class="mpart" data-mvk="1005" d="m 92.874939,518.37875 c 0.144869,15.84123 -0.351344,30.56844 2.035881,49.24367 -7.559859,2.44229 -9.737964,-35.18962 -2.035881,-49.24367 z"/><path class="mpart" data-mvk="1004" d="m 95.115999,569.31083 c -12.282246,2.81321 11.935001,72.96065 23.362631,70.12188 5.94103,-2.07837 -20.494383,-37.06368 -23.362631,-70.12188 z"/><path class="mwheel-ind" data-mvk="1006" d="m 199.49668,451.26162 c -6.4142,0 -11.57813,5.16393 -11.57813,11.57812 v 4.89258 h 23.15625 v -4.89258 c 0,-6.41419 -5.16393,-11.57812 -11.57812,-11.57812 z"/><path class="mwheel-ind" data-mvk="1003" d="m 211.10282,469.78143 h -23.21229 v 33.03606 h 23.21229 z"/><path class="mwheel-ind" data-mvk="1007" d="m 211.0748,504.95498 h -23.15625 v 4.19531 c 0,6.41419 5.16393,11.57813 11.57813,11.57813 6.41419,0 11.57812,-5.16394 11.57812,-11.57813 z"/><path class="mpart" d="m 208.57282,542.24549 -0.65676,17.92859 c -0.16469,4.49569 -3.83301,8.12045 -8.59419,8.12045 -4.76117,0 -8.49995,-3.62273 -8.59417,-8.12045 l -0.65677,-17.92859 z"/><path d="m 199.49739,456.38076 -4.19173,6.70677 h 8.38346 z" fill="var(--muted)" style="pointer-events:none"/><path d="m 199.49739,515.89072 -4.19173,-6.70677 h 8.38346 z" fill="var(--muted)" style="pointer-events:none"/></g><path class="mpart" data-mvk="1001" d="m 78.544331,29.462637 49.004659,1.630479 0.0937,28.087366 c -7.06584,1.939444 -11.05204,6.739521 -10.97025,13.231795 v 48.411043 c 0.55597,7.44476 4.53613,10.58698 11.42741,12.27391 v 16.25262 h -9.61689 v 23.26223 c 0.79081,3.40719 2.77986,6.54472 8.77968,8.77968 v 37.93226 H 63.344801 C 33.975314,152.23973 40.091888,82.391497 78.544331,29.462637 Z"/><path class="mpart" data-mvk="1002" d="m 133.08336,31.243468 0.0381,27.826048 c 4.51626,0.577422 10.67575,4.570262 11.50851,11.493699 l 0.001,48.533095 c -0.13326,4.63993 -2.34723,11.62657 -11.45528,13.86363 l 0.0183,16.40475 9.44037,0.006 -0.30301,23.01617 c -1.29233,4.27806 -4.33453,8.00054 -8.86853,8.92742 l 0.0251,37.80663 86.38424,0.0299 c -3.55318,-33.63361 0.31989,-51.10663 -7.05298,-99.23152 C 204.64011,66.53207 203.7966,40.115242 133.0833,31.243488 Z"/><text class="mlbl" data-mlbl="1001" x="84" y="132" style="font-size:20px">L</text><text class="mlbl" data-mlbl="1002" x="176" y="132" style="font-size:20px">R</text>` }
+    },
+    {
+      id: "logitech-mx-ergo", name: "Logitech MX Ergo（罗技轨迹球）", model: "Logitech MX Ergo · Thumb Trackball",
+      author: "OpenQGIS", tags: ["罗技", "轨迹球", "人体工学", "社区扩展"], hotspots: 8, file: "logitech-mx-ergo.json",
+      payload: { id: "logitech-mx-ergo", name: "Logitech MX Ergo（罗技轨迹球）", viewBox: "0 0 349 425", svg: `<g transform="translate(-35)"><path class="mshell" d="m 219.49523,33.10329 c 23.2883,9.9185 45.70083,20.64913 64.70134,33.6693 127.32577,95.88456 59.42909,271.85281 -56.80916,329.02323 -27.94745,16.25374 -64.13151,8.44788 -94.3005,-13.08245 C 91.248924,352.85538 130.64543,353.56231 85.894432,268.19285 69.99008,237.85284 70.433553,221.40574 69.952795,198.03584 c -0.652463,-31.71658 17.10199,-69.4368 60.070725,-81.09337 1.38608,-10.72894 -6.129,-59.25232 17.32958,-71.6727 22.5293,-8.58776 45.69384,-11.75042 72.14213,-12.16648 z"/><path class="mshell" d="m 217.97434,32.0048 c 10.64757,4.26848 43.30282,16.82339 64.00425,32.85443 17.19387,11.40679 31.69937,25.79459 38.25559,36.82192 4.22455,89.04032 16.85262,218.55935 -91.48036,293.39153 -26.57716,-0.33708 -76.51475,-9.26341 -85.49248,-31.56763 -1.02431,-27.91126 -7.90585,-231.28453 -8.30851,-268.1303 -1.09001,-22.63864 -5.31553,-37.60866 8.68308,-48.90976 12.54607,-6.58044 32.03092,-12.10477 74.33843,-14.46019 z"/></g><g transform="translate(-35,321.04)"><path class="mpart" data-mvk="1010" d="m 130.74977,-128.53258 c -0.71021,26.93682 0.49323,48.483326 -21.8761,46.227106 -26.712426,-2.69428 -42.756184,-27.698776 -43.613375,-44.839546 -1.212344,-24.24255 17.661713,-48.6238 45.513715,-51.68053 18.94525,-2.07922 20.72576,21.8468 19.97576,50.29297 z"/><circle cx="91.745247" cy="-147.07313" r="10.16466" fill="#ffffff" opacity="0.5" style="pointer-events:none"/><circle cx="89.535538" cy="-150.34351" r="5.038136" fill="#ffffff" opacity="0.95" style="pointer-events:none"/><path class="mpart" data-mvk="1001" d="m 218.86523,-288.6689 c -0.24022,-0.0964 -0.66284,-0.27587 -0.89062,-0.36718 -39.37354,-0.13574 -69.51758,12.15039 -69.51758,12.15039 0.17666,41.67302 0.0158,118.48865 5.23633,125.94726 3.28064,8.77773 29.1997,14.02716 55.63672,23.47656 v -39.70898 c 0,-4.80688 3.8689,-8.67773 8.67578,-8.67773 h 0.83984 l 0.002,-15.58594 h -2.11133 c -4.75128,0 -8.57617,-3.82489 -8.57617,-8.57617 v -35.50977 c 0,-4.75128 3.82489,-8.57617 8.57617,-8.57617 h 2.12109 z"/><path class="mpart" data-mvk="1002" d="m 218.86523,-288.6689 -0.008,44.57227 h 2.1211 c 4.75128,0 8.57617,3.82489 8.57617,8.57617 v 35.50977 c 0,4.75128 -3.82489,8.57617 -8.57617,8.57617 h -2.13086 l -0.002,15.58594 h 0.72071 c 4.80688,0 8.67773,3.87085 8.67773,8.67773 v 41.5625 c 24.20343,-1.02681 50.11879,-2.79176 54.24609,-10.01758 6.98624,-13.77895 6.00094,-84.96039 -0.82421,-120.11718 -28.08744,-18.86858 -51.81178,-28.51757 -62.80079,-32.92579 z"/><path class="mwheel-ind" data-mvk="1006" d="m 216.73633,-244.09663 c -4.75128,0 -8.57617,3.82489 -8.57617,8.57617 v 3.01953 h 21.39453 v -3.01953 c 0,-4.75128 -3.82489,-8.57617 -8.57617,-8.57617 z"/><path class="mwheel-ind" data-mvk="1003" d="m 229.58021,-231.0511 h -21.44557 v 24.28784 h 21.44557 z"/><path class="mwheel-ind" data-mvk="1007" d="m 229.55469,-205.31343 h -21.39453 v 5.30274 c 0,4.75128 3.82489,8.57617 8.57617,8.57617 h 4.24219 c 4.75128,0 8.57617,-3.82489 8.57617,-8.57617 z"/><path class="mpart" data-mvk="1004" d="m 139.28745,-210.66052 c -0.0651,7.58611 -1.07806,19.20251 0.69472,22.7629 1.89061,3.79703 6.30766,5.50622 9.57829,6.21009 l -1.58397,-37.31885 c 0,0 -8.62837,1.28171 -8.68904,8.34586 z"/><path class="mpart" data-mvk="1005" d="m 137.31241,-252.76119 c 0.18331,7.58417 -0.37096,15.13664 1.40182,18.69703 1.89061,3.79703 5.07023,4.35718 8.34086,5.06105 l -0.78848,-33.87171 c 0,0 -9.21107,-0.51391 -8.9542,10.11363 z"/><path class="mshell" d="m 218.00604,-175.84776 h 1.56066 c 4.80688,0 8.67668,3.8698 8.67668,8.67668 v 43.42128 c 0,4.80688 -3.8698,8.67668 -8.67668,8.67668 h -1.56066 c -4.80688,0 -8.67668,-3.8698 -8.67668,-8.67668 v -43.42128 c 0,-4.80688 3.8698,-8.67668 8.67668,-8.67668 z"/><path class="mpart" d="m 218.69798,-170.80185 c 2.82512,0 5.0995,2.27438 5.0995,5.0995 v 10.42072 c 0,2.82512 -2.27438,5.0995 -5.0995,5.0995 -2.82512,0 -5.0995,-2.27438 -5.0995,-5.0995 v -10.42072 c 0,-2.82512 2.27438,-5.0995 5.0995,-5.0995 z"/><path class="mpart" d="m 139.0667,-58.449921 c -2.83265,-1.42696 -5.39146,-3.60499 -6.21785,-5.66645 -0.0435,-14.35968 -0.57094,-26.42449 -0.0457,-38.226259 l 5.57122,-1.50053 z"/></g><g transform="translate(-35)"><path d="m 221.76927,86.307588 c -1.94122,0 -3.88244,0 -5.82366,0 0.93299,-2.11805 1.866,-4.2361 2.79898,-6.35415 1.00823,2.11805 2.01645,4.2361 3.02468,6.35415 z" fill="var(--muted)" style="pointer-events:none"/><path d="m 221.76927,119.37464 c -1.94122,0 -3.88244,0 -5.82366,0 0.93299,2.11805 1.866,4.2361 2.79898,6.35415 1.00823,-2.11805 2.01645,-4.2361 3.02468,-6.35415 z" fill="var(--muted)" style="pointer-events:none"/></g><text class="mlbl" data-mlbl="1001" x="144" y="108" style="font-size:21px">L</text><text class="mlbl" data-mlbl="1002" x="222" y="108" style="font-size:21px">R</text>` }
+    },
+    {
+      id: "logitech-mx-vertical", name: "Logitech MX Vertical（罗技垂直鼠）", model: "Logitech MX Vertical · 57° Ergonomic",
+      author: "OpenQGIS", tags: ["罗技", "垂直鼠", "人体工学", "5键", "社区扩展"], hotspots: 7, file: "logitech-mx-vertical.json",
+      payload: { id: "logitech-mx-vertical", name: "Logitech MX Vertical（罗技垂直鼠）", viewBox: "0 0 88.78 117.74", svg: `<path class="mshell" transform="translate(-18.885577)" d="m 51.840503,31.565489 c -3.790772,-0.986692 -22.989701,21.600708 -23.492827,44.721179 -0.307906,14.149429 5.795172,25.025942 18.156463,31.321922 5.81567,2.9621 25.184297,7.00467 37.451524,-0.42347 C 96.516718,99.579051 99.992208,83.348971 99.869475,70.919873 99.754064,59.232305 97.714311,40.347396 88.322411,27.11746 81.257943,17.166071 67.805393,8.0014208 56.675076,6.8039361 53.697698,6.483607 53.76781,6.0127927 53.76781,6.0127927 c 0,0 6.316494,27.6984573 -1.927307,25.5526963 z"/><g transform="translate(-18.885577)"><path class="mshell" d="m 50.042704,29.244018 0.724128,21.671547 c 0,0 0.601977,5.71538 4.988168,5.367616 7.21831,-0.572311 8.246016,-7.273548 7.902303,-10.71622 C 62.945307,38.43551 61.5682,25.534829 61.5682,25.534829 L 59.58822,8.8848282 c 0,0 -0.33483,-3.5039739 -5.412786,-2.050881 -5.07795,1.453093 -4.96282,6.9141698 -4.96282,6.9141698 z"/><path class="mshell" d="m 48.691161,28.458929 1.905697,22.113297 c 0,0 0.363243,4.715694 5.840459,3.362204 6.389535,-1.578937 5.599979,-8.00801 5.599979,-8.00801 l -2.0566,-20.920759 -1.97998,-16.6500003 c 0,0 -0.33483,-3.503974 -5.412786,-2.050881 -5.07795,1.453093 -4.96282,6.9141693 -4.96282,6.9141693 z"/><path class="mpart" d="m 55.817185,40.236176 c 3.554332,-0.490946 3.808413,2.126449 3.985609,5.040283 0.169078,3.409288 -1.254994,5.189439 -3.239209,5.718448 -2.634895,0.702487 -3.883533,-0.60467 -3.860984,-5.290849 0.012,-2.493347 -0.06964,-4.422601 3.114581,-5.467882 z"/><path class="mpart" data-mvk="1005" d="m 48.828693,30.288894 -0.644546,0.05619 c -0.274338,0.02392 -0.47599,0.264089 -0.452072,0.538428 l 0.573724,6.580847 c 0.02392,0.274339 0.264087,0.47599 0.538426,0.452073 l 0.644545,-0.05619 z"/><path class="mpart" data-mvk="1004" d="m 49.529051,38.382575 -0.644546,0.05619 c -0.274338,0.02392 -0.47599,0.264089 -0.452072,0.538428 l 0.573724,6.580847 c 0.02392,0.274339 0.264087,0.47599 0.538426,0.452073 l 0.644545,-0.05619 z"/><path class="mpart" data-mvk="1002" transform="translate(-14.843584,10.606518)" d="m 85.746178,1.2763379 c 0.838382,1.299487 2.065914,5.4012881 2.452991,6.8960081 2.346788,9.062246 4.747609,26.080329 4.747609,26.080329 1.978311,1.123616 13.010272,9.303574 13.300502,8.848051 0.29353,-0.460698 1.11471,0.710968 0.14314,-7.650706 C 105.41886,27.08834 102.7771,18.512476 100.43936,14.158261 97.845158,9.326393 91.019808,4.1305828 85.746178,1.2763379 Z"/><path class="mpart" data-mvk="1001" transform="translate(-14.843584,10.606518)" d="m 73.526263,-3.5120301 c 0,0 0.774299,0.4669625 1.120126,3.04048173 0.707184,5.26260837 2.918475,25.96403537 2.918475,25.96403537 0,0 0.734951,0.440294 1.34604,0.651294 0.611092,0.211 12.156175,7.087069 13.945941,8.058954 0.0081,0.0044 0.03856,0.05274 0.04705,0.05745 0,0 -2.47881,-16.984568 -4.033715,-23.210961 C 87.315271,4.8228259 86.587031,2.1459239 85.71218,1.2919878 80.589374,-1.8045344 73.526263,-3.5120301 73.526263,-3.5120301 Z"/><path class="mgrip" d="m 71.138838,16.79765 c 0,0 0.01395,-0.932679 1.697343,-0.239453 1.68339,0.693227 2.947181,4.844791 3.483589,7.147518 0.536408,2.302727 0.820725,4.83804 0.163467,6.091054 -0.470547,0.897066 -3.20309,0.09385 -3.574505,-1.584778 C 72.537314,26.533363 71.138838,16.79765 71.138838,16.79765 Z"/><g transform="translate(0.02331096)"><path class="mwheel-ind" data-mvk="1003" d="m 71.41851,17.339898 c 0,0 1.411127,-0.648791 2.490079,1.558351 1.078951,2.207143 1.145817,3.953972 0.565873,5.995926 -0.579944,2.041954 -1.487753,2.295972 -1.487753,2.295972 0,0 -0.07306,1.243049 0.73915,1.774056 1.445041,0.94474 2.170335,0.699781 2.170335,0.699781 0,0 1.807244,-2.488008 1.979305,-5.628322 0.118611,-2.164797 -1.08683,-4.357555 -1.876244,-5.200883 -0.790653,-0.844651 -2.448791,-1.923048 -4.580745,-1.494881 z"/><path class="mwheel-ind" data-mvk="1007" d="M 74.376741 25.212971 C 73.798096 26.963205 72.986643 27.190115 72.986643 27.190115 C 72.986643 27.190115 72.913407 28.433162 73.725617 28.964169 C 75.170658 29.908909 75.896031 29.663869 75.896031 29.663869 C 75.896031 29.663869 76.855955 28.342589 77.443226 26.410316 L 74.376741 25.212971 z"/><path class="mwheel-ind" data-mvk="1006" d="M 71.853377 17.252204 C 71.687387 17.258554 71.558819 17.291084 71.485957 17.314733 L 71.493708 17.325585 C 71.676452 17.291731 71.855758 17.268721 72.031144 17.255822 C 71.968076 17.250771 71.908707 17.250088 71.853377 17.252204 z M 72.031144 17.255822 C 72.540449 17.296612 73.280684 17.613713 73.908552 18.898101 C 74.118379 19.327331 74.289874 19.739403 74.425834 20.139371 L 76.478425 19.446389 C 76.311696 19.200723 76.148201 18.99352 75.999384 18.834539 C 75.286186 18.072634 73.867096 17.120795 72.031144 17.255822 z"/><path fill="var(--card)" stroke="none" style="pointer-events:none" d="m 71.41851,17.339898 1.415134,9.297482 c 0,0 0.100593,0.958325 0.301619,0.967386 0.342513,0.01544 1.674373,-1.905443 1.820632,-3.326141 0.179549,-1.744065 0.10729,-2.629251 -0.173031,-3.757732 -0.233549,-0.940181 -0.60967,-2.069498 -1.889699,-2.860832 -0.713436,-0.441056 -1.474655,-0.320163 -1.474655,-0.320163 z"/></g><path fill="none" stroke="var(--muted)" opacity="0.55" style="pointer-events:none;vector-effect:non-scaling-stroke" d="m 71.17292,16.879785 1.669563,11.001639 c 0,0 0.167069,0.891579 0.75675,1.396869 0.416056,0.356513 0.955838,0.590785 0.955838,0.590785"/></g><path d="m 56.110877,28.204327 -0.186844,-1.233974 1.214158,0.525294 z" fill="var(--muted)" style="pointer-events:none"/><path d="m 56.059596,19.479852 0.04778,-0.837262 0.725752,0.513319 z" fill="var(--muted)" style="pointer-events:none"/><text class="mlbl" data-mlbl="1001" x="47" y="23" style="font-size:6px">L</text><text class="mlbl" data-mlbl="1002" x="64" y="32" style="font-size:6px">R</text>` }
+    },
+    {
+      id: "logitech-mx-master-4", name: "Logitech MX Master 4（罗技大师）", model: "Logitech MX Master 4 · MagSpeed + Thumb Wheel",
+      author: "OpenQGIS", tags: ["罗技", "人体工学", "5键", "社区扩展"], hotspots: 7, file: "logitech-mx-master-4.json",
+      payload: { id: "logitech-mx-master-4", name: "Logitech MX Master 4（罗技大师）", viewBox: "0 0 109.31 130.67", svg: `<g transform="translate(-57.854305,-73.430465)"><path class="mshell" d="m 103.23349,78.165771 c -4.206715,0.06926 -6.626426,1.707474 -8.592755,4.631759 -2.621773,3.899047 -1.739591,12.736182 -1.989543,19.60811 -0.249952,6.87193 -0.649687,17.1415 -1.41025,19.99361 -0.248434,0.93163 -0.709851,1.5289 -1.321366,1.93683 -1.260597,0.84093 -3.158853,0.87849 -5.143355,1.39061 -2.947183,0.76056 -4.943611,2.66221 -6.559807,5.03897 -1.6162,2.37676 -5.89398,15.40132 -7.795389,20.15484 -1.901407,4.75352 -1.331475,8.36602 0.189652,12.64419 1.521126,4.27816 12.644463,15.59189 21.390942,23.00738 8.746481,7.41549 19.543971,11.09958 30.232781,10.64793 10.68881,-0.45165 20.91527,-6.75033 26.14414,-19.48976 5.22887,-12.73944 1.9016,-35.17581 1.33118,-43.25679 -0.27787,-3.93646 -0.69137,-10.33161 -1.09709,-16.57057 -0.42716,-6.56874 -0.84606,-12.96456 -1.08985,-16.1339 -0.47536,-6.179567 -2.75711,-10.362641 -7.32049,-13.595034 -3.12644,-2.214563 -13.57284,-5.243557 -22.21983,-7.363891 -3.97422,-0.974522 -7.56858,-1.756868 -9.89707,-2.180229 -1.84868,-0.336125 -3.44966,-0.48714 -4.8519,-0.464055 z"/><path class="mshell" d="m 117.98246,121.59516 c 0,0 -17.985578,3.20779 -20.103163,4.38423 -2.11353,1.17418 -1.703284,3.88859 -1.701705,3.89899 l 0.03359,17.67075 H 89.74646 c 0.183685,7.82435 3.293112,5.92532 3.629236,17.21911 0.336124,11.29379 -0.300776,13.15319 -1.759066,13.73818 -1.458289,0.585 -4.484412,-0.8672 -7.47913,-4.76509 -2.994721,-3.89788 -8.414148,-8.31893 -9.697599,-12.12174 -1.283449,-3.80282 -1.710893,-5.89406 -0.95033,-8.31835 0.760564,-2.4243 5.846885,-16.35234 7.272941,-18.77663 1.426057,-2.4243 2.471387,-3.34951 3.944979,-3.89796 1.473591,-0.54845 4.42407,-0.83788 5.06429,-2.85512 l 0.147795,-3.43545 c -1.260597,0.84093 -3.158853,0.87849 -5.143355,1.39061 -2.947183,0.76056 -4.943611,2.66221 -6.559807,5.03897 -1.6162,2.37676 -5.89398,15.40132 -7.795389,20.15484 -1.901407,4.75352 -1.331475,8.36602 0.189652,12.64419 1.521126,4.27816 12.644463,15.59189 21.390942,23.00738 8.746481,7.41549 19.543971,11.09958 30.232781,10.64793 10.68881,-0.45165 20.91527,-6.75033 26.14414,-19.48976 5.22887,-12.73944 1.9016,-35.17581 1.33118,-43.25679 -0.27787,-3.93646 -0.69137,-10.33161 -1.09709,-16.57057 z"/><rect x="117.23514" y="134.47603" width="1.2713974" height="1.6524754" ry="0.63569868" fill="var(--accent)" stroke="none" style="pointer-events:none"/><path class="mpart" data-mvk="1002" d="M 117.98246,80.810055 V 95.45929 h 4.06435 v 19.76417 l -4.06435,-1.47898 v 7.85068 l 30.63017,-3.69228 c -0.42716,-6.56874 -0.84606,-12.96456 -1.08985,-16.1339 -0.47536,-6.179569 -2.75711,-10.362641 -7.32049,-13.595034 -3.12644,-2.214563 -13.57284,-5.243557 -22.21983,-7.363891 z"/><path class="mpart" data-mvk="1001" d="m 117.98246,80.810055 c -3.97422,-0.974522 -7.56858,-1.756868 -9.89707,-2.180229 -7.39474,-1.344498 -10.822883,0.268657 -13.444655,4.167704 -2.621773,3.899047 -1.739591,12.736186 -1.989543,19.60811 -0.249952,6.87193 -0.649687,17.1415 -1.41025,19.99361 -0.248434,0.93163 -0.709851,1.5289 -1.321366,1.93683 l -0.241329,5.60948 6.499345,-0.0672 c -0.0016,-0.0104 -0.411825,-2.72481 1.701705,-3.89899 2.117585,-1.17644 20.103163,-4.38423 20.103163,-4.38423 v -7.85068 l -4.28759,-1.56063 V 95.45929 h 4.28759 z"/><path class="mwheel-ind" data-mvk="1006" d="m 113.69482,95.459095 v 3.836975 h 8.35195 v -3.836975 h -4.06435 z"/><path class="mwheel-ind" data-mvk="1003" d="m 122.04677,99.29607 h -8.35195 v 10.71252 h 8.35195 z"/><path class="mwheel-ind" data-mvk="1007" d="m 122.04677,110.00859 h -8.35195 v 2.17507 l 4.2876,1.56062 4.06435,1.47898 z"/><path class="mpart" d="m 120.07381,124.39964 -4.94337,1.28364 v 7.91425 l 4.89738,-1.31206 z"/><path class="mpart" d="m 89.678247,129.94556 0.06821,17.60357 h 6.464722 l -0.03359,-17.67075 z"/><path class="mpart" d="m 89.771781,127.77153 c -0.64022,2.01724 -3.590699,2.30667 -5.06429,2.85512 -1.473592,0.54845 -2.518922,1.47366 -3.944979,3.89796 -1.426056,2.42429 -6.512377,16.35233 -7.272941,18.77663 -0.760563,2.42429 -0.333119,4.51553 0.95033,8.31835 1.283451,3.80281 6.702878,8.22386 9.697599,12.12174 2.994718,3.89789 6.020841,5.35009 7.47913,4.76509 1.45829,-0.58499 2.09519,-2.44439 1.759066,-13.73818 -0.336124,-11.29379 -3.445551,-9.39476 -3.629236,-17.21911 l -0.06821,-17.60357 z"/><rect class="mpart" data-mvk="1005" x="86.458977" y="135.61105" width="1.3794547" height="8.9592209" rx="0.18166807" ry="1.1798905"/><rect class="mpart" data-mvk="1004" x="86.489891" y="146.08577" width="1.379456" height="8.9592209" rx="0.18166824" ry="1.1798905"/><path d="m 118.64127,98.339248 c -0.51362,0 -1.02723,0 -1.54085,0 0.24686,-0.5604 0.49371,-1.120798 0.74057,-1.681198 0.26676,0.5604 0.53351,1.120798 0.80028,1.681198 z" fill="var(--muted)" style="pointer-events:none"/><path d="m 118.64127,111.0562 c -0.51362,0 -1.02723,0 -1.54085,0 0.24686,0.5604 0.49371,1.1208 0.74057,1.6812 0.26676,-0.5604 0.53351,-1.1208 0.80028,-1.6812 z" fill="var(--muted)" style="pointer-events:none"/></g><text class="mlbl" data-mlbl="1001" x="45" y="28" style="font-size:6.5px">L</text><text class="mlbl" data-mlbl="1002" x="76" y="28" style="font-size:6.5px">R</text>` }
+    },
+    {
+      id: "ergo-trackball", name: "拇指轨迹球鼠标", model: "Thumb Trackball · 5-Button + Ball",
+      author: "Keytrace", tags: ["轨迹球", "人体工学", "社区扩展"], hotspots: 8, file: "ergo-trackball.json",
+      payload: { id: "ergo-trackball", name: "拇指轨迹球鼠标", viewBox: "0 0 128 168", svg: `<path class="mshell" d="M30,48 C30,20 46,10 68,10 C90,10 108,22 108,52 L110,114 C110,144 92,158 68,158 C46,158 32,146 28,124 C20,116 14,104 14,90 C14,74 22,62 30,54 Z"/><path class="mpart" data-mvk="1001" d="M34,48 C34,24 48,14 66,13 L66,22.25 A8,8 0 0,0 60,30 L60,54 A8,8 0 0,0 66,61.75 L66,68 L33,68 Z"/><path class="mpart" data-mvk="1002" d="M70,13 C88,14 104,24 104,50 L105,68 L70,68 L70,61.75 A8,8 0 0,0 76,54 L76,30 A8,8 0 0,0 70,22.25 Z"/><path class="mwheel-ind" data-mvk="1006" d="M62,32 L62,29 A6,6 0 0,1 74,29 L74,32 Z"/><rect class="mwheel-ind" data-mvk="1003" x="62" y="34" width="12" height="16" rx="4"/><path class="mwheel-ind" data-mvk="1007" d="M62,52 L74,52 L74,55 A6,6 0 0,1 62,55 Z"/><rect class="mpart" data-mvk="1005" x="32" y="24" width="8" height="16" rx="3.5"/><rect class="mpart" data-mvk="1004" x="32" y="43" width="8" height="16" rx="3.5"/><circle class="mpart" data-mvk="1010" cx="30" cy="92" r="16"/><circle cx="25" cy="86" r="4.5" fill="#fff" opacity=".32" style="pointer-events:none"/><text class="mlbl" data-mlbl="1001" x="49" y="40">L</text><text class="mlbl" data-mlbl="1002" x="88" y="40">R</text>` }
+    }
+  ];
+  state.mouseList = BUILTIN_MICE_FALLBACK.map(({ payload, ...meta }) => {
+    state.mousePayloads.set(meta.id, payload);
+    return meta;
+  });
+
+  const loadMice = (async () => {
+    if (location.protocol === "file:") {
+      if (state.dev === "mouse") { renderTags(); renderGrid(); }
+      return;
+    }
+    try {
+      const res = await fetch("presets/mice/index.json", { cache: "no-store" });
+      if (!res.ok) return;
+      const list = await res.json();
+      if (Array.isArray(list) && list.length) state.mouseList = list;
+      if (state.dev === "mouse") { renderTags(); renderGrid(); }
+      await Promise.all(state.mouseList.map(async item => {
+        try {
+          const r = await fetch(`presets/mice/${item.file}`, { cache: "no-store" });
+          if (r.ok) state.mousePayloads.set(item.id, await r.json());
+        } catch {}
+      }));
+      if (state.dev === "mouse") renderGrid();
+    } catch {}
+  })();
+
+  await Promise.all([loadKb, loadMice]);
 }
 
 if (window.KT_WEB_I18N) {
