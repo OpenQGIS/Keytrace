@@ -1,40 +1,15 @@
-use crate::keys::{KeyPressEvent, MouseMoveBatch};
+use crate::keys::{KeyPressEvent, MouseMoveBatch, MOUSE_FN1, MOUSE_FN2};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
+use std::sync::{OnceLock, RwLock};
 
 #[cfg(windows)]
 mod win;
 
 #[cfg(target_os = "macos")]
 mod mac;
-
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
-
-type ProbeCallback = Box<dyn Fn(String) + Send + Sync>;
-static PROBE_ENABLED: AtomicBool = AtomicBool::new(false);
-static PROBE_CB: OnceLock<ProbeCallback> = OnceLock::new();
-
-pub fn set_probe_callback<F>(cb: F)
-where
-    F: Fn(String) + Send + Sync + 'static,
-{
-    let _ = PROBE_CB.set(Box::new(cb));
-}
-
-pub fn set_input_probe_enabled(enabled: bool) {
-    PROBE_ENABLED.store(enabled, Ordering::Relaxed);
-}
-
-pub(crate) fn is_input_probe_enabled() -> bool {
-    PROBE_ENABLED.load(Ordering::Relaxed)
-}
-
-pub(crate) fn emit_probe(line: String) {
-    if PROBE_ENABLED.load(Ordering::Relaxed) {
-        if let Some(cb) = PROBE_CB.get() {
-            cb(line);
-        }
-    }
-}
 
 pub(crate) fn fnv1a_64(bytes: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
@@ -206,5 +181,177 @@ pub fn is_password_input_active() -> bool {
     #[cfg(not(any(windows, target_os = "macos")))]
     {
         false
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DeviceProtocolRule {
+    #[serde(default)]
+    pub vid_pid: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub hidpp_cids: HashMap<String, u16>,
+    #[serde(default)]
+    pub mouse_buttons: HashMap<String, u16>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct ParsedDeviceRule {
+    hidpp_cids: HashMap<u16, u16>,
+    mouse_buttons: HashMap<i64, u16>,
+}
+
+#[derive(Debug, Clone)]
+pub struct DeviceRuleTable {
+    by_vid_pid: HashMap<String, ParsedDeviceRule>,
+    wildcard: ParsedDeviceRule,
+}
+
+impl Default for DeviceRuleTable {
+    fn default() -> Self {
+        let mut wildcard = ParsedDeviceRule::default();
+        // Built-in defaults for Logitech HID++ 2.0 diverted buttons & standard extra buttons
+        wildcard.hidpp_cids.insert(0x01A0, MOUSE_FN1); // Actions Ring / Smart button
+        wildcard.hidpp_cids.insert(0x00C3, MOUSE_FN2); // Gesture button
+        wildcard.hidpp_cids.insert(0x00C4, MOUSE_FN2); // Mode-Shift button
+        wildcard.mouse_buttons.insert(5, MOUSE_FN1);
+        wildcard.mouse_buttons.insert(6, MOUSE_FN2);
+        Self {
+            by_vid_pid: HashMap::new(),
+            wildcard,
+        }
+    }
+}
+
+impl DeviceRuleTable {
+    fn apply_rule(&mut self, rule: DeviceProtocolRule) {
+        let key = rule.vid_pid.trim().to_ascii_uppercase();
+        let target = if key.is_empty() || key == "*" {
+            &mut self.wildcard
+        } else {
+            self.by_vid_pid.entry(key).or_default()
+        };
+        for (raw_cid, vk) in rule.hidpp_cids {
+            let clean = raw_cid.trim().trim_start_matches("0x").trim_start_matches("0X");
+            if let Ok(cid) = u16::from_str_radix(clean, 16) {
+                target.hidpp_cids.insert(cid, vk);
+            }
+        }
+        for (raw_btn, vk) in rule.mouse_buttons {
+            if let Ok(btn) = raw_btn.trim().parse::<i64>() {
+                target.mouse_buttons.insert(btn, vk);
+            }
+        }
+    }
+
+    pub fn from_dir(dir: &Path) -> Self {
+        let mut table = Self::default();
+        let Ok(entries) = fs::read_dir(dir) else {
+            return table;
+        };
+        let mut paths: Vec<_> = entries
+            .filter_map(|e| e.ok().map(|x| x.path()))
+            .filter(|p| p.extension().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case("json")).unwrap_or(false))
+            .collect();
+        paths.sort();
+        for path in paths {
+            let Ok(raw) = fs::read_to_string(&path) else { continue };
+            let trimmed = raw.trim();
+            if trimmed.starts_with('[') {
+                if let Ok(list) = serde_json::from_str::<Vec<DeviceProtocolRule>>(trimmed) {
+                    for r in list {
+                        table.apply_rule(r);
+                    }
+                }
+            } else if let Ok(rule) = serde_json::from_str::<DeviceProtocolRule>(trimmed) {
+                table.apply_rule(rule);
+            }
+        }
+        table
+    }
+
+    pub fn lookup_hidpp_cid(&self, vid_pid: &str, cid: u16) -> Option<u16> {
+        let key = vid_pid.trim().to_ascii_uppercase();
+        if !key.is_empty() {
+            if let Some(r) = self.by_vid_pid.get(&key) {
+                if let Some(&vk) = r.hidpp_cids.get(&cid) {
+                    return Some(vk);
+                }
+            }
+        }
+        self.wildcard.hidpp_cids.get(&cid).copied()
+    }
+
+    pub fn lookup_extra_mouse_btn(&self, vid_pid: &str, btn: i64) -> Option<u16> {
+        let key = vid_pid.trim().to_ascii_uppercase();
+        if !key.is_empty() {
+            if let Some(r) = self.by_vid_pid.get(&key) {
+                if let Some(&vk) = r.mouse_buttons.get(&btn) {
+                    return Some(vk);
+                }
+            }
+        }
+        self.wildcard.mouse_buttons.get(&btn).copied()
+    }
+}
+
+static DEVICE_RULES: OnceLock<RwLock<DeviceRuleTable>> = OnceLock::new();
+
+fn rules_lock() -> &'static RwLock<DeviceRuleTable> {
+    DEVICE_RULES.get_or_init(|| RwLock::new(DeviceRuleTable::default()))
+}
+
+pub fn load_device_rules(dir: &Path) {
+    let table = DeviceRuleTable::from_dir(dir);
+    if let Ok(mut guard) = rules_lock().write() {
+        *guard = table;
+    }
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn lookup_hidpp_cid(vid_pid: &str, cid: u16) -> Option<u16> {
+    rules_lock()
+        .read()
+        .ok()
+        .and_then(|g| g.lookup_hidpp_cid(vid_pid, cid))
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn lookup_extra_mouse_btn(vid_pid: &str, btn: i64) -> Option<u16> {
+    rules_lock()
+        .read()
+        .ok()
+        .and_then(|g| g.lookup_extra_mouse_btn(vid_pid, btn))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_rules_load_from_json_and_override_by_vid_pid() {
+        let dir = std::env::temp_dir().join("keytrace_test_device_rules");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("logitech.json"),
+            r#"{
+              "vid_pid": "046D:B042",
+              "name": "MX Master 4",
+              "hidpp_cids": { "0x01A0": 1012, "00D0": 1011 },
+              "mouse_buttons": { "7": 1011 }
+            }"#,
+        )
+        .unwrap();
+
+        let table = DeviceRuleTable::from_dir(&dir);
+        assert_eq!(table.lookup_hidpp_cid("046D:B042", 0x01A0), Some(1012));
+        assert_eq!(table.lookup_hidpp_cid("046D:B042", 0x00D0), Some(1011));
+        assert_eq!(table.lookup_hidpp_cid("046D:B034", 0x01A0), Some(1011)); // fallback to wildcard
+        assert_eq!(table.lookup_extra_mouse_btn("046D:B042", 7), Some(1011));
+        assert_eq!(table.lookup_extra_mouse_btn("046D:B042", 5), Some(1011)); // wildcard fallback
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

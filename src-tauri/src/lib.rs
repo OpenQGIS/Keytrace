@@ -364,11 +364,6 @@ fn set_track_cursor_path(enabled: bool, state: State<'_, Arc<AppState>>) -> bool
 }
 
 #[tauri::command]
-fn set_input_probe_enabled(enabled: bool) {
-    platform::set_input_probe_enabled(enabled);
-}
-
-#[tauri::command]
 fn update_input_device(
     id: String,
     alias: String,
@@ -1147,7 +1142,6 @@ pub fn run() {
             save_custom_layout,
             save_custom_mouse,
             set_track_cursor_path,
-            set_input_probe_enabled,
             update_input_device,
             get_device_month_stats,
             get_daily_tracks,
@@ -1255,12 +1249,9 @@ pub fn run() {
 
             tray_builder.build(app)?;
 
-            let handle_probe = handle.clone();
-            platform::set_probe_callback(move |line| {
-                let _ = handle_probe.emit("keytrace://input-probe", line);
-            });
             let handle_listener = handle.clone();
             let state_listener = Arc::clone(&state_for_setup);
+            platform::load_device_rules(&state_for_setup.store.devices_style_dir());
             let track_on = state_for_setup.store.track_cursor_path();
             platform::set_track_path_enabled(track_on);
             platform::set_password_guard_enabled(track_on);

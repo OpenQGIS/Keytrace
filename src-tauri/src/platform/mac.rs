@@ -1,4 +1,4 @@
-use super::{emit_probe, fnv1a_64, is_input_probe_enabled, vendor_name};
+use super::{fnv1a_64, lookup_extra_mouse_btn, lookup_hidpp_cid, vendor_name};
 use crate::keys::{
     is_modifier_vk, vk_to_osd_label, InputDeviceMeta, KeyPressEvent, ModifierTapTracker, Modifiers,
     MouseMoveBatch, TrackSample, MOUSE_HWHEEL_LEFT, MOUSE_HWHEEL_RIGHT, MOUSE_LEFT, MOUSE_MIDDLE,
@@ -66,6 +66,8 @@ extern "C" {
     fn IOHIDDeviceGetProperty(device: IOHIDDeviceRef, key: CFStringRef) -> CFTypeRef;
     fn IOHIDDeviceConformsTo(device: IOHIDDeviceRef, usage_page: u32, usage: u32) -> u8;
     fn IOHIDValueGetElement(value: IOHIDValueRef) -> *mut c_void;
+    fn IOHIDValueGetBytePtr(value: IOHIDValueRef) -> *const u8;
+    fn IOHIDValueGetLength(value: IOHIDValueRef) -> isize;
     fn IOHIDValueGetIntegerValue(value: IOHIDValueRef) -> isize;
     fn IOHIDElementGetDevice(element: *mut c_void) -> IOHIDDeviceRef;
     fn IOHIDElementGetUsagePage(element: *mut c_void) -> u32;
@@ -300,11 +302,37 @@ unsafe fn hid_prop_string(device: IOHIDDeviceRef, key: &str) -> String {
         .unwrap_or_default()
 }
 
+pub(crate) fn parse_logi_hidpp_diverted_cids(report: &[u8]) -> Option<Vec<u16>> {
+    let payload = if report.len() == 20 && report[0] == 0x11 {
+        &report[1..]
+    } else if report.len() == 19 {
+        report
+    } else {
+        return None;
+    };
+    // Logitech HID++ 2.0 reprogControlsV4 divertedButtonsEvent:
+    // payload[0] = devIdx (0xFF BT or 0x01..=0x06 receiver), payload[2] = 0x00 (event func 0)
+    if !(payload[0] == 0xFF || (1..=6).contains(&payload[0])) || payload[2] != 0x00 {
+        return None;
+    }
+    let mut cids = Vec::new();
+    for chunk in payload[3..payload.len().min(11)].chunks_exact(2) {
+        let cid = u16::from_be_bytes([chunk[0], chunk[1]]);
+        if cid == 0 {
+            break;
+        }
+        cids.push(cid);
+    }
+    Some(cids)
+}
+
 #[derive(Default)]
 struct ActiveHidDevices {
     cache: HashMap<usize, (bool, InputDeviceMeta)>,
     last_keyboard: Option<InputDeviceMeta>,
     last_mouse: Option<InputDeviceMeta>,
+    active_cids: HashMap<usize, HashSet<u16>>,
+    on_key: Option<Arc<dyn Fn(KeyPressEvent) + Send + Sync>>,
 }
 
 impl ActiveHidDevices {
@@ -319,7 +347,8 @@ impl ActiveHidDevices {
         let is_mouse = IOHIDDeviceConformsTo(dev, 0x01, 0x02) != 0
             || IOHIDDeviceConformsTo(dev, 0x01, 0x01) != 0;
         let is_kb = IOHIDDeviceConformsTo(dev, 0x01, 0x06) != 0
-            || IOHIDDeviceConformsTo(dev, 0x01, 0x07) != 0;
+            || IOHIDDeviceConformsTo(dev, 0x01, 0x07) != 0
+            || IOHIDDeviceConformsTo(dev, 0x0C, 0x01) != 0;
         if !is_mouse && !is_kb {
             return None;
         }
@@ -348,12 +377,92 @@ impl ActiveHidDevices {
         }
     }
 
-    unsafe fn on_input_value(&mut self, dev: IOHIDDeviceRef) {
-        if let Some((is_mouse, meta)) = self.resolve_device(dev) {
+    unsafe fn on_input_value(&mut self, dev: IOHIDDeviceRef, value: IOHIDValueRef) {
+        let meta_opt = if let Some((is_mouse, meta)) = self.resolve_device(dev) {
             if is_mouse {
-                self.last_mouse = Some(meta);
+                self.last_mouse = Some(meta.clone());
+                Some(meta)
             } else {
                 self.last_keyboard = Some(meta);
+                None
+            }
+        } else {
+            None
+        };
+
+        let elem = IOHIDValueGetElement(value);
+        if elem.is_null() {
+            return;
+        }
+        let up = IOHIDElementGetUsagePage(elem);
+        if up == 0x0C {
+            let u = IOHIDElementGetUsage(elem);
+            let vk = match u {
+                0xE9 => Some(0xAFu16), // Volume Up
+                0xEA => Some(0xAEu16), // Volume Down
+                0xE2 => Some(0xADu16), // Mute
+                _ => None,
+            };
+            if let Some(vk) = vk {
+                if IOHIDValueGetIntegerValue(value) != 0 {
+                    if let Some(cb) = &self.on_key {
+                        let dev_meta = meta_opt.or_else(|| self.last_keyboard.clone());
+                        cb(KeyPressEvent {
+                            vk,
+                            label: vk_to_osd_label(vk, true),
+                            is_modifier: false,
+                            is_mouse: false,
+                            tap_only: false,
+                            modifiers: Modifiers::default(),
+                            is_mac: true,
+                            device: dev_meta,
+                        });
+                    }
+                }
+            }
+            return;
+        }
+        if up != 0xFF43 {
+            return;
+        }
+        let len = IOHIDValueGetLength(value);
+        let ptr = IOHIDValueGetBytePtr(value);
+        if ptr.is_null() || len < 19 || len > 32 {
+            return;
+        }
+        let report = std::slice::from_raw_parts(ptr, len as usize);
+        if let Some(cids) = parse_logi_hidpp_diverted_cids(report) {
+            let vid_pid = meta_opt
+                .as_ref()
+                .map(|m| m.vid_pid.as_str())
+                .unwrap_or("");
+            let prev = self.active_cids.entry(dev as usize).or_default();
+            let mut newly_pressed = Vec::new();
+            for &cid in &cids {
+                if !prev.contains(&cid) {
+                    if let Some(vk) = lookup_hidpp_cid(vid_pid, cid) {
+                        newly_pressed.push(vk);
+                    }
+                }
+            }
+            prev.clear();
+            prev.extend(cids);
+            if !newly_pressed.is_empty() {
+                if let Some(cb) = &self.on_key {
+                    let dev_meta = meta_opt.or_else(|| self.last_mouse.clone());
+                    for vk in newly_pressed {
+                        cb(KeyPressEvent {
+                            vk,
+                            label: vk_to_osd_label(vk, true),
+                            is_modifier: false,
+                            is_mouse: true,
+                            tap_only: false,
+                            modifiers: Modifiers::default(),
+                            is_mac: true,
+                            device: dev_meta.clone(),
+                        });
+                    }
+                }
             }
         }
     }
@@ -395,23 +504,8 @@ extern "C" fn hid_input_value_cb(
             return;
         }
         let state = &*(ctx as *const Mutex<ActiveHidDevices>);
-        let dev_meta = if let Ok(mut guard) = state.lock() {
-            guard.on_input_value(dev);
-            guard.cache.get(&(dev as usize)).map(|(_, m)| m.clone())
-        } else {
-            None
-        };
-        if is_input_probe_enabled() {
-            let up = IOHIDElementGetUsagePage(elem);
-            let u = IOHIDElementGetUsage(elem);
-            // Skip high-frequency X/Y cursor movement axes (0x01:0x30, 0x01:0x31)
-            if !(up == 0x01 && (u == 0x30 || u == 0x31)) {
-                let iv = IOHIDValueGetIntegerValue(value);
-                if iv != 0 {
-                    let dname = dev_meta.map(|m| m.name).unwrap_or_else(|| "unknown".into());
-                    emit_probe(format!("IOHID usagePage=0x{up:02X} usage=0x{u:02X} val={iv} dev={dname}"));
-                }
-            }
+        if let Ok(mut guard) = state.lock() {
+            guard.on_input_value(dev, value);
         }
     }
 }
@@ -421,10 +515,10 @@ unsafe fn start_hid_manager_on_current_loop(hid_state: Arc<Mutex<ActiveHidDevice
     if mgr.is_null() {
         return;
     }
-    let make_match = |usage: i32| {
+    let make_match = |page: i32, usage: i32| {
         let k_page = CFString::new("DeviceUsagePage");
         let k_usage = CFString::new("DeviceUsage");
-        let v_page = CFNumber::from(0x01i32);
+        let v_page = CFNumber::from(page);
         let v_usage = CFNumber::from(usage);
         CFDictionary::from_CFType_pairs(&[
             (k_page.as_CFType(), v_page.as_CFType()),
@@ -432,10 +526,11 @@ unsafe fn start_hid_manager_on_current_loop(hid_state: Arc<Mutex<ActiveHidDevice
         ])
     };
     let matches = CFArray::from_CFTypes(&[
-        make_match(0x06).as_CFType(), // Keyboard
-        make_match(0x07).as_CFType(), // Keypad
-        make_match(0x02).as_CFType(), // Mouse
-        make_match(0x01).as_CFType(), // Pointer / Trackpad
+        make_match(0x01, 0x06).as_CFType(), // Keyboard
+        make_match(0x01, 0x07).as_CFType(), // Keypad
+        make_match(0x01, 0x02).as_CFType(), // Mouse
+        make_match(0x01, 0x01).as_CFType(), // Pointer / Trackpad
+        make_match(0x0C, 0x01).as_CFType(), // Consumer Control (Volume roller / Media keys)
     ]);
     IOHIDManagerSetDeviceMatchingMultiple(mgr, matches.as_concrete_TypeRef());
 
@@ -625,7 +720,10 @@ where
     let move_cb: Arc<dyn Fn(MouseMoveBatch) + Send + Sync> = Arc::new(on_mouse_move);
     let pressed = Arc::new(Mutex::new(HashSet::<u16>::new()));
     let tap_tracker = Arc::new(Mutex::new(ModifierTapTracker::default()));
-    let hid_devices = Arc::new(Mutex::new(ActiveHidDevices::default()));
+    let hid_devices = Arc::new(Mutex::new(ActiveHidDevices {
+        on_key: Some(Arc::clone(&cb) as Arc<dyn Fn(KeyPressEvent) + Send + Sync>),
+        ..Default::default()
+    }));
     let move_acc = Arc::new(Mutex::new(MoveAccumulator::new()));
 
     std::thread::spawn(move || {
@@ -676,9 +774,6 @@ where
                     CGEventType::LeftMouseDown => {
                         tap_clone.lock().unwrap().on_mouse_down();
                         let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
-                        if is_input_probe_enabled() {
-                            emit_probe(format!("CGEvent LeftMouseDown vk={MOUSE_LEFT} dev={}", dev.as_ref().map(|d| d.id.as_str()).unwrap_or("-")));
-                        }
                         cb_clone(KeyPressEvent {
                             vk: MOUSE_LEFT,
                             label: vk_to_osd_label(MOUSE_LEFT, true),
@@ -693,9 +788,6 @@ where
                     CGEventType::RightMouseDown => {
                         tap_clone.lock().unwrap().on_mouse_down();
                         let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
-                        if is_input_probe_enabled() {
-                            emit_probe(format!("CGEvent RightMouseDown vk={MOUSE_RIGHT} dev={}", dev.as_ref().map(|d| d.id.as_str()).unwrap_or("-")));
-                        }
                         cb_clone(KeyPressEvent {
                             vk: MOUSE_RIGHT,
                             label: vk_to_osd_label(MOUSE_RIGHT, true),
@@ -710,14 +802,17 @@ where
                     CGEventType::OtherMouseDown => {
                         let btn = event.get_integer_value_field(EventField::MOUSE_EVENT_BUTTON_NUMBER);
                         let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
-                        if is_input_probe_enabled() {
-                            emit_probe(format!("CGEvent OtherMouseDown btn={btn} dev={}", dev.as_ref().map(|d| d.id.as_str()).unwrap_or("-")));
-                        }
                         let vk = match btn {
                             2 => MOUSE_MIDDLE,
                             3 => MOUSE_X1,
                             4 => MOUSE_X2,
-                            _ => return None,
+                            other => {
+                                let vp = dev.as_ref().map(|d| d.vid_pid.as_str()).unwrap_or("");
+                                match lookup_extra_mouse_btn(vp, other) {
+                                    Some(v) => v,
+                                    None => return None,
+                                }
+                            }
                         };
                         tap_clone.lock().unwrap().on_mouse_down();
                         cb_clone(KeyPressEvent {
@@ -737,12 +832,6 @@ where
                         let pt1 = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_1);
                         let pt2 = event.get_integer_value_field(EventField::SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_2);
                         let dev = hid_for_tap.lock().ok().and_then(|g| g.last_mouse.clone());
-                        if is_input_probe_enabled() {
-                            emit_probe(format!(
-                                "CGEvent ScrollWheel axis1={delta1} axis2={delta2} pt1={pt1} pt2={pt2} dev={}",
-                                dev.as_ref().map(|d| d.id.as_str()).unwrap_or("-")
-                            ));
-                        }
                         let eff1 = if delta1 != 0 { delta1 } else { pt1 };
                         let eff2 = if delta2 != 0 { delta2 } else { pt2 };
                         let vk = if eff1 > 0 {
@@ -772,10 +861,6 @@ where
                         let code = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) as u16;
                         let is_repeat =
                             event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0;
-                        if is_input_probe_enabled() && !is_repeat {
-                            let dev_id = hid_for_tap.lock().ok().and_then(|g| g.last_keyboard.as_ref().map(|d| d.id.clone()));
-                            emit_probe(format!("CGEvent KeyDown mac_code=0x{code:02X} ({code}) dev={}", dev_id.as_deref().unwrap_or("-")));
-                        }
                         if let Some(vk) = mac_keycode_to_vk(code) {
                             if !is_repeat {
                                 let is_mod = is_modifier_vk(vk);
@@ -972,5 +1057,20 @@ mod tests {
         assert!(kb.id.starts_with("kb_"));
         assert_eq!(kb.kind, "keyboard");
         assert_eq!(kb.name, "Apple (05AC:0340)");
+    }
+
+    #[test]
+    fn parse_logi_hidpp_diverted_cids_handles_press_and_release() {
+        let press_19 = [0xFF, 0x0D, 0x00, 0x01, 0xA0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(parse_logi_hidpp_diverted_cids(&press_19), Some(vec![0x01A0]));
+
+        let press_20 = [0x11, 0xFF, 0x0D, 0x00, 0x00, 0xC3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(parse_logi_hidpp_diverted_cids(&press_20), Some(vec![0x00C3]));
+
+        let release = [0xFF, 0x0D, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(parse_logi_hidpp_diverted_cids(&release), Some(vec![]));
+
+        let non_button_evt = [0xFF, 0x0D, 0x10, 0xF6, 0x18, 0x01, 0xA1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(parse_logi_hidpp_diverted_cids(&non_button_evt), None);
     }
 }

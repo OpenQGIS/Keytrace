@@ -14,6 +14,8 @@ pub const MOUSE_HWHEEL_LEFT: u16 = 1008;
 pub const MOUSE_HWHEEL_RIGHT: u16 = 1009;
 #[allow(dead_code)]
 pub const MOUSE_TRACKBALL_ROLL: u16 = 1010;
+pub const MOUSE_FN1: u16 = 1011;
+pub const MOUSE_FN2: u16 = 1012;
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Modifiers {
@@ -105,7 +107,7 @@ impl ModifierTapTracker {
 }
 
 pub fn is_mouse_vk(vk: u16) -> bool {
-    (MOUSE_LEFT..=MOUSE_TRACKBALL_ROLL).contains(&vk)
+    (MOUSE_LEFT..=MOUSE_FN2).contains(&vk)
 }
 
 pub fn is_modifier_vk(vk: u16) -> bool {
@@ -302,6 +304,8 @@ pub fn vk_to_osd_label(vk: u16, is_mac: bool) -> String {
         MOUSE_HWHEEL_LEFT => "横滚←".into(),
         MOUSE_HWHEEL_RIGHT => "横滚→".into(),
         MOUSE_TRACKBALL_ROLL => "轨迹球".into(),
+        MOUSE_FN1 => "功能键1".into(),
+        MOUSE_FN2 => "功能键2".into(),
         0x08 => if is_mac { "⌫" } else { "Backspace" }.into(),
         0x09 => if is_mac { "⇥" } else { "Tab" }.into(),
         0x0D | 0x6C => if is_mac { "↩" } else { "Enter" }.into(),

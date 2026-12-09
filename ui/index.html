@@ -1367,24 +1367,6 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
         </div>
         <div class="labs-dev-list" id="labsDeviceList"></div>
       </section>
-
-      <section class="card" id="labsProbeCard" style="grid-column:1/-1">
-        <div class="head" style="align-items:center">
-          <div>
-            <div class="title">输入事件探针（外设键位诊断）</div>
-            <div class="sub">默认关闭零开销；开启后自动去重汇总特殊侧键、横向滚轮与 HID 码位，点击操作本身不会混入记录</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px">
-            <button class="btn" id="copyProbeBtn" style="height:26px;padding:0 10px">复制报告</button>
-            <button class="btn" id="clearProbeBtn" style="height:26px;padding:0 10px">清空</button>
-            <button class="switch" id="inputProbeSwitch" title="开启或关闭原始输入事件探针"></button>
-          </div>
-        </div>
-        <div id="labsProbeLatest" style="margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--plate);font-size:12px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <span>探针未开启。打开右上角开关后，操作鼠标侧键、横向滚轮或特殊按键即可自动归类显示。</span>
-        </div>
-        <div id="labsProbeList" style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;max-height:220px;overflow:auto"></div>
-      </section>
     </div>
   </main>
 </div>

@@ -391,6 +391,7 @@ impl Store {
         // Ensure style/mice/ exists with the default ergonomic mouse SVG template
         if let Some(style_dir) = style_path.parent() {
             let _ = ensure_default_mouse_template(&style_dir.join("mice"), false);
+            let _ = fs::create_dir_all(style_dir.join("devices"));
         }
 
         let store = Arc::new(Self {
@@ -440,6 +441,10 @@ impl Store {
     /// Reserved directory for custom SVG mouse layouts (`style/mice/`).
     pub fn mice_dir(&self) -> PathBuf {
         self.style_dir().join("mice")
+    }
+
+    pub fn devices_style_dir(&self) -> PathBuf {
+        self.style_dir().join("devices")
     }
 
     pub fn export_default_mouse(&self) -> Result<String, String> {
