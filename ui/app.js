@@ -3426,7 +3426,7 @@ function renderLabsTracks() {
   const ctx = canvas.getContext("2d");
 
   const styleMode = state.trackStyle || "nebula"; // "nebula" | "iograph"
-  const pal = state.trackPalette || "inferno";     // "inferno" | "ice" | "accent" | "ink"
+  const pal = state.trackPalette || "accent";      // "accent" | "inferno" | "ice" | "ink"
   const isLightPaper = pal === "ink";
   const stageEl = $("labsTrackStage");
   if (stageEl) stageEl.style.background = isLightPaper ? "#FAF9F6" : (pal === "ice" ? "#060A12" : "#07070C");
