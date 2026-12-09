@@ -1,4 +1,4 @@
-use crate::keys::KeyPressEvent;
+use crate::keys::{KeyPressEvent, MouseMoveBatch};
 
 #[cfg(windows)]
 mod win;
@@ -6,19 +6,23 @@ mod win;
 #[cfg(target_os = "macos")]
 mod mac;
 
-pub fn start_listener<F>(on_key: F)
+pub fn start_listener<F, M>(on_key: F, on_mouse_move: M)
 where
     F: Fn(KeyPressEvent) + Send + Sync + 'static,
+    M: Fn(MouseMoveBatch) + Send + Sync + 'static,
 {
     #[cfg(windows)]
-    win::start_listener(on_key);
+    win::start_listener(on_key, on_mouse_move);
 
     #[cfg(target_os = "macos")]
-    mac::start_listener(on_key);
+    {
+        let _ = on_mouse_move;
+        mac::start_listener(on_key);
+    }
 
     #[cfg(not(any(windows, target_os = "macos")))]
     {
-        let _ = on_key;
+        let _ = (on_key, on_mouse_move);
     }
 }
 
@@ -105,6 +109,16 @@ pub fn start_password_guard() {
 pub fn set_password_guard_enabled(enabled: bool) {
     #[cfg(windows)]
     win::set_password_guard_enabled(enabled);
+
+    #[cfg(not(windows))]
+    {
+        let _ = enabled;
+    }
+}
+
+pub fn set_track_path_enabled(enabled: bool) {
+    #[cfg(windows)]
+    win::set_track_path_enabled(enabled);
 
     #[cfg(not(windows))]
     {

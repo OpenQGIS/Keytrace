@@ -11,7 +11,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
-use store::{MergeStatsResult, OsdConfig, Snapshot, Store};
+use store::{DailyTrackFile, MergeStatsResult, MonthlyDeviceShard, OsdConfig, Snapshot, Store};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -224,7 +224,7 @@ async fn set_osd_config(
 ) -> Result<OsdConfig, String> {
     let cfg = state.store.set_osd(config);
     let osd_on = state.osd_enabled.load(Ordering::SeqCst);
-    platform::set_password_guard_enabled(osd_on && cfg.hide_in_password);
+    platform::set_password_guard_enabled((osd_on && cfg.hide_in_password) || state.store.track_cursor_path());
     if osd_on {
         if let Some(win) = app.get_webview_window("overlay") {
             platform::configure_overlay_window(&win, cfg.always_on_fullscreen);
@@ -346,6 +346,51 @@ fn load_custom_font(name: String, state: State<'_, Arc<AppState>>) -> Result<Vec
 #[tauri::command]
 fn open_mice_folder(state: State<'_, Arc<AppState>>) {
     let dir = state.store.mice_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    #[cfg(windows)]
+    let _ = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = Command::new("open").arg(&dir).spawn();
+}
+
+#[tauri::command]
+fn set_track_cursor_path(enabled: bool, state: State<'_, Arc<AppState>>) -> bool {
+    let val = state.store.set_track_cursor_path(enabled);
+    platform::set_track_path_enabled(val);
+    let osd_on = state.osd_enabled.load(Ordering::SeqCst);
+    let hide_pwd = state.store.osd_config().hide_in_password;
+    platform::set_password_guard_enabled((osd_on && hide_pwd) || val);
+    val
+}
+
+#[tauri::command]
+fn update_input_device(
+    id: String,
+    alias: String,
+    dpi: u64,
+    state: State<'_, Arc<AppState>>,
+) -> bool {
+    state.store.update_input_device(&id, &alias, dpi)
+}
+
+#[tauri::command]
+fn get_device_month_stats(month: String, state: State<'_, Arc<AppState>>) -> MonthlyDeviceShard {
+    state.store.get_device_month_stats(&month)
+}
+
+#[tauri::command]
+fn get_daily_tracks(day: String, state: State<'_, Arc<AppState>>) -> DailyTrackFile {
+    state.store.get_daily_tracks(&day)
+}
+
+#[tauri::command]
+fn clear_daily_tracks(day: String, state: State<'_, Arc<AppState>>) {
+    state.store.clear_daily_tracks(&day);
+}
+
+#[tauri::command]
+fn open_tracks_folder(state: State<'_, Arc<AppState>>) {
+    let dir = state.store.tracks_dir();
     let _ = std::fs::create_dir_all(&dir);
     #[cfg(windows)]
     let _ = Command::new("explorer").arg(&dir).spawn();
@@ -944,7 +989,7 @@ fn set_overlay_enabled(app: &AppHandle, state: &Arc<AppState>, enabled: bool) {
     }
     let final_state = state.osd_enabled.load(Ordering::SeqCst);
     let hide_pwd = state.store.osd_config().hide_in_password;
-    platform::set_password_guard_enabled(final_state && hide_pwd);
+    platform::set_password_guard_enabled((final_state && hide_pwd) || state.store.track_cursor_path());
     if let Some(item) = state.osd_menu_item.get() {
         let _ = item.set_checked(final_state);
     }
@@ -957,7 +1002,7 @@ fn handle_key_event(app: &AppHandle, state: &Arc<AppState>, ev: KeyPressEvent) {
         return;
     }
     if !ev.tap_only {
-        let added = state.store.add(ev.vk);
+        let added = state.store.add_with_device(ev.vk, ev.device.as_ref());
 
         let main_open = app.get_webview_window("main").is_some();
         let popover_open = state.popover_visible.load(Ordering::Relaxed);
@@ -1096,6 +1141,12 @@ pub fn run() {
             export_layout_template,
             save_custom_layout,
             save_custom_mouse,
+            set_track_cursor_path,
+            update_input_device,
+            get_device_month_stats,
+            get_daily_tracks,
+            clear_daily_tracks,
+            open_tracks_folder,
             open_mac_permission_settings,
             open_main_from_popover,
             hide_popover,
@@ -1107,6 +1158,8 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
 
+            let version_label = format!("Keytrace v{}", env!("CARGO_PKG_VERSION"));
+            let version_item = MenuItem::with_id(app, "version", &version_label, false, None::<&str>)?;
             let open_item = MenuItem::with_id(app, "open", "打开 Keytrace", true, None::<&str>)?;
             let osd_item =
                 CheckMenuItem::with_id(app, "osd", "录屏按键显示 (OSD)", true, false, None::<&str>)?;
@@ -1126,6 +1179,7 @@ pub fn run() {
             let menu = Menu::with_items(
                 app,
                 &[
+                    &version_item,
                     &open_item,
                     &sep1,
                     &osd_item,
@@ -1150,7 +1204,7 @@ pub fn run() {
 
             let tray_builder = tray_builder
                 .menu(&menu)
-                .tooltip("Keytrace — 离线键鼠热力统计与录屏浮层")
+                .tooltip(format!("{} — 离线键鼠热力统计与录屏浮层", version_label))
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click {
@@ -1197,10 +1251,28 @@ pub fn run() {
 
             let handle_listener = handle.clone();
             let state_listener = Arc::clone(&state_for_setup);
+            let track_on = state_for_setup.store.track_cursor_path();
+            platform::set_track_path_enabled(track_on);
+            platform::set_password_guard_enabled(track_on);
             platform::start_password_guard();
-            platform::start_listener(move |ev| {
-                handle_key_event(&handle_listener, &state_listener, ev);
-            });
+            let state_move = Arc::clone(&state_listener);
+            platform::start_listener(
+                move |ev| {
+                    handle_key_event(&handle_listener, &state_listener, ev);
+                },
+                move |batch| {
+                    if state_move.store.track_mouse() {
+                        state_move.store.add_mouse_distance(
+                            batch.dist_dp,
+                            batch.raw_dist,
+                            batch.device.as_ref(),
+                        );
+                    }
+                    if !batch.samples.is_empty() && state_move.store.track_cursor_path() {
+                        state_move.store.append_track_samples(&batch.samples);
+                    }
+                },
+            );
 
             if !background_only {
                 open_main_window(&handle);

@@ -211,6 +211,7 @@ where
                             tap_only: false,
                             modifiers: mods,
                             is_mac: true,
+                            device: None,
                         });
                     }
                     CGEventType::RightMouseDown => {
@@ -223,6 +224,7 @@ where
                             tap_only: false,
                             modifiers: mods,
                             is_mac: true,
+                            device: None,
                         });
                     }
                     CGEventType::OtherMouseDown => {
@@ -242,6 +244,7 @@ where
                             tap_only: false,
                             modifiers: mods,
                             is_mac: true,
+                            device: None,
                         });
                     }
                     CGEventType::ScrollWheel => {
@@ -262,6 +265,7 @@ where
                             tap_only: false,
                             modifiers: mods,
                             is_mac: true,
+                            device: None,
                         });
                     }
                     CGEventType::KeyDown => {
@@ -281,6 +285,7 @@ where
                                     tap_only: false,
                                     modifiers: mods,
                                     is_mac: true,
+                                    device: None,
                                 });
                             }
                         }
@@ -305,6 +310,7 @@ where
                                         tap_only: false,
                                         modifiers: mods,
                                         is_mac: true,
+                                        device: None,
                                     });
                                 }
                             } else {
@@ -319,6 +325,7 @@ where
                                         tap_only: true,
                                         modifiers: Modifiers::default(),
                                         is_mac: true,
+                                        device: None,
                                     });
                                 }
                             }

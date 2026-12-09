@@ -1,44 +1,325 @@
 use crate::keys::{
-    is_modifier_vk, vk_to_osd_label, KeyPressEvent, ModifierTapTracker, Modifiers, MOUSE_LEFT,
-    MOUSE_MIDDLE, MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
+    is_modifier_vk, vk_to_osd_label, InputDeviceMeta, KeyPressEvent, ModifierTapTracker, Modifiers,
+    MouseMoveBatch, TrackSample, MOUSE_HWHEEL_LEFT, MOUSE_HWHEEL_RIGHT, MOUSE_LEFT, MOUSE_MIDDLE,
+    MOUSE_RIGHT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP, MOUSE_X1, MOUSE_X2,
 };
 use crate::monitor::format_win_hw_id;
-use std::cell::Cell;
-use std::collections::HashSet;
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::mem::{size_of, zeroed};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
 use windows_sys::core::GUID;
-use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, LRESULT, WPARAM};
-use windows_sys::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
+use windows_sys::Win32::Foundation::{BOOL, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::{
+    EnumDisplayDevicesW, GetMonitorInfoW, MonitorFromPoint, DISPLAY_DEVICEW, MONITORINFOEXW,
+    MONITOR_DEFAULTTONEAREST,
+};
 use windows_sys::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
     COINIT_APARTMENTTHREADED,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
+use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows_sys::Win32::UI::Input::{
-    GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER,
-    RIDEV_INPUTSINK, RID_INPUT, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE,
+    GetRawInputData, GetRawInputDeviceInfoW, RegisterRawInputDevices, HRAWINPUT, RAWINPUT,
+    RAWINPUTDEVICE, RAWINPUTHEADER, RIDEV_INPUTSINK, RIDI_DEVICENAME, RID_INPUT,
+    RIM_TYPEKEYBOARD, RIM_TYPEMOUSE,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetWindowLongW,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetCursorPos, GetMessageW, GetWindowLongW,
     RegisterClassW, SetWindowLongW, SetWindowPos, EDD_GET_DEVICE_INTERFACE_NAME,
     EVENT_OBJECT_FOCUS, EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GWL_STYLE, HWND_MESSAGE,
-    HWND_TOPMOST, MSG, RI_KEY_BREAK, RI_KEY_E0, RI_KEY_E1, RI_MOUSE_BUTTON_4_DOWN,
-    RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_MIDDLE_BUTTON_DOWN,
-    RI_MOUSE_RIGHT_BUTTON_DOWN, RI_MOUSE_WHEEL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-    SWP_NOSIZE, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_INPUT, WNDCLASSW,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    HWND_TOPMOST, MSG, RI_KEY_BREAK, RI_KEY_E0, RI_KEY_E1,
+    RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_HWHEEL, RI_MOUSE_LEFT_BUTTON_DOWN,
+    RI_MOUSE_MIDDLE_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_DOWN, RI_MOUSE_WHEEL, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
+    WM_INPUT, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 
+const MOUSE_MOVE_ABSOLUTE: u32 = 0x01;
+
 type Callback = Box<dyn Fn(KeyPressEvent) + Send + Sync>;
+type MouseMoveCallback = Box<dyn Fn(MouseMoveBatch) + Send + Sync>;
 
 static CALLBACK: OnceLock<Callback> = OnceLock::new();
+static MOUSE_MOVE_CB: OnceLock<MouseMoveCallback> = OnceLock::new();
+static TRACK_PATH_ENABLED: AtomicBool = AtomicBool::new(false);
 static PRESSED: OnceLock<Mutex<HashSet<u16>>> = OnceLock::new();
 static TAP_TRACKER: OnceLock<Mutex<ModifierTapTracker>> = OnceLock::new();
+
+pub fn set_track_path_enabled(enabled: bool) {
+    TRACK_PATH_ENABLED.store(enabled, Ordering::Relaxed);
+}
+
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+fn vendor_name(vid: &str) -> Option<&'static str> {
+    match vid {
+        "046D" => Some("Logitech"),
+        "05AC" => Some("Apple"),
+        "045E" => Some("Microsoft"),
+        "1532" => Some("Razer"),
+        "1038" => Some("SteelSeries"),
+        "046E" => Some("Behavior Tech"),
+        "04D9" => Some("Holtek / SANWA"),
+        "258A" => Some("SINO WEALTH"),
+        "3434" => Some("Keychron"),
+        "0C45" => Some("Microdia"),
+        "04F3" => Some("Elan"),
+        "093A" => Some("PixArt"),
+        "1B1C" => Some("Corsair"),
+        "04D8" => Some("Microchip"),
+        "248A" => Some("Maxxter"),
+        "2DC8" => Some("8BitDo"),
+        "320F" => Some("Wooting"),
+        "054C" => Some("Sony"),
+        "17EF" => Some("Lenovo"),
+        "413C" => Some("Dell"),
+        "03F0" => Some("HP"),
+        "0B05" => Some("ASUS"),
+        _ => None,
+    }
+}
+
+fn extract_hex_tag(upper: &str, tag: &str) -> Option<String> {
+    let idx = upper.find(tag)?;
+    let rest = &upper[idx + tag.len()..];
+    let code: String = rest.chars().take(4).collect();
+    if code.len() == 4 && code.chars().all(|c| c.is_ascii_hexdigit()) {
+        Some(code)
+    } else {
+        None
+    }
+}
+
+/// Parse a Windows Raw Input HID device interface path into an anonymous stable ID + friendly label.
+pub(crate) fn parse_win_raw_device_id(raw_path: &str, is_mouse: bool) -> InputDeviceMeta {
+    let kind = if is_mouse { "mouse" } else { "keyboard" }.to_string();
+    let prefix = if is_mouse { "ms" } else { "kb" };
+    let trimmed = raw_path.trim().trim_end_matches('\0');
+    // Strip trailing volatile interface GUID `#{...}`
+    let stable = match trimmed.rfind("#{") {
+        Some(pos) => &trimmed[..pos],
+        None => trimmed,
+    };
+    let upper = stable.to_ascii_uppercase();
+    let hash = fnv1a_64(upper.as_bytes());
+    let id = format!("{prefix}_{:08x}", (hash & 0xffff_ffff) as u32);
+
+    let vid = extract_hex_tag(&upper, "VID_").or_else(|| extract_hex_tag(&upper, "VID&0002"));
+    let pid = extract_hex_tag(&upper, "PID_").or_else(|| extract_hex_tag(&upper, "PID&"));
+    let (vid_pid, name) = match (vid, pid) {
+        (Some(v), Some(p)) => {
+            let vp = format!("{v}:{p}");
+            let label = match vendor_name(&v) {
+                Some(brand) => format!("{brand} ({vp})"),
+                None => format!("{} ({vp})", if is_mouse { "Mouse" } else { "Keyboard" }),
+            };
+            (vp, label)
+        }
+        _ => (
+            String::new(),
+            if is_mouse {
+                format!("Mouse ({})", &id[3..7])
+            } else {
+                format!("Keyboard ({})", &id[3..7])
+            },
+        ),
+    };
+
+    InputDeviceMeta {
+        id,
+        kind,
+        name,
+        vid_pid,
+    }
+}
+
+unsafe fn query_raw_device_meta(hdevice: HANDLE, is_mouse: bool) -> Option<InputDeviceMeta> {
+    if hdevice.is_null() {
+        return None;
+    }
+    let key = ((hdevice as usize) << 1) | (is_mouse as usize);
+    thread_local! {
+        static CACHE: RefCell<HashMap<usize, InputDeviceMeta>> = RefCell::new(HashMap::new());
+    }
+    let cached = CACHE.with(|c| c.borrow().get(&key).cloned());
+    if cached.is_some() {
+        return cached;
+    }
+    let mut len: u32 = 0;
+    let r1 = GetRawInputDeviceInfoW(hdevice, RIDI_DEVICENAME, null_mut(), &mut len);
+    if r1 == u32::MAX || len == 0 || len > 1024 {
+        return None;
+    }
+    let mut buf = vec![0u16; len as usize];
+    let r2 = GetRawInputDeviceInfoW(hdevice, RIDI_DEVICENAME, buf.as_mut_ptr() as *mut c_void, &mut len);
+    if r2 == u32::MAX {
+        return None;
+    }
+    let path = String::from_utf16_lossy(&buf);
+    let meta = parse_win_raw_device_id(&path, is_mouse);
+    CACHE.with(|c| {
+        let mut m = c.borrow_mut();
+        if m.len() > 64 {
+            m.clear();
+        }
+        m.insert(key, meta.clone());
+    });
+    Some(meta)
+}
+
+struct MoveAccumulator {
+    device: Option<InputDeviceMeta>,
+    raw_dist: f64,
+    dist_dp: f64,
+    last_cursor: Option<(i32, i32)>,
+    last_track_pt: Option<(i32, i32)>,
+    last_track_time: Instant,
+    samples: Vec<TrackSample>,
+    last_sample: Instant,
+    last_flush: Instant,
+}
+
+impl MoveAccumulator {
+    fn new() -> Self {
+        let now = Instant::now();
+        Self {
+            device: None,
+            raw_dist: 0.0,
+            dist_dp: 0.0,
+            last_cursor: None,
+            last_track_pt: None,
+            last_track_time: now,
+            samples: Vec::new(),
+            last_sample: now,
+            last_flush: now,
+        }
+    }
+
+    fn flush(&mut self) {
+        let dp = self.dist_dp.round() as u64;
+        let raw = self.raw_dist.round() as u64;
+        let samples = std::mem::take(&mut self.samples);
+        self.dist_dp = 0.0;
+        self.raw_dist = 0.0;
+        self.last_flush = Instant::now();
+        if dp > 0 || raw > 0 || !samples.is_empty() {
+            if let Some(cb) = MOUSE_MOVE_CB.get() {
+                cb(MouseMoveBatch {
+                    device: self.device.clone(),
+                    dist_dp: dp,
+                    raw_dist: raw,
+                    samples,
+                });
+            }
+        }
+    }
+
+    unsafe fn record(&mut self, dev: Option<InputDeviceMeta>, dx: i32, dy: i32) {
+        let dev_changed = match (&self.device, &dev) {
+            (Some(a), Some(b)) => a.id != b.id,
+            (None, Some(_)) => true,
+            _ => false,
+        };
+        if dev_changed {
+            self.flush();
+            self.device = dev;
+        } else if self.device.is_none() && dev.is_some() {
+            self.device = dev;
+        }
+
+        if dx != 0 || dy != 0 {
+            self.raw_dist += ((dx as f64).hypot(dy as f64)).min(4000.0);
+        }
+
+        let now = Instant::now();
+        if now.duration_since(self.last_sample).as_millis() >= 25 {
+            self.last_sample = now;
+            let mut pt: POINT = zeroed();
+            if GetCursorPos(&mut pt) != 0 {
+                let hmon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+                let mut dpi_x: u32 = 96;
+                let mut dpi_y: u32 = 96;
+                if !hmon.is_null() {
+                    let _ = GetDpiForMonitor(hmon, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y);
+                }
+                let scale = (dpi_x.max(48) as f64) / 96.0;
+                if let Some((lx, ly)) = self.last_cursor {
+                    let sdx = (pt.x - lx) as f64;
+                    let sdy = (pt.y - ly) as f64;
+                    if sdx != 0.0 || sdy != 0.0 {
+                        let dp = sdx.hypot(sdy) / scale;
+                        // Ignore single-step teleports (RDP / game cursor recenter)
+                        if dp < 1200.0 {
+                            self.dist_dp += dp;
+                        }
+                    }
+                }
+                self.last_cursor = Some((pt.x, pt.y));
+
+                // Optional normalized cursor path sampling (0 overhead when disabled; auto-paused in password fields)
+                if TRACK_PATH_ENABLED.load(Ordering::Relaxed)
+                    && !is_password_input_active()
+                    && !hmon.is_null()
+                {
+                    let moved_enough = match self.last_track_pt {
+                        None => true,
+                        Some((tx, ty)) => (((pt.x - tx) as f64).hypot((pt.y - ty) as f64) / scale) >= 8.0,
+                    };
+                    if moved_enough {
+                        let mut mi: MONITORINFOEXW = zeroed();
+                        mi.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+                        if GetMonitorInfoW(hmon, &mut mi.monitorInfo as *mut _) != 0 {
+                            let rc = mi.monitorInfo.rcMonitor;
+                            let w = (rc.right - rc.left).max(1);
+                            let h = (rc.bottom - rc.top).max(1);
+                            let u = (((pt.x - rc.left) as f64 / w as f64).clamp(0.0, 1.0) * 1000.0).round() as u16;
+                            let v = (((pt.y - rc.top) as f64 / h as f64).clamp(0.0, 1.0) * 1000.0).round() as u16;
+                            let nul = mi.szDevice.iter().position(|&c| c == 0).unwrap_or(mi.szDevice.len());
+                            let raw_dev = String::from_utf16_lossy(&mi.szDevice[..nul]);
+                            let mon_name = raw_dev.trim_start_matches(r"\\.\").to_string();
+                            let dt_ms = now.duration_since(self.last_track_time).as_millis().min(60_000) as u16;
+                            self.last_track_pt = Some((pt.x, pt.y));
+                            self.last_track_time = now;
+                            if self.samples.len() < 2000 {
+                                self.samples.push(TrackSample {
+                                    monitor_id: raw_dev,
+                                    monitor_name: if mon_name.is_empty() { "DISPLAY".into() } else { mon_name },
+                                    width: w as u32,
+                                    height: h as u32,
+                                    u,
+                                    v,
+                                    dt_ms,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if now.duration_since(self.last_flush).as_millis() >= 2000 {
+            self.flush();
+        }
+    }
+}
+
+thread_local! {
+    static MOVE_ACC: RefCell<MoveAccumulator> = RefCell::new(MoveAccumulator::new());
+}
 
 fn normalize(vk: u16, scan: u16, flags: u16) -> u16 {
     let e0 = (flags & RI_KEY_E0 as u16) != 0;
@@ -77,7 +358,7 @@ fn current_modifiers(pressed: &HashSet<u16>) -> Modifiers {
     }
 }
 
-fn emit_mouse(vk: u16) {
+fn emit_mouse(vk: u16, device: Option<InputDeviceMeta>) {
     if let Some(t) = TAP_TRACKER.get() {
         t.lock().unwrap().on_mouse_down();
     }
@@ -94,6 +375,7 @@ fn emit_mouse(vk: u16) {
             tap_only: false,
             modifiers: mods,
             is_mac: false,
+            device,
         });
     }
 }
@@ -113,6 +395,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             if raw.header.dwType == RIM_TYPEKEYBOARD {
                 let kb = raw.data.keyboard;
                 if kb.VKey != 0xFF {
+                    let dev = query_raw_device_meta(raw.header.hDevice, false);
                     let vk = normalize(kb.VKey, kb.MakeCode, kb.Flags);
                     let is_break = (kb.Flags & RI_KEY_BREAK as u16) != 0;
                     if let Some(pressed_lock) = PRESSED.get() {
@@ -132,6 +415,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                                         tap_only: true,
                                         modifiers: Modifiers::default(),
                                         is_mac: false,
+                                        device: dev,
                                     });
                                 }
                             }
@@ -152,37 +436,52 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                                     tap_only: false,
                                     modifiers: mods,
                                     is_mac: false,
+                                    device: dev,
                                 });
                             }
                         }
                     }
                 }
             } else if raw.header.dwType == RIM_TYPEMOUSE {
-                // Only process discrete button downs & scroll wheel; ignore all movement for 0% idle overhead
+                let dev = query_raw_device_meta(raw.header.hDevice, true);
                 let mouse = raw.data.mouse;
+                if (mouse.usFlags as u32 & MOUSE_MOVE_ABSOLUTE) == 0
+                    && (mouse.lLastX != 0 || mouse.lLastY != 0)
+                {
+                    MOVE_ACC.with(|acc| acc.borrow_mut().record(dev.clone(), mouse.lLastX, mouse.lLastY));
+                }
                 let bf = mouse.Anonymous.Anonymous.usButtonFlags as u32;
                 if bf != 0 {
+                    MOVE_ACC.with(|acc| acc.borrow_mut().flush());
                     if (bf & RI_MOUSE_LEFT_BUTTON_DOWN) != 0 {
-                        emit_mouse(MOUSE_LEFT);
+                        emit_mouse(MOUSE_LEFT, dev.clone());
                     }
                     if (bf & RI_MOUSE_RIGHT_BUTTON_DOWN) != 0 {
-                        emit_mouse(MOUSE_RIGHT);
+                        emit_mouse(MOUSE_RIGHT, dev.clone());
                     }
                     if (bf & RI_MOUSE_MIDDLE_BUTTON_DOWN) != 0 {
-                        emit_mouse(MOUSE_MIDDLE);
+                        emit_mouse(MOUSE_MIDDLE, dev.clone());
                     }
                     if (bf & RI_MOUSE_BUTTON_4_DOWN) != 0 {
-                        emit_mouse(MOUSE_X1);
+                        emit_mouse(MOUSE_X1, dev.clone());
                     }
                     if (bf & RI_MOUSE_BUTTON_5_DOWN) != 0 {
-                        emit_mouse(MOUSE_X2);
+                        emit_mouse(MOUSE_X2, dev.clone());
                     }
                     if (bf & RI_MOUSE_WHEEL) != 0 {
                         let delta = mouse.Anonymous.Anonymous.usButtonData as i16;
                         if delta > 0 {
-                            emit_mouse(MOUSE_WHEEL_UP);
+                            emit_mouse(MOUSE_WHEEL_UP, dev.clone());
                         } else if delta < 0 {
-                            emit_mouse(MOUSE_WHEEL_DOWN);
+                            emit_mouse(MOUSE_WHEEL_DOWN, dev.clone());
+                        }
+                    }
+                    if (bf & RI_MOUSE_HWHEEL) != 0 {
+                        let delta = mouse.Anonymous.Anonymous.usButtonData as i16;
+                        if delta > 0 {
+                            emit_mouse(MOUSE_HWHEEL_RIGHT, dev.clone());
+                        } else if delta < 0 {
+                            emit_mouse(MOUSE_HWHEEL_LEFT, dev.clone());
                         }
                     }
                 }
@@ -192,11 +491,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
-pub fn start_listener<F>(on_key: F)
+pub fn start_listener<F, M>(on_key: F, on_mouse_move: M)
 where
     F: Fn(KeyPressEvent) + Send + Sync + 'static,
+    M: Fn(MouseMoveBatch) + Send + Sync + 'static,
 {
     let _ = CALLBACK.set(Box::new(on_key));
+    let _ = MOUSE_MOVE_CB.set(Box::new(on_mouse_move));
     let _ = PRESSED.set(Mutex::new(HashSet::new()));
     let _ = TAP_TRACKER.set(Mutex::new(ModifierTapTracker::default()));
 
@@ -513,4 +814,27 @@ pub fn set_password_guard_enabled(enabled: bool) {
 
 pub fn is_password_input_active() -> bool {
     PASSWORD_GUARD_ENABLED.load(Ordering::Relaxed) && PASSWORD_ACTIVE.load(Ordering::Relaxed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_win_raw_device_id_is_stable_and_extracts_vendor() {
+        let p1 = r"\\?\HID#VID_046D&PID_C548&MI_01&Col01#8&1234abcd&0&0000#{378de44c-56ef-11d1-bc8c-00a0c91405dd}";
+        let p2 = r"\\?\HID#VID_046D&PID_C548&MI_01&Col01#8&1234abcd&0&0000#{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}";
+        let d1 = parse_win_raw_device_id(p1, true);
+        let d2 = parse_win_raw_device_id(p2, true);
+        assert_eq!(d1.id, d2.id);
+        assert!(d1.id.starts_with("ms_"));
+        assert_eq!(d1.kind, "mouse");
+        assert_eq!(d1.vid_pid, "046D:C548");
+        assert_eq!(d1.name, "Logitech (046D:C548)");
+
+        let kb = parse_win_raw_device_id(r"\\?\HID#VID_3434&PID_0151#7&2222#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}", false);
+        assert!(kb.id.starts_with("kb_"));
+        assert_eq!(kb.kind, "keyboard");
+        assert_eq!(kb.name, "Keychron (3434:0151)");
+    }
 }

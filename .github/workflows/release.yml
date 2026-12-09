@@ -97,6 +97,11 @@ jobs:
           VERSION=$(jq -r '.version' src-tauri/tauri.conf.json)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$VERSION" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Download build artifacts
         uses: actions/download-artifact@v8
@@ -173,7 +178,7 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "Keytrace ${{ steps.meta.outputs.tag }}"
           draft: false
-          prerelease: false
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
           fail_on_unmatched_files: true
           body_path: release-body.md
           files: |
@@ -182,6 +187,7 @@ jobs:
             release-assets/Keytrace-${{ steps.meta.outputs.tag }}-macOS-universal.dmg
 
       - name: Update README download links
+        if: steps.meta.outputs.prerelease != 'true'
         env:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |

@@ -29,6 +29,34 @@ impl Modifiers {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct InputDeviceMeta {
+    pub id: String,      // anonymous deterministic hash e.g. "ms_8b31d70a" / "kb_4f2a9c1e"
+    pub kind: String,    // "keyboard" | "mouse"
+    pub name: String,    // friendly vendor/model hint
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub vid_pid: String, // e.g. "046D:C548"
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrackSample {
+    pub monitor_id: String,
+    pub monitor_name: String,
+    pub width: u32,
+    pub height: u32,
+    pub u: u16,     // 0..=1000 normalized X inside monitor
+    pub v: u16,     // 0..=1000 normalized Y inside monitor
+    pub dt_ms: u16, // ms since previous sample (clamped 0..=60000)
+}
+
+#[derive(Debug, Clone)]
+pub struct MouseMoveBatch {
+    pub device: Option<InputDeviceMeta>,
+    pub dist_dp: u64,
+    pub raw_dist: u64,
+    pub samples: Vec<TrackSample>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KeyPressEvent {
     pub vk: u16,
@@ -39,6 +67,8 @@ pub struct KeyPressEvent {
     pub tap_only: bool,
     pub modifiers: Modifiers,
     pub is_mac: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<InputDeviceMeta>,
 }
 
 /// Tracks standalone modifier taps so `Ctrl+C` does not emit a stray `Ctrl`,
@@ -382,6 +412,7 @@ mod tests {
                 meta: false,
             },
             is_mac: false,
+            device: None,
         };
         assert!(spec.matches(&ev));
         let mut wrong = ev.clone();

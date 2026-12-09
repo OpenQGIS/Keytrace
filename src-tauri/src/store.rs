@@ -1,8 +1,8 @@
-use crate::keys::is_mouse_vk;
+use crate::keys::{is_mouse_vk, InputDeviceMeta, TrackSample};
 use chrono::{Local, Timelike};
 use serde::{Deserialize, Serialize};
 use std::collections::hash_map::RandomState;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
@@ -11,6 +11,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const FLUSH_DELAY_SECS: u64 = 30;
+
+fn is_zero(v: &u64) -> bool {
+    *v == 0
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DayBucket {
@@ -24,7 +28,69 @@ pub struct DayBucket {
     pub keys: BTreeMap<String, u64>,
     #[serde(default)]
     pub mouse: BTreeMap<String, u64>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub mouse_dist_dp: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub mouse_raw_dist: u64,
 }
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct InputDeviceRecord {
+    pub kind: String, // "keyboard" | "mouse"
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub vid_pid: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub alias: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub layout: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub dpi: u64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub first_seen: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub last_seen: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DeviceDayStats {
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub total: u64,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub keys: BTreeMap<String, u64>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub dist_dp: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub raw_dist: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MonthlyDeviceShard {
+    pub month: String, // "YYYY-MM"
+    #[serde(default)]
+    pub days: BTreeMap<String, BTreeMap<String, DeviceDayStats>>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TrackMonitor {
+    pub id: String,
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Stored in data/tracks/YYYY-MM-DD.json (only when track_cursor_path is enabled)
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DailyTrackFile {
+    pub date: String,
+    #[serde(default)]
+    pub monitors: Vec<TrackMonitor>,
+    /// Compact tuples: [monitor_index, u_0_1000, v_0_1000, dt_ms]
+    #[serde(default)]
+    pub points: Vec<[u16; 4]>,
+}
+
+const MAX_DAILY_TRACK_POINTS: usize = 60_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OsdConfig {
@@ -120,12 +186,14 @@ pub struct StyleConfig {
     #[serde(default = "default_true")]
     pub track_mouse: bool,
     #[serde(default)]
+    pub track_cursor_path: bool,
+    #[serde(default)]
     pub auto_check_update: bool,
     #[serde(default)]
     pub osd: OsdConfig,
 }
 
-fn default_version() -> u32 { 2 }
+fn default_version() -> u32 { 3 }
 fn default_layout() -> String {
     if cfg!(target_os = "macos") { "78-mac".into() } else { "68".into() }
 }
@@ -165,6 +233,7 @@ impl Default for StyleConfig {
             key_style: default_key_style(),
             show_counts: false,
             track_mouse: true,
+            track_cursor_path: false,
             auto_check_update: false,
             osd: OsdConfig::default(),
         }
@@ -206,6 +275,8 @@ struct StatsData {
     device_id: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     device_name: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    input_devices: BTreeMap<String, InputDeviceRecord>,
     #[serde(default)]
     days: BTreeMap<String, DayBucket>,
 }
@@ -213,9 +284,10 @@ struct StatsData {
 impl Default for StatsData {
     fn default() -> Self {
         Self {
-            version: 2,
+            version: 3,
             device_id: generate_device_id(),
             device_name: String::new(),
+            input_devices: BTreeMap::new(),
             days: BTreeMap::new(),
         }
     }
@@ -226,6 +298,7 @@ pub struct Snapshot {
     pub today: String,
     pub device_id: String,
     pub device_name: String,
+    pub input_devices: BTreeMap<String, InputDeviceRecord>,
     pub layout: String,
     pub mouse_layout: String,
     pub lang: String,
@@ -238,6 +311,7 @@ pub struct Snapshot {
     pub key_style: String,
     pub show_counts: bool,
     pub track_mouse: bool,
+    pub track_cursor_path: bool,
     pub auto_check_update: bool,
     pub data_path: String,
     pub style_path: String,
@@ -267,6 +341,10 @@ struct Inner {
     stats: StatsData,
     style: StyleConfig,
     stats_dirty: bool,
+    device_shards: BTreeMap<String, MonthlyDeviceShard>,
+    dirty_shards: HashSet<String>,
+    track_files: BTreeMap<String, DailyTrackFile>,
+    dirty_tracks: HashSet<String>,
 }
 
 pub struct Store {
@@ -322,6 +400,10 @@ impl Store {
                 stats,
                 style,
                 stats_dirty,
+                device_shards: BTreeMap::new(),
+                dirty_shards: HashSet::new(),
+                track_files: BTreeMap::new(),
+                dirty_tracks: HashSet::new(),
             }),
             flush_scheduled: AtomicBool::new(false),
         });
@@ -333,6 +415,14 @@ impl Store {
 
     pub fn data_dir(&self) -> PathBuf {
         self.stats_path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."))
+    }
+
+    pub fn devices_dir(&self) -> PathBuf {
+        self.data_dir().join("devices")
+    }
+
+    pub fn tracks_dir(&self) -> PathBuf {
+        self.data_dir().join("tracks")
     }
 
     pub fn style_dir(&self) -> PathBuf {
@@ -356,29 +446,86 @@ impl Store {
         ensure_default_mouse_template(&self.mice_dir(), true)
     }
 
+    fn touch_input_device(inner: &mut Inner, dev: &InputDeviceMeta, day: &str) {
+        if dev.id.trim().is_empty() {
+            return;
+        }
+        let rec = inner
+            .stats
+            .input_devices
+            .entry(dev.id.clone())
+            .or_insert_with(|| InputDeviceRecord {
+                kind: dev.kind.clone(),
+                name: dev.name.clone(),
+                vid_pid: dev.vid_pid.clone(),
+                alias: String::new(),
+                layout: String::new(),
+                dpi: 0,
+                first_seen: day.to_string(),
+                last_seen: day.to_string(),
+            });
+        if rec.first_seen.is_empty() {
+            rec.first_seen = day.to_string();
+        }
+        rec.last_seen = day.to_string();
+        if rec.name.is_empty() && !dev.name.is_empty() {
+            rec.name = dev.name.clone();
+        }
+        if rec.vid_pid.is_empty() && !dev.vid_pid.is_empty() {
+            rec.vid_pid = dev.vid_pid.clone();
+        }
+    }
+
+    fn load_or_init_shard<'a>(
+        devices_dir: &Path,
+        shards: &'a mut BTreeMap<String, MonthlyDeviceShard>,
+        month: &str,
+    ) -> &'a mut MonthlyDeviceShard {
+        if !shards.contains_key(month) {
+            let path = devices_dir.join(format!("{month}.json"));
+            let loaded = fs::read_to_string(&path)
+                .ok()
+                .and_then(|s| serde_json::from_str::<MonthlyDeviceShard>(&s).ok())
+                .unwrap_or_else(|| MonthlyDeviceShard {
+                    month: month.to_string(),
+                    days: BTreeMap::new(),
+                });
+            shards.insert(month.to_string(), loaded);
+        }
+        shards.get_mut(month).unwrap()
+    }
+
+    #[allow(dead_code)]
     pub fn add(self: &Arc<Self>, vk: u16) -> AddResult {
+        self.add_with_device(vk, None)
+    }
+
+    pub fn add_with_device(self: &Arc<Self>, vk: u16, device: Option<&InputDeviceMeta>) -> AddResult {
         let now = Local::now();
         let day = now.format("%Y-%m-%d").to_string();
+        let month = day[..7].to_string();
         let hour = (now.hour() as usize).min(23);
         let is_mouse = is_mouse_vk(vk);
+        let devices_dir = self.devices_dir();
 
         let res = {
             let mut guard = self.inner.lock().unwrap();
             let bucket = guard.stats.days.entry(day.clone()).or_default();
             bucket.hours[hour] += 1;
+            let vk_str = vk.to_string();
             let key_count = if is_mouse {
                 bucket.mouse_total += 1;
-                let e = bucket.mouse.entry(vk.to_string()).or_insert(0);
+                let e = bucket.mouse.entry(vk_str.clone()).or_insert(0);
                 *e += 1;
                 *e
             } else {
                 bucket.total += 1;
-                let e = bucket.keys.entry(vk.to_string()).or_insert(0);
+                let e = bucket.keys.entry(vk_str.clone()).or_insert(0);
                 *e += 1;
                 *e
             };
             let out = AddResult {
-                day,
+                day: day.clone(),
                 hour,
                 hour_count: bucket.hours[hour],
                 total: bucket.total,
@@ -386,11 +533,205 @@ impl Store {
                 key_count,
                 is_mouse,
             };
+            if let Some(dev) = device {
+                if !dev.id.is_empty() {
+                    Self::touch_input_device(&mut guard, dev, &day);
+                    let shard = Self::load_or_init_shard(&devices_dir, &mut guard.device_shards, &month);
+                    let dev_day = shard
+                        .days
+                        .entry(day)
+                        .or_default()
+                        .entry(dev.id.clone())
+                        .or_default();
+                    dev_day.total += 1;
+                    *dev_day.keys.entry(vk_str).or_insert(0) += 1;
+                    guard.dirty_shards.insert(month);
+                }
+            }
             guard.stats_dirty = true;
             out
         };
         self.schedule_flush();
         res
+    }
+
+    pub fn add_mouse_distance(
+        self: &Arc<Self>,
+        dist_dp: u64,
+        raw_dist: u64,
+        device: Option<&InputDeviceMeta>,
+    ) {
+        if dist_dp == 0 && raw_dist == 0 {
+            return;
+        }
+        let day = Local::now().format("%Y-%m-%d").to_string();
+        let month = day[..7].to_string();
+        let devices_dir = self.devices_dir();
+
+        {
+            let mut guard = self.inner.lock().unwrap();
+            let bucket = guard.stats.days.entry(day.clone()).or_default();
+            bucket.mouse_dist_dp = bucket.mouse_dist_dp.saturating_add(dist_dp);
+            bucket.mouse_raw_dist = bucket.mouse_raw_dist.saturating_add(raw_dist);
+            if let Some(dev) = device {
+                if !dev.id.is_empty() {
+                    Self::touch_input_device(&mut guard, dev, &day);
+                    let shard = Self::load_or_init_shard(&devices_dir, &mut guard.device_shards, &month);
+                    let dev_day = shard
+                        .days
+                        .entry(day)
+                        .or_default()
+                        .entry(dev.id.clone())
+                        .or_default();
+                    dev_day.dist_dp = dev_day.dist_dp.saturating_add(dist_dp);
+                    dev_day.raw_dist = dev_day.raw_dist.saturating_add(raw_dist);
+                    guard.dirty_shards.insert(month);
+                }
+            }
+            guard.stats_dirty = true;
+        }
+        self.schedule_flush();
+    }
+
+    pub fn append_track_samples(self: &Arc<Self>, samples: &[TrackSample]) {
+        if samples.is_empty() {
+            return;
+        }
+        let day = Local::now().format("%Y-%m-%d").to_string();
+        let tracks_dir = self.tracks_dir();
+        {
+            let mut guard = self.inner.lock().unwrap();
+            if !guard.track_files.contains_key(&day) {
+                let path = tracks_dir.join(format!("{day}.json"));
+                let loaded = fs::read_to_string(&path)
+                    .ok()
+                    .and_then(|s| serde_json::from_str::<DailyTrackFile>(&s).ok())
+                    .unwrap_or_else(|| DailyTrackFile {
+                        date: day.clone(),
+                        monitors: Vec::new(),
+                        points: Vec::new(),
+                    });
+                guard.track_files.insert(day.clone(), loaded);
+            }
+            let tf = guard.track_files.get_mut(&day).unwrap();
+            if tf.points.len() >= MAX_DAILY_TRACK_POINTS {
+                return;
+            }
+            for s in samples {
+                if tf.points.len() >= MAX_DAILY_TRACK_POINTS {
+                    break;
+                }
+                let mon_idx = match tf.monitors.iter().position(|m| m.id == s.monitor_id) {
+                    Some(i) => i,
+                    None => {
+                        tf.monitors.push(TrackMonitor {
+                            id: s.monitor_id.clone(),
+                            name: s.monitor_name.clone(),
+                            width: s.width,
+                            height: s.height,
+                        });
+                        tf.monitors.len() - 1
+                    }
+                };
+                tf.points.push([mon_idx as u16, s.u.min(1000), s.v.min(1000), s.dt_ms]);
+            }
+            guard.dirty_tracks.insert(day);
+        }
+        self.schedule_flush();
+    }
+
+    pub fn get_daily_tracks(&self, day: &str) -> DailyTrackFile {
+        let clean = day.trim();
+        let valid = clean.len() == 10 && clean.as_bytes()[4] == b'-' && clean.as_bytes()[7] == b'-';
+        let target_day = if valid {
+            clean.to_string()
+        } else {
+            Local::now().format("%Y-%m-%d").to_string()
+        };
+        let guard = self.inner.lock().unwrap();
+        if let Some(tf) = guard.track_files.get(&target_day) {
+            return tf.clone();
+        }
+        drop(guard);
+        let path = self.tracks_dir().join(format!("{target_day}.json"));
+        fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<DailyTrackFile>(&s).ok())
+            .unwrap_or_else(|| DailyTrackFile {
+                date: target_day,
+                monitors: Vec::new(),
+                points: Vec::new(),
+            })
+    }
+
+    pub fn clear_daily_tracks(&self, day: &str) {
+        let clean = day.trim();
+        let target_day = if clean.len() == 10 && clean.as_bytes()[4] == b'-' && clean.as_bytes()[7] == b'-' {
+            clean.to_string()
+        } else {
+            Local::now().format("%Y-%m-%d").to_string()
+        };
+        {
+            let mut guard = self.inner.lock().unwrap();
+            guard.track_files.remove(&target_day);
+            guard.dirty_tracks.remove(&target_day);
+        }
+        let path = self.tracks_dir().join(format!("{target_day}.json"));
+        let _ = fs::remove_file(path);
+    }
+
+    pub fn get_device_month_stats(&self, month: &str) -> MonthlyDeviceShard {
+        let clean = month.trim();
+        let target = if clean.len() == 7 && clean.as_bytes()[4] == b'-' {
+            clean.to_string()
+        } else {
+            Local::now().format("%Y-%m").to_string()
+        };
+        let guard = self.inner.lock().unwrap();
+        if let Some(sh) = guard.device_shards.get(&target) {
+            return sh.clone();
+        }
+        drop(guard);
+        let path = self.devices_dir().join(format!("{target}.json"));
+        fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<MonthlyDeviceShard>(&s).ok())
+            .unwrap_or_else(|| MonthlyDeviceShard {
+                month: target,
+                days: BTreeMap::new(),
+            })
+    }
+
+    pub fn update_input_device(&self, id: &str, alias: &str, dpi: u64) -> bool {
+        let updated = {
+            let mut guard = self.inner.lock().unwrap();
+            if let Some(rec) = guard.stats.input_devices.get_mut(id) {
+                rec.alias = alias.trim().chars().take(40).collect();
+                rec.dpi = dpi.clamp(0, 30000);
+                guard.stats_dirty = true;
+                true
+            } else {
+                false
+            }
+        };
+        if updated {
+            self.flush_now();
+        }
+        updated
+    }
+
+    pub fn track_cursor_path(&self) -> bool {
+        self.inner.lock().unwrap().style.track_cursor_path
+    }
+
+    pub fn set_track_cursor_path(&self, enabled: bool) -> bool {
+        let cfg = {
+            let mut guard = self.inner.lock().unwrap();
+            guard.style.track_cursor_path = enabled;
+            guard.style.clone()
+        };
+        let _ = write_json_atomic(&self.style_path, &cfg);
+        enabled
     }
 
     pub fn set_mouse_layout(&self, layout: &str) -> bool {
@@ -580,6 +921,7 @@ impl Store {
             today: Local::now().format("%Y-%m-%d").to_string(),
             device_id: guard.stats.device_id.clone(),
             device_name: guard.stats.device_name.clone(),
+            input_devices: guard.stats.input_devices.clone(),
             layout: guard.style.layout.clone(),
             mouse_layout: guard.style.mouse_layout.clone(),
             lang: guard.style.lang.clone(),
@@ -592,6 +934,7 @@ impl Store {
             key_style: guard.style.key_style.clone(),
             show_counts: guard.style.show_counts,
             track_mouse: guard.style.track_mouse,
+            track_cursor_path: guard.style.track_cursor_path,
             auto_check_update: guard.style.auto_check_update,
             data_path: self.stats_path.to_string_lossy().to_string(),
             style_path: self.style_path.to_string_lossy().to_string(),
@@ -639,6 +982,8 @@ impl Store {
                 if let Some(existing) = guard.stats.days.get_mut(&day) {
                     existing.total = existing.total.saturating_add(in_bucket.total);
                     existing.mouse_total = existing.mouse_total.saturating_add(in_bucket.mouse_total);
+                    existing.mouse_dist_dp = existing.mouse_dist_dp.saturating_add(in_bucket.mouse_dist_dp);
+                    existing.mouse_raw_dist = existing.mouse_raw_dist.saturating_add(in_bucket.mouse_raw_dist);
                     for (dst, src) in existing.hours.iter_mut().zip(in_bucket.hours.iter()) {
                         *dst = dst.saturating_add(*src);
                     }
@@ -655,6 +1000,9 @@ impl Store {
                     guard.stats.days.insert(day, in_bucket);
                     added_days += 1;
                 }
+            }
+            for (dev_id, rec) in incoming.input_devices {
+                guard.stats.input_devices.entry(dev_id).or_insert(rec);
             }
             if added_days == 0 && merged_days == 0 {
                 return Err("文件中未找到合法日期格式的统计记录".into());
@@ -673,16 +1021,57 @@ impl Store {
     }
 
     pub fn flush_now(&self) {
-        let stats = {
+        let (stats_opt, shards_to_write, tracks_to_write) = {
             let mut guard = self.inner.lock().unwrap();
-            if !guard.stats_dirty {
-                return;
+            let stats_opt = if guard.stats_dirty {
+                guard.stats_dirty = false;
+                guard.stats.version = 3;
+                Some(guard.stats.clone())
+            } else {
+                None
+            };
+            let mut shards = Vec::new();
+            if !guard.dirty_shards.is_empty() {
+                let months: Vec<String> = guard.dirty_shards.drain().collect();
+                for m in months {
+                    if let Some(sh) = guard.device_shards.get(&m) {
+                        shards.push((m, sh.clone()));
+                    }
+                }
             }
-            guard.stats_dirty = false;
-            guard.stats.clone()
+            let mut tracks = Vec::new();
+            if !guard.dirty_tracks.is_empty() {
+                let days: Vec<String> = guard.dirty_tracks.drain().collect();
+                for d in days {
+                    if let Some(tf) = guard.track_files.get(&d) {
+                        tracks.push((d, tf.clone()));
+                    }
+                }
+            }
+            (stats_opt, shards, tracks)
         };
-        if write_json_atomic(&self.stats_path, &stats).is_err() {
-            self.inner.lock().unwrap().stats_dirty = true;
+        if let Some(stats) = stats_opt {
+            if write_json_atomic(&self.stats_path, &stats).is_err() {
+                self.inner.lock().unwrap().stats_dirty = true;
+            }
+        }
+        if !shards_to_write.is_empty() {
+            let dir = self.devices_dir();
+            for (month, shard) in shards_to_write {
+                let path = dir.join(format!("{month}.json"));
+                if write_json_atomic(&path, &shard).is_err() {
+                    self.inner.lock().unwrap().dirty_shards.insert(month);
+                }
+            }
+        }
+        if !tracks_to_write.is_empty() {
+            let dir = self.tracks_dir();
+            for (day, tf) in tracks_to_write {
+                let path = dir.join(format!("{day}.json"));
+                if write_json_atomic(&path, &tf).is_err() {
+                    self.inner.lock().unwrap().dirty_tracks.insert(day);
+                }
+            }
         }
     }
 }
@@ -765,6 +1154,10 @@ mod tests {
                 stats: StatsData::default(),
                 style: StyleConfig::default(),
                 stats_dirty: false,
+                device_shards: BTreeMap::new(),
+                dirty_shards: HashSet::new(),
+                track_files: BTreeMap::new(),
+                dirty_tracks: HashSet::new(),
             }),
             flush_scheduled: AtomicBool::new(false),
         }
@@ -866,6 +1259,51 @@ mod tests {
         }"#;
         store.merge_stats_json(incoming).unwrap();
         assert_eq!(store.snapshot().device_id, original_id);
+
+        let _ = fs::remove_dir_all(store.stats_path.parent().unwrap().parent().unwrap());
+    }
+
+    #[test]
+    fn per_device_monthly_shard_and_mouse_distance_persist() {
+        let store = Arc::new(temp_store("device_shard"));
+        let mx_master = InputDeviceMeta {
+            id: "ms_1234abcd".into(),
+            kind: "mouse".into(),
+            name: "Logitech (046D:C548)".into(),
+            vid_pid: "046D:C548".into(),
+        };
+        let sanwa = InputDeviceMeta {
+            id: "kb_5678ef01".into(),
+            kind: "keyboard".into(),
+            name: "SANWA (04D9:1234)".into(),
+            vid_pid: "04D9:1234".into(),
+        };
+        store.add_with_device(1001, Some(&mx_master));
+        store.add_with_device(65, Some(&sanwa));
+        store.add_mouse_distance(1250, 4800, Some(&mx_master));
+        store.flush_now();
+
+        let snap = store.snapshot();
+        assert!(snap.input_devices.contains_key("ms_1234abcd"));
+        assert!(snap.input_devices.contains_key("kb_5678ef01"));
+        let today = snap.today.clone();
+        let bucket = &snap.days[&today];
+        assert_eq!(bucket.total, 1);
+        assert_eq!(bucket.mouse_total, 1);
+        assert_eq!(bucket.mouse_dist_dp, 1250);
+        assert_eq!(bucket.mouse_raw_dist, 4800);
+
+        let month = &today[..7];
+        let shard_path = store.devices_dir().join(format!("{month}.json"));
+        let raw = fs::read_to_string(&shard_path).expect("monthly device shard written");
+        let shard: MonthlyDeviceShard = serde_json::from_str(&raw).unwrap();
+        assert_eq!(shard.month, month);
+        let ms_day = &shard.days[&today]["ms_1234abcd"];
+        assert_eq!(ms_day.total, 1);
+        assert_eq!(ms_day.keys["1001"], 1);
+        assert_eq!(ms_day.dist_dp, 1250);
+        assert_eq!(ms_day.raw_dist, 4800);
+        assert_eq!(shard.days[&today]["kb_5678ef01"].keys["65"], 1);
 
         let _ = fs::remove_dir_all(store.stats_path.parent().unwrap().parent().unwrap());
     }

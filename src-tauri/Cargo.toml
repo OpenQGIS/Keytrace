@@ -1,6 +1,6 @@
 [package]
 name = "keytrace"
-version = "0.2.2"
+version = "0.3.0-beta.1"
 description = "Keytrace — Minimalist offline keyboard heatmap & keystroke OSD for Windows and macOS"
 authors = ["Keytrace"]
 edition = "2021"
@@ -30,6 +30,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_Input",
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
     "Win32_System_Com",
     "Win32_System_LibraryLoader",
     "Win32_Graphics_Gdi",

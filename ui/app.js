@@ -556,6 +556,8 @@ function switchTab(tab) {
   if (tab === "trend") paintTrends();
   if (tab === "osd") { loadOsdMonitors(); renderOsdPreview(); }
   if (tab === "settings") renderSettingsPreview();
+  if (tab === "labs") { refreshLabsView(); startLabsAutoRefresh(); }
+  else { stopLabsAutoRefresh(); }
 }
 (() => {
   const nav = $("navTabs"), pill = $("tabPill");
@@ -887,6 +889,7 @@ function renderSettingsPreview() {
         .replace(/\sid\s*=\s*["']mousePalmPct["']/g, ' data-mpalm="1"')
         .replace(/\sid\s*=\s*["']mousePalmHit["']/g, "");
       mEl.innerHTML = `<svg class="mouse-svg" viewBox="${mDef.viewBox || "0 0 112 168"}" aria-label="当前鼠标配列今日热力预览">${safeInner}</svg>`;
+      autoBindMouseSvg(mEl.querySelector("svg"));
       const todayMouse = (todayBucket && todayBucket.mouse) || {};
       const hasRealMouse = Number(todayBucket?.mouse_total || 0) > 0;
       const demoMouse = { 1001: 420, 1002: 110, 1003: 32, 1004: 45, 1005: 28, 1006: 165, 1007: 190 };
@@ -1904,7 +1907,8 @@ function paintBoard() {
   const clickPct = mTotal ? Math.round(clicks / mTotal * 100) : 0;
   const scrollPct = mTotal ? 100 - clickPct : 0;
   const leftPct = clicks ? Math.round((mouse[1001] || 0) / clicks * 100) : 0;
-  $("mousePalmPct").textContent = mTotal ? shortFmt(mTotal) : "";
+  const palmPctEl = $("mousePalmPct");
+  if (palmPctEl) palmPctEl.textContent = (mTotal && !isPrivacyFull()) ? shortFmt(mTotal) : "";
 
   // Structured mouse breakdown panel (summary KPIs + 2-column grouped bars)
   const mOrder = [1001, 1006, 1002, 1007, 1003, 1005, 1004];
@@ -3149,6 +3153,685 @@ function paintAll() {
   paintHeat();
   if (state.tab === "trend") paintTrends();
   if (state.tab === "osd") renderOsdPreview();
+  if (state.tab === "labs") { renderLabsDevices(); renderLabsTracks(); }
+}
+
+/* ---------- LABS TAB: MULTI-DEVICE & CURSOR TRACKS ---------- */
+const escHtml = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function fmtMeters(m) {
+  if (isPrivacyFull()) return "•••";
+  if (!m || m < 0.01) return "0 m";
+  if (m >= 1000) return `${(m / 1000).toFixed(2)} km`;
+  return `${m.toFixed(m >= 100 ? 1 : 2)} m`;
+}
+
+function renderLabsDevices() {
+  const listEl = $("labsDeviceList");
+  if (!listEl) return;
+  const today = state.today || iso(new Date());
+  const todayBucket = (state.days && state.days[today]) || {};
+  const distDp = Number(todayBucket.mouse_dist_dp || 0);
+  const distRaw = Number(todayBucket.mouse_raw_dist || 0);
+  const devs = state.inputDevices || {};
+  const ids = Object.keys(devs);
+
+  if ($("labsDistScreen")) {
+    $("labsDistScreen").textContent = fmtMeters((distDp / 96) * 0.0254);
+    $("labsDistScreen").closest(".labs-kpi")?.classList.toggle("is-off", !state.trackMouse);
+  }
+  if ($("labsDistRaw")) {
+    $("labsDistRaw").textContent = isPrivacyFull() ? "•••" : fmt(distRaw);
+    $("labsDistRaw").closest(".labs-kpi")?.classList.toggle("is-off", !state.trackMouse);
+  }
+  if ($("labsDevCount")) $("labsDevCount").textContent = `${ids.length} 台`;
+
+  if (!ids.length) {
+    listEl.innerHTML = `<div class="labs-track-empty">暂未检测到外设明细。<br>敲击键盘或移动点击鼠标约 30 秒后点击「刷新」即可查看。</div>`;
+    return;
+  }
+
+  const dayShard = (state.labsDeviceMonth && state.labsDeviceMonth.days && state.labsDeviceMonth.days[today]) || {};
+  const kbIco = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM8 16h8"/></svg>`;
+  const msIco = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6Zm0 4v2"/></svg>`;
+
+  listEl.innerHTML = ids.map(id => {
+    const d = devs[id] || {};
+    const st = dayShard[id] || {};
+    const isMouse = d.kind === "mouse";
+    const title = d.alias || d.name || id;
+    const screenM = ((Number(st.dist_dp || 0)) / 96) * 0.0254;
+    const effDpi = Number(d.dpi || 1000);
+    const handM = effDpi > 0 ? ((Number(st.raw_dist || 0)) / effDpi) * 0.0254 : 0;
+    const statHtml = isMouse
+      ? `<span>今日点击/滚轮 <b>${pfmt(st.total || 0)}</b></span>
+         <span>屏幕里程 <b>${fmtMeters(screenM)}</b></span>
+         <span>手腕里程 (${effDpi} DPI) <b>${fmtMeters(handM)}</b></span>`
+      : `<span>今日击键 <b>${pfmt(st.total || 0)}</b></span>
+         <span>最近活跃 <b>${d.last_seen || today}</b></span>`;
+    return `<div class="labs-dev-item" data-devid="${escHtml(id)}">
+      <div class="labs-dev-top">
+        <div class="labs-dev-meta">
+          ${isMouse ? msIco : kbIco}
+          <span class="labs-dev-title">${escHtml(title)}</span>
+        </div>
+        <span class="labs-dev-tag">${escHtml(d.vid_pid || id)}</span>
+      </div>
+      <div class="labs-dev-stats">${statHtml}</div>
+      <div class="labs-dev-edit">
+        <input type="text" class="labs-inp" data-role="alias" value="${escHtml(d.alias || "")}" placeholder="自定义别名（如 MX Master 4）" style="flex:1;min-width:130px">
+        ${isMouse ? `<input type="number" class="labs-inp" data-role="dpi" value="${d.dpi || ""}" placeholder="DPI (默认1000)" min="100" max="30000" step="100" style="width:110px">` : ""}
+        <button type="button" class="btn" data-role="save" style="height:28px;padding:0 10px">保存</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  listEl.querySelectorAll('[data-role="save"]').forEach(btn => {
+    btn.onclick = async () => {
+      const card = btn.closest(".labs-dev-item");
+      const id = card.dataset.devid;
+      const alias = (card.querySelector('[data-role="alias"]')?.value || "").trim();
+      const dpiInp = card.querySelector('[data-role="dpi"]');
+      const dpi = dpiInp ? Math.max(0, Math.min(30000, parseInt(dpiInp.value, 10) || 0)) : 0;
+      if (hasTauri()) {
+        await invoke("update_input_device", { id, alias, dpi }).catch(() => {});
+      }
+      if (state.inputDevices[id]) {
+        state.inputDevices[id].alias = alias;
+        state.inputDevices[id].dpi = dpi;
+      }
+      renderLabsDevices();
+    };
+  });
+}
+
+function parseCssColorRgb(str) {
+  const s = String(str || "").trim();
+  if (s.startsWith("#")) {
+    const h = s.length === 4 ? s[1]+s[1]+s[2]+s[2]+s[3]+s[3] : s.slice(1, 7);
+    const n = parseInt(h, 16);
+    if (!Number.isNaN(n)) return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  const m = s.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (m) return [+m[1], +m[2], +m[3]];
+  return [128, 204, 40];
+}
+
+function fmtDurationSec(sec) {
+  if (isPrivacyFull()) return "•••";
+  if (!sec || sec < 1) return "0 秒";
+  const s = Math.round(sec);
+  if (s < 60) return `${s} 秒`;
+  const m = Math.floor(s / 60), r = s % 60;
+  if (m < 60) return r ? `${m} 分 ${r} 秒` : `${m} 分钟`;
+  const h = Math.floor(m / 60), rm = m % 60;
+  return `${h} 小时 ${rm} 分`;
+}
+
+function buildColormapLut(pal, accentRgb) {
+  const lut = new Uint8Array(256 * 3);
+  const [ar, ag, ab] = accentRgb;
+  const stopsMap = {
+    inferno: [
+      [0.00,   7,   7,  12],
+      [0.18,  43,  16,  85],
+      [0.42, 130,  36, 118],
+      [0.68, 224,  92,  72],
+      [0.88, 252, 178,  84],
+      [1.00, 253, 251, 206],
+    ],
+    ice: [
+      [0.00,   6,  10,  18],
+      [0.20,  13,  43,  82],
+      [0.48,  30, 120, 180],
+      [0.76,  94, 234, 212],
+      [1.00, 244, 254, 252],
+    ],
+    accent: [
+      [0.00,   9,  11,  14],
+      [0.22, Math.round(ar * 0.25), Math.round(ag * 0.25), Math.round(ab * 0.25)],
+      [0.58, ar, ag, ab],
+      [0.84, Math.min(255, Math.round(ar * 0.75 + 80)), Math.min(255, Math.round(ag * 0.75 + 80)), Math.min(255, Math.round(ab * 0.75 + 80))],
+      [1.00, 255, 255, 250],
+    ],
+    ink: [
+      [0.00, 250, 249, 246],
+      [0.25, 206, 204, 198],
+      [0.55, 118, 116, 112],
+      [0.82,  46,  45,  44],
+      [1.00,  16,  16,  18],
+    ],
+  };
+  const stops = stopsMap[pal] || stopsMap.inferno;
+  for (let i = 0; i < 256; i++) {
+    const t = Math.pow(i / 255, 0.72);
+    let j = 0;
+    while (j < stops.length - 2 && t > stops[j + 1][0]) j++;
+    const s0 = stops[j], s1 = stops[j + 1];
+    const u = Math.max(0, Math.min(1, (t - s0[0]) / Math.max(1e-6, s1[0] - s0[0])));
+    lut[i * 3]     = Math.round(s0[1] + (s1[1] - s0[1]) * u);
+    lut[i * 3 + 1] = Math.round(s0[2] + (s1[2] - s0[2]) * u);
+    lut[i * 3 + 2] = Math.round(s0[3] + (s1[3] - s0[3]) * u);
+  }
+  return lut;
+}
+
+function splitTrackStrokes(pts, rects) {
+  const strokes = [];
+  const dwells = [];
+  let cur = [];
+  let prevMon = -1;
+  for (let i = 0; i < pts.length; i++) {
+    const [mi, u, v, dt] = pts[i];
+    const r = rects[mi] || rects[0];
+    if (!r) continue;
+    const px = r.x + (u / 1000) * r.w;
+    const py = r.y + (v / 1000) * r.h;
+    if (i === 0 || mi !== prevMon || dt > 1200) {
+      if (cur.length > 1) strokes.push(cur);
+      if (i > 0 && dt > 900) dwells.push([px, py, dt]);
+      cur = [[px, py]];
+    } else {
+      cur.push([px, py]);
+      if (dt > 600) dwells.push([px, py, dt]);
+    }
+    prevMon = mi;
+  }
+  if (cur.length > 1) strokes.push(cur);
+  return { strokes, dwells };
+}
+
+function traceSmoothStrokes(ctx, strokes) {
+  ctx.beginPath();
+  for (const s of strokes) {
+    if (s.length < 2) continue;
+    ctx.moveTo(s[0][0], s[0][1]);
+    if (s.length === 2) {
+      ctx.lineTo(s[1][0], s[1][1]);
+      continue;
+    }
+    for (let i = 1; i < s.length - 1; i++) {
+      const mx = (s[i][0] + s[i + 1][0]) * 0.5;
+      const my = (s[i][1] + s[i + 1][1]) * 0.5;
+      ctx.quadraticCurveTo(s[i][0], s[i][1], mx, my);
+    }
+    const last = s[s.length - 1];
+    ctx.lineTo(last[0], last[1]);
+  }
+  ctx.stroke();
+}
+
+function renderLabsTracks() {
+  const sw = $("trackPathSwitch");
+  if (sw) sw.classList.toggle("on", !!state.trackCursorPath);
+  if ($("labsTrackCard")) $("labsTrackCard").classList.toggle("is-off", !state.trackCursorPath);
+  const canvas = $("labsTrackCanvas");
+  const empty = $("labsTrackEmpty");
+  const meta = $("labsTrackMeta");
+  if (!canvas || !empty) return;
+
+  const data = state.labsTrackData;
+  const pts = (data && Array.isArray(data.points)) ? data.points : [];
+  const mons = (data && Array.isArray(data.monitors)) ? data.monitors : [];
+  if (meta) {
+    meta.textContent = `今日采样点：${isPrivacyFull() ? "•••" : fmt(pts.length)} · 屏幕数：${mons.length}`;
+  }
+
+  // Compute speed & active move time from segment distances / dt_ms
+  let totalCm = 0, activeMs = 0, peakCmS = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [m1, u1, v1, dt] = pts[i];
+    const [m0, u0, v0] = pts[i - 1];
+    if (m1 !== m0 || dt <= 0 || dt > 1200) continue;
+    const mon = mons[m1] || mons[0];
+    const mw = (mon && mon.width) || 1920, mh = (mon && mon.height) || 1080;
+    const dxPx = ((u1 - u0) / 1000) * mw;
+    const dyPx = ((v1 - v0) / 1000) * mh;
+    const distPx = Math.hypot(dxPx, dyPx);
+    const distCm = distPx * 2.54 / 96;
+    if (distCm > 45) continue;
+    totalCm += distCm;
+    activeMs += dt;
+    if (dt >= 18) {
+      const spd = distCm / (dt / 1000);
+      if (spd < 500 && spd > peakCmS) peakCmS = spd;
+    }
+  }
+  const avgCmS = activeMs > 0 ? totalCm / (activeMs / 1000) : 0;
+  if ($("labsSpeedAvg")) $("labsSpeedAvg").textContent = isPrivacyFull() ? "•••" : `${avgCmS.toFixed(1)} cm/s`;
+  if ($("labsSpeedPeak")) $("labsSpeedPeak").textContent = isPrivacyFull() ? "•••" : `${(peakCmS / 100).toFixed(2)} m/s`;
+  if ($("labsMoveTime")) $("labsMoveTime").textContent = fmtDurationSec(activeMs / 1000);
+
+  if (!pts.length || !mons.length) {
+    canvas.style.display = "none";
+    empty.style.display = "";
+    empty.innerHTML = state.trackCursorPath
+      ? "轨迹记录已开启。<br>移动鼠标几秒后自动渲染今日轨迹。"
+      : "轨迹记录默认关闭。<br>打开右上角开关并移动鼠标后，即可查看今日多屏轨迹。";
+    return;
+  }
+
+  empty.style.display = "none";
+  canvas.style.display = "block";
+  const rectW = canvas.clientWidth || (canvas.parentElement ? canvas.parentElement.clientWidth - 16 : 0);
+  if (!rectW) {
+    requestAnimationFrame(() => renderLabsTracks());
+    return;
+  }
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const cw = Math.max(320, rectW);
+  const ch = 360;
+  canvas.width = Math.round(cw * dpr);
+  canvas.height = Math.round(ch * dpr);
+  const ctx = canvas.getContext("2d");
+
+  const styleMode = state.trackStyle || "nebula"; // "nebula" | "iograph"
+  const pal = state.trackPalette || "inferno";     // "inferno" | "ice" | "accent" | "ink"
+  const isLightPaper = pal === "ink";
+  const stageEl = $("labsTrackStage");
+  if (stageEl) stageEl.style.background = isLightPaper ? "#FAF9F6" : (pal === "ice" ? "#060A12" : "#07070C");
+
+  const cs = getComputedStyle(document.documentElement);
+  const accentRgb = parseCssColorRgb((cs.getPropertyValue("--accent") || "#80CC28").trim());
+  const mode = state.trackViewMode || "split";
+  const pad = 12;
+
+  const loadMonOffsets = () => {
+    try { return JSON.parse(safeGet("kt.trackMonOffsets", "{}")) || {}; } catch { return {}; }
+  };
+  if (!state.trackMonOffsets) state.trackMonOffsets = loadMonOffsets();
+
+  // Build monitor draw rectangles in logical px
+  const rects = [];
+  const labels = [];
+  if (mode === "overlay" || mons.length === 1) {
+    const m0 = mons[0];
+    const ratio = (m0.width || 16) / (m0.height || 9);
+    const maxW = cw - pad * 2, maxH = ch - pad * 2 - 18;
+    let rw = maxW, rh = rw / ratio;
+    if (rh > maxH) { rh = maxH; rw = rh * ratio; }
+    const rx = (cw - rw) / 2, ry = (ch - rh) / 2 + 7;
+    for (let i = 0; i < mons.length; i++) rects.push({ x: rx, y: ry, w: rw, h: rh, id: mons[i].id });
+    labels.push({
+      x: rx, y: ry, w: rw, h: rh, idx: 0,
+      text: mode === "overlay" && mons.length > 1
+        ? `叠合投影（${mons.length} 块屏幕归一化）`
+        : `${m0.name} (${m0.width}×${m0.height})`
+    });
+  } else {
+    // Scale all monitors by one unified factor so relative resolution/size & orientation are faithful
+    const gap = 14;
+    const totalMonW = mons.reduce((s, m) => s + (m.width || 1920), 0);
+    const maxMonH = mons.reduce((s, m) => Math.max(s, m.height || 1080), 1);
+    const availW = cw - pad * 2 - gap * (mons.length - 1);
+    const maxH = ch - pad * 2 - 18;
+    const pxScale = Math.min(availW / Math.max(1, totalMonW), maxH / maxMonH);
+    const drawnTotalW = totalMonW * pxScale + gap * (mons.length - 1);
+    let curX = (cw - drawnTotalW) / 2;
+    const baseY = (ch - maxMonH * pxScale) / 2 + 7;
+    mons.forEach((m, idx) => {
+      const rw = (m.width || 1920) * pxScale;
+      const rh = (m.height || 1080) * pxScale;
+      const defX = curX;
+      const defY = baseY + (maxMonH * pxScale - rh) / 2;
+      const off = state.trackMonOffsets[m.id] || { dx: 0, dy: 0 };
+      const x = Math.max(4, Math.min(cw - rw - 4, defX + (off.dx || 0) * cw));
+      const y = Math.max(18, Math.min(ch - rh - 4, defY + (off.dy || 0) * ch));
+      rects.push({ x, y, w: rw, h: rh, defX, defY, id: m.id, idx });
+      labels.push({ x, y, w: rw, h: rh, idx, text: `${m.name} (${m.width}×${m.height})` });
+      curX += rw + gap;
+    });
+  }
+  state._trackLayout = { mode, cw, ch, rects };
+
+  const { strokes, dwells } = splitTrackStrokes(pts, rects);
+  const densityScale = Math.max(0.26, Math.min(1.0, 2600 / Math.max(700, pts.length)));
+
+  if (styleMode === "nebula") {
+    // True MouseTracks-style pixel density accumulation -> scientific colormap LUT
+    const off = document.createElement("canvas");
+    off.width = canvas.width;
+    off.height = canvas.height;
+    const octx = off.getContext("2d");
+    octx.scale(dpr, dpr);
+    octx.fillStyle = "#000000";
+    octx.fillRect(0, 0, cw, ch);
+    octx.globalCompositeOperation = "lighter";
+    octx.lineCap = "round";
+    octx.lineJoin = "round";
+
+    // Soft density cloud pass
+    octx.strokeStyle = `rgba(255,255,255,${(0.055 * densityScale).toFixed(3)})`;
+    octx.lineWidth = 4.6;
+    traceSmoothStrokes(octx, strokes);
+
+    // Mid-glow pass
+    octx.strokeStyle = `rgba(255,255,255,${(0.11 * densityScale).toFixed(3)})`;
+    octx.lineWidth = 1.9;
+    traceSmoothStrokes(octx, strokes);
+
+    // Razor-sharp silky core pass
+    octx.strokeStyle = `rgba(255,255,255,${(0.24 * densityScale).toFixed(3)})`;
+    octx.lineWidth = 0.8;
+    traceSmoothStrokes(octx, strokes);
+
+    // Subtle dwell density hotspots
+    for (const [dx, dy, dt] of dwells) {
+      const rad = Math.min(18, 4 + Math.sqrt(dt / 220) * 2.2);
+      const g = octx.createRadialGradient(dx, dy, 0, dx, dy, rad);
+      g.addColorStop(0, `rgba(255,255,255,${(0.28 * densityScale).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(255,255,255,${(0.09 * densityScale).toFixed(3)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      octx.fillStyle = g;
+      octx.beginPath();
+      octx.arc(dx, dy, rad, 0, Math.PI * 2);
+      octx.fill();
+    }
+
+    const img = octx.getImageData(0, 0, off.width, off.height);
+    const buf = img.data;
+    const lut = buildColormapLut(pal, accentRgb);
+    for (let i = 0; i < buf.length; i += 4) {
+      const v = buf[i]; // grayscale intensity 0..255
+      const idx = v * 3;
+      buf[i]     = lut[idx];
+      buf[i + 1] = lut[idx + 1];
+      buf[i + 2] = lut[idx + 2];
+      buf[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    ctx.scale(dpr, dpr);
+  } else {
+    // IOGraphica-style minimalist art: ultra-fine silky pen lines + geometric dwell rings
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = isLightPaper ? "#FAF9F6" : (pal === "ice" ? "#060A12" : "#07070C");
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    const [ar, ag, ab] = accentRgb;
+    const lineCol = isLightPaper
+      ? `rgba(24,24,27,${(0.36 * densityScale + 0.12).toFixed(3)})`
+      : pal === "ice"
+        ? `rgba(125,211,252,${(0.38 * densityScale + 0.1).toFixed(3)})`
+        : pal === "inferno"
+          ? `rgba(251,146,100,${(0.38 * densityScale + 0.1).toFixed(3)})`
+          : `rgba(${ar},${ag},${ab},${(0.42 * densityScale + 0.1).toFixed(3)})`;
+    ctx.strokeStyle = lineCol;
+    ctx.lineWidth = 0.72;
+    traceSmoothStrokes(ctx, strokes);
+
+    // Concentric dwell nodes (radius proportional to sqrt(dwell time))
+    const dotFill = isLightPaper
+      ? `rgba(24,24,27,0.12)`
+      : pal === "ice" ? "rgba(94,234,212,0.16)"
+      : pal === "inferno" ? "rgba(252,190,98,0.18)"
+      : `rgba(${ar},${ag},${ab},0.18)`;
+    const dotRing = isLightPaper
+      ? `rgba(24,24,27,0.52)`
+      : pal === "ice" ? "rgba(186,230,253,0.62)"
+      : pal === "inferno" ? "rgba(253,224,148,0.68)"
+      : `rgba(255,255,255,0.62)`;
+    for (const [dx, dy, dt] of dwells) {
+      const rad = Math.min(22, 2.8 + Math.sqrt(dt / 320) * 2.4);
+      ctx.fillStyle = dotFill;
+      ctx.strokeStyle = dotRing;
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.arc(dx, dy, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = dotRing;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Draw crisp monitor frames & labels on top
+  const dragIdx = state._trackDrag ? state._trackDrag.idx : -1;
+  for (const f of labels) {
+    const active = f.idx === dragIdx;
+    ctx.strokeStyle = active
+      ? (isLightPaper ? "rgba(24,24,27,0.55)" : "rgba(255,255,255,0.48)")
+      : (isLightPaper ? "rgba(24,24,27,0.14)" : "rgba(255,255,255,0.13)");
+    ctx.lineWidth = active ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.roundRect(f.x, f.y, f.w, f.h, 6);
+    ctx.stroke();
+    ctx.fillStyle = isLightPaper ? "rgba(24,24,27,0.52)" : "rgba(255,255,255,0.46)";
+    ctx.font = "10.5px sans-serif";
+    ctx.fillText(f.text, f.x + 5, f.y - 5);
+  }
+  if (meta) {
+    const dragHint = mode === "split" && mons.length > 1 ? " · 可拖动屏幕排版（双击复位）" : "";
+    meta.textContent = `今日采样点：${isPrivacyFull() ? "•••" : fmt(pts.length)} · 屏幕数：${mons.length}${dragHint}`;
+  }
+}
+
+/* Interactive drag-and-snap monitor arrangement on track canvas */
+(() => {
+  const c = $("labsTrackCanvas");
+  if (!c) return;
+  const hitMon = (mx, my) => {
+    const lay = state._trackLayout;
+    if (!lay || lay.mode !== "split" || !lay.rects || lay.rects.length < 2) return null;
+    for (let i = lay.rects.length - 1; i >= 0; i--) {
+      const r = lay.rects[i];
+      if (mx >= r.x && mx <= r.x + r.w && my >= r.y - 16 && my <= r.y + r.h) return r;
+    }
+    return null;
+  };
+  const ptOf = e => {
+    const b = c.getBoundingClientRect();
+    return [e.clientX - b.left, e.clientY - b.top];
+  };
+  c.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const [mx, my] = ptOf(e);
+    const r = hitMon(mx, my);
+    if (!r) return;
+    state._trackDrag = { idx: r.idx, id: r.id, sx: mx, sy: my, ox: r.x, oy: r.y, defX: r.defX, defY: r.defY, w: r.w, h: r.h };
+    c.setPointerCapture(e.pointerId);
+    c.style.cursor = "grabbing";
+    renderLabsTracks();
+  });
+  c.addEventListener("pointermove", e => {
+    const [mx, my] = ptOf(e);
+    const d = state._trackDrag;
+    if (!d) {
+      c.style.cursor = hitMon(mx, my) ? "grab" : "default";
+      return;
+    }
+    const lay = state._trackLayout;
+    if (!lay) return;
+    let nx = d.ox + (mx - d.sx);
+    let ny = d.oy + (my - d.sy);
+    // Gentle magnetic snap (8px) to other monitors' edges & centers
+    const SNAP = 8;
+    for (const o of lay.rects) {
+      if (o.idx === d.idx) continue;
+      const xCands = [o.x, o.x + o.w + 8, o.x - d.w - 8, o.x + o.w - d.w, o.x + (o.w - d.w) / 2];
+      const yCands = [o.y, o.y + o.h + 18, o.y - d.h - 18, o.y + o.h - d.h, o.y + (o.h - d.h) / 2];
+      for (const tx of xCands) { if (Math.abs(nx - tx) < SNAP) { nx = tx; break; } }
+      for (const ty of yCands) { if (Math.abs(ny - ty) < SNAP) { ny = ty; break; } }
+    }
+    nx = Math.max(4, Math.min(lay.cw - d.w - 4, nx));
+    ny = Math.max(18, Math.min(lay.ch - d.h - 4, ny));
+    state.trackMonOffsets = state.trackMonOffsets || {};
+    state.trackMonOffsets[d.id] = { dx: (nx - d.defX) / lay.cw, dy: (ny - d.defY) / lay.ch };
+    renderLabsTracks();
+  });
+  const endDrag = () => {
+    if (!state._trackDrag) return;
+    state._trackDrag = null;
+    c.style.cursor = "grab";
+    safeSet("kt.trackMonOffsets", JSON.stringify(state.trackMonOffsets || {}));
+    renderLabsTracks();
+  };
+  c.addEventListener("pointerup", endDrag);
+  c.addEventListener("pointercancel", endDrag);
+  c.addEventListener("dblclick", () => {
+    if (!state._trackLayout || state._trackLayout.mode !== "split") return;
+    state.trackMonOffsets = {};
+    safeSet("kt.trackMonOffsets", "{}");
+    renderLabsTracks();
+  });
+})();
+
+async function refreshLabsView() {
+  const today = state.today || iso(new Date());
+  const month = today.slice(0, 7);
+  if (hasTauri()) {
+    try {
+      const [snap, shard, tracks] = await Promise.all([
+        invoke("get_snapshot"),
+        invoke("get_device_month_stats", { month }),
+        invoke("get_daily_tracks", { day: today }),
+      ]);
+      if (snap) {
+        state.days = snap.days || state.days;
+        state.inputDevices = snap.input_devices || {};
+        state.trackCursorPath = !!snap.track_cursor_path;
+      }
+      state.labsDeviceMonth = shard || null;
+      state.labsTrackData = tracks || null;
+    } catch {}
+  } else {
+    // Rich offline browser preview data for fast UI iteration
+    if (!Object.keys(state.inputDevices || {}).length) {
+      state.inputDevices = {
+        kb_demo01: { kind: "keyboard", name: "ASUS (0B05:1854)", vid_pid: "0B05:1854", alias: "SANWA MK8", dpi: 0, first_seen: today, last_seen: today },
+        ms_demo01: { kind: "mouse", name: "Logitech (046D:C548)", vid_pid: "046D:C548", alias: "MX Master 4", dpi: 1600, first_seen: today, last_seen: today },
+        ms_demo02: { kind: "mouse", name: "Logitech (046D:B01D)", vid_pid: "046D:B01D", alias: "MX Ergo 轨迹球", dpi: 1000, first_seen: today, last_seen: today },
+      };
+    }
+    if (state.days && state.days[today] && !state.days[today].mouse_dist_dp) {
+      state.days[today].mouse_dist_dp = 268400;
+      state.days[today].mouse_raw_dist = 892400;
+    }
+    if (!state.labsDeviceMonth) {
+      state.labsDeviceMonth = {
+        month,
+        days: {
+          [today]: {
+            kb_demo01: { total: 6240 },
+            ms_demo01: { total: 3120, dist_dp: 196200, raw_dist: 684000 },
+            ms_demo02: { total: 980, dist_dp: 72200, raw_dist: 208400 },
+          }
+        }
+      };
+    }
+    if (!state.labsTrackData) {
+      state.trackCursorPath = true;
+      const pts = [];
+      let s = 42, rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      // Generate realistic clusters (editor center, left sidebar, top tabs, bottom taskbar)
+      const hubs0 = [[520, 480], [180, 360], [780, 260], [420, 820], [640, 560], [300, 120], [860, 640], [500, 300], [220, 680]];
+      const hubs1 = [[480, 420], [260, 280], [720, 560], [350, 740], [620, 220], [540, 620]];
+      let x = 520, y = 480, mon = 0;
+      for (let seg = 0; seg < 120; seg++) {
+        if (rnd() < 0.25) mon = 1 - mon;
+        const hubs = mon === 0 ? hubs0 : hubs1;
+        const [bx, by] = hubs[Math.floor(rnd() * hubs.length)];
+        const tx = bx + (rnd() - 0.5) * 90;
+        const ty = by + (rnd() - 0.5) * 80;
+        const steps = 16 + Math.floor(rnd() * 20);
+        const cx = (x + tx) / 2 + (rnd() - 0.5) * 280;
+        const cy = (y + ty) / 2 + (rnd() - 0.5) * 220;
+        for (let k = 1; k <= steps; k++) {
+          const t = k / steps;
+          // Smooth quadratic curve without jagged per-point jitter
+          const nx = (1 - t) * (1 - t) * x + 2 * (1 - t) * t * cx + t * t * tx;
+          const ny = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cy + t * t * ty;
+          const dt = k === 1 && rnd() < 0.32 ? 1500 + Math.floor(rnd() * 4200) : 22 + Math.floor(rnd() * 42);
+          pts.push([mon, Math.max(10, Math.min(990, Math.round(nx))), Math.max(10, Math.min(990, Math.round(ny))), dt]);
+        }
+        x = tx; y = ty;
+      }
+      state.labsTrackData = {
+        date: today,
+        monitors: [
+          { id: "\\\\.\\DISPLAY1", name: "DISPLAY1", width: 2560, height: 1440 },
+          { id: "\\\\.\\DISPLAY2", name: "DISPLAY2", width: 1920, height: 1080 }
+        ],
+        points: pts
+      };
+    }
+  }
+  renderLabsDevices();
+  renderLabsTracks();
+}
+
+let labsPollTimer = null;
+function startLabsAutoRefresh() {
+  stopLabsAutoRefresh();
+  if (state.tab !== "labs") return;
+  labsPollTimer = setInterval(() => {
+    if (state.tab !== "labs") { stopLabsAutoRefresh(); return; }
+    if (state.trackCursorPath) refreshLabsView();
+  }, 2500);
+}
+function stopLabsAutoRefresh() {
+  if (labsPollTimer) { clearInterval(labsPollTimer); labsPollTimer = null; }
+}
+
+if ($("trackPathSwitch")) {
+  $("trackPathSwitch").onclick = async () => {
+    const next = !state.trackCursorPath;
+    state.trackCursorPath = next;
+    $("trackPathSwitch").classList.toggle("on", next);
+    if (hasTauri()) {
+      await invoke("set_track_cursor_path", { enabled: next }).catch(() => {});
+    }
+    if (next) startLabsAutoRefresh();
+    renderLabsTracks();
+  };
+}
+if ($("trackViewSeg")) {
+  $("trackViewSeg").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.trackViewMode = b.dataset.val;
+    $("trackViewSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    refreshLabsView();
+  };
+}
+if ($("trackStyleSeg")) {
+  $("trackStyleSeg").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.trackStyle = b.dataset.val;
+    $("trackStyleSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    renderLabsTracks();
+  };
+}
+if ($("trackPalDots")) {
+  $("trackPalDots").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.trackPalette = b.dataset.pal;
+    $("trackPalDots").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    renderLabsTracks();
+  };
+}
+if ($("exportTrackPngBtn")) {
+  $("exportTrackPngBtn").onclick = () => {
+    const c = $("labsTrackCanvas");
+    if (!c || c.style.display === "none") return;
+    const a = document.createElement("a");
+    a.download = `keytrace-tracks-${state.today || "today"}.png`;
+    a.href = c.toDataURL("image/png");
+    a.click();
+  };
+}
+if ($("labsRefreshDevBtn")) $("labsRefreshDevBtn").onclick = () => refreshLabsView();
+if ($("labsRefreshTrackBtn")) $("labsRefreshTrackBtn").onclick = () => refreshLabsView();
+if ($("openTracksDirBtn")) $("openTracksDirBtn").onclick = () => { if (hasTauri()) invoke("open_tracks_folder").catch(() => {}); };
+if ($("clearTracksBtn")) {
+  $("clearTracksBtn").onclick = async () => {
+    const today = state.today || iso(new Date());
+    if (hasTauri()) await invoke("clear_daily_tracks", { day: today }).catch(() => {});
+    state.labsTrackData = { date: today, monitors: [], points: [] };
+    renderLabsTracks();
+  };
 }
 
 async function loadInitial() {
@@ -3180,6 +3863,8 @@ async function loadInitial() {
       if (data.key_style) state.keyStyle = data.key_style;
       state.showCounts = !!data.show_counts;
       state.trackMouse = !!data.track_mouse;
+      state.trackCursorPath = !!data.track_cursor_path;
+      state.inputDevices = data.input_devices || {};
       state.autoCheckUpdate = !!data.auto_check_update;
       if (data.osd) state.osd = { ...state.osd, ...data.osd };
       await refreshCustomFonts();
@@ -3196,6 +3881,7 @@ async function loadInitial() {
   state.days = demoData();
   $("live").classList.add("demo");
   $("live").lastChild.textContent = "预览数据";
+  await refreshLabsView();
 }
 
 (async () => {
