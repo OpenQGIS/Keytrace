@@ -870,36 +870,40 @@ pub fn hardware_display_id(
 
 /// Configure NSWindow collectionBehavior and window level so the overlay persists across
 /// macOS Spaces and native Fullscreen apps without stealing focus.
+/// Always dispatches to the main thread because AppKit requires NSWindow mutations on main thread.
 pub fn configure_overlay_window(win: &tauri::WebviewWindow, always_on_fullscreen: bool) {
-    if let Ok(ns_win) = win.ns_window() {
-        if ns_win.is_null() {
-            return;
+    let win_main = win.clone();
+    let _ = win.run_on_main_thread(move || {
+        if let Ok(ns_win) = win_main.ns_window() {
+            if ns_win.is_null() {
+                return;
+            }
+            unsafe {
+                let msg_send_usize: unsafe extern "C" fn(*mut c_void, *mut c_void, usize) =
+                    std::mem::transmute(objc_msgSend as *const ());
+                let msg_send_isize: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
+                    std::mem::transmute(objc_msgSend as *const ());
+                let msg_send_bool: unsafe extern "C" fn(*mut c_void, *mut c_void, i8) =
+                    std::mem::transmute(objc_msgSend as *const ());
+
+                // CanJoinAllSpaces (1<<0) | Stationary (1<<4) | IgnoresCycle (1<<6) | FullScreenAuxiliary (1<<8)
+                let behavior: usize = if always_on_fullscreen {
+                    (1 << 0) | (1 << 4) | (1 << 6) | (1 << 8)
+                } else {
+                    (1 << 4) | (1 << 6)
+                };
+                let level: isize = if always_on_fullscreen { 1000 } else { 3 };
+
+                let sel_behavior = sel_registerName(b"setCollectionBehavior:\0".as_ptr() as *const c_char);
+                let sel_level = sel_registerName(b"setLevel:\0".as_ptr() as *const c_char);
+                let sel_hides = sel_registerName(b"setHidesOnDeactivate:\0".as_ptr() as *const c_char);
+
+                msg_send_usize(ns_win, sel_behavior, behavior);
+                msg_send_isize(ns_win, sel_level, level);
+                msg_send_bool(ns_win, sel_hides, 0);
+            }
         }
-        unsafe {
-            let msg_send_usize: unsafe extern "C" fn(*mut c_void, *mut c_void, usize) =
-                std::mem::transmute(objc_msgSend as *const ());
-            let msg_send_isize: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
-                std::mem::transmute(objc_msgSend as *const ());
-            let msg_send_bool: unsafe extern "C" fn(*mut c_void, *mut c_void, i8) =
-                std::mem::transmute(objc_msgSend as *const ());
-
-            // CanJoinAllSpaces (1<<0) | Stationary (1<<4) | IgnoresCycle (1<<6) | FullScreenAuxiliary (1<<8)
-            let behavior: usize = if always_on_fullscreen {
-                (1 << 0) | (1 << 4) | (1 << 6) | (1 << 8)
-            } else {
-                (1 << 4) | (1 << 6)
-            };
-            let level: isize = if always_on_fullscreen { 1000 } else { 3 };
-
-            let sel_behavior = sel_registerName(b"setCollectionBehavior:\0".as_ptr() as *const c_char);
-            let sel_level = sel_registerName(b"setLevel:\0".as_ptr() as *const c_char);
-            let sel_hides = sel_registerName(b"setHidesOnDeactivate:\0".as_ptr() as *const c_char);
-
-            msg_send_usize(ns_win, sel_behavior, behavior);
-            msg_send_isize(ns_win, sel_level, level);
-            msg_send_bool(ns_win, sel_hides, 0);
-        }
-    }
+    });
 }
 
 /// Native macOS secure event input detection (password fields, sudo, 1Password, etc.).
