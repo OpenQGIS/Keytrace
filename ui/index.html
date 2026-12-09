@@ -748,8 +748,8 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
         </div>
         <div class="mouse-wrap" id="mouseWrap">
           <svg class="mouse-svg" id="mouseBody" viewBox="0 0 112 168" aria-label="鼠标热力图">
-            <!-- outer ergonomic body -->
-            <path class="mshell" d="M22,48 C22,20 38,10 58,10 C78,10 94,20 94,48 L96,112 C96,144 79,158 58,158 C37,158 20,144 20,112 Z"/>
+            <!-- outer ergonomic body (notched left waist for side buttons) -->
+            <path class="mshell" d="M 58,10 C 38,10 22,20 22,48 l -0.697266,22.308594 c 2.084317,0.502 3.589691,2.399447 3.517578,4.634765 l -0.4375,13.542969 c -0.06521,2.021336 -0.20616,6.721191 -0.271484,8.746094 l -0.4375,13.542968 c -0.06989,2.16658 -1.599121,3.93756 -3.617187,4.40039 C 21.150274,144.92795 37.708185,158 58,158 79,158 96,144 96,112 L 94,48 C 94,20 78,10 58,10 Z"/>
             <!-- left click button (true scroll-well cutout) -->
             <path class="mpart" data-mvk="1001" d="M24,48 C24,23 38,13 56,12 L56,22.25 A8,8 0 0,0 50,30 L50,54 A8,8 0 0,0 56,61.75 L56,66 L23,66 Z"/>
             <!-- right click button (true scroll-well cutout) -->
@@ -757,12 +757,12 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
             <!-- scroll up cap -->
             <path class="mwheel-ind" data-mvk="1006" d="M52,32 L52,29 A6,6 0 0,1 64,29 L64,32 Z"/>
             <!-- middle click wheel -->
-            <rect class="mwheel-ind" data-mvk="1003" x="52" y="34" width="12" height="16" rx="4"/>
+            <rect class="mwheel-ind" data-mvk="1003" x="52" y="34" width="12" height="16"/>
             <!-- scroll down cap -->
             <path class="mwheel-ind" data-mvk="1007" d="M52,52 L64,52 L64,55 A6,6 0 0,1 52,55 Z"/>
-            <!-- thumb side buttons (left waist) -->
-            <rect class="mpart" data-mvk="1005" x="14" y="68" width="7" height="19" rx="3.5"/>
-            <rect class="mpart" data-mvk="1004" x="14" y="90" width="7" height="19" rx="3.5"/>
+            <!-- thumb side buttons (recessed left waist) -->
+            <rect class="mpart" data-mvk="1005" x="-24.905704" y="-90.571732" width="7" height="19" rx="3.5" transform="rotate(-178.32612)"/>
+            <rect class="mpart" data-mvk="1004" x="-24.905704" y="-112.57173" width="7" height="19" rx="3.5" transform="rotate(-178.32612)"/>
             <!-- subtle labels & counts -->
             <text class="mlbl" data-mlbl="1001" x="39" y="40">L</text>
             <text class="mval" data-mval="1001" x="39" y="53"></text>

@@ -834,10 +834,35 @@ async function boot() {
     state.payloads.set("builtin-" + b.id, payload);
     return { ...b, id: "builtin-" + b.id, editId: b.id, file: `${b.id}.json` };
   });
-  state.list = [...builtins];
+  const COMMUNITY_KB_FALLBACK = [
+    {
+      id: "split-65",
+      name: "真分体 65%（69 键）",
+      brand: "Generic / 通用客制化",
+      model: "Split 65% (69-Key)",
+      keysCount: 69,
+      tags: ["社区扩展", "分体", "65%", "紧凑", "分段空格", "人体工学"],
+      author: "OpenQGIS",
+      file: "split-65.json",
+      editId: "split-65",
+      keys: parseRows([
+        "Esc 1 2 3 4 5 _:1.75 6 7 8 9 0 - = Backspace:2 Del",
+        "Tab:1.5 Q W E R T _:1.75 Y U I O P [ ] \\:1.5 Home",
+        "Caps:1.75 A S D F G _:1.75 H J K L ; ' Enter:2.25 PgUp",
+        "LShift:2.25 Z X C V B _:1.75 N M , . / RShift:1.75 Up PgDn",
+        "LCtrl:1.25 LWin:1.25 LAlt:1.25 Space:2.75 _:1.75 Space:2.75 RAlt:1.25 Fn:1.25 RCtrl:1.25 Left Down Right"
+      ])
+    }
+  ];
+  const fallbackCommunity = COMMUNITY_KB_FALLBACK.map(({ keys, ...meta }) => {
+    state.payloads.set(meta.id, { id: meta.id, name: meta.name, keys });
+    return meta;
+  });
+  state.list = [...fallbackCommunity, ...builtins];
   switchDev(state.dev, false);
 
   const loadKb = (async () => {
+    if (location.protocol === "file:") return;
     try {
       const res = await fetch("presets/index.json", { cache: "no-store" });
       if (!res.ok) return;
@@ -863,7 +888,7 @@ async function boot() {
     {
       id: "ergo-default", name: "5键人体工学鼠（带侧键）", model: "Keytrace Built-in · 5-Button + Wheel",
       author: "Keytrace", tags: ["内置", "人体工学", "5键"], hotspots: 7, file: "ergo-default.json",
-      payload: { id: "ergo-default", name: "5键人体工学鼠（带侧键）", viewBox: "0 0 112 168", svg: `<path class="mshell" d="M22,48 C22,20 38,10 58,10 C78,10 94,20 94,48 L96,112 C96,144 79,158 58,158 C37,158 20,144 20,112 Z"/><path class="mpart" data-mvk="1001" d="M24,48 C24,23 38,13 56,12 L56,22.25 A8,8 0 0,0 50,30 L50,54 A8,8 0 0,0 56,61.75 L56,66 L23,66 Z"/><path class="mpart" data-mvk="1002" d="M60,12 C78,13 92,23 92,48 L93,66 L60,66 L60,61.75 A8,8 0 0,0 66,54 L66,30 A8,8 0 0,0 60,22.25 Z"/><path class="mwheel-ind" data-mvk="1006" d="M52,32 L52,29 A6,6 0 0,1 64,29 L64,32 Z"/><rect class="mwheel-ind" data-mvk="1003" x="52" y="34" width="12" height="16" rx="4"/><path class="mwheel-ind" data-mvk="1007" d="M52,52 L64,52 L64,55 A6,6 0 0,1 52,55 Z"/><rect class="mpart" data-mvk="1005" x="14" y="68" width="7" height="19" rx="3.5"/><rect class="mpart" data-mvk="1004" x="14" y="90" width="7" height="19" rx="3.5"/><text class="mlbl" data-mlbl="1001" x="39" y="40">L</text><text class="mlbl" data-mlbl="1002" x="77" y="40">R</text><path d="M58,25 L55.5,29 L60.5,29 Z" fill="var(--muted)" style="pointer-events:none"/><path d="M58,59 L55.5,55 L60.5,55 Z" fill="var(--muted)" style="pointer-events:none"/>` }
+      payload: { id: "ergo-default", name: "5键人体工学鼠（带侧键）", viewBox: "0 0 112 168", svg: `<path class="mshell" d="M 58,10 C 38,10 22,20 22,48 l -0.697266,22.308594 c 2.084317,0.502 3.589691,2.399447 3.517578,4.634765 l -0.4375,13.542969 c -0.06521,2.021336 -0.20616,6.721191 -0.271484,8.746094 l -0.4375,13.542968 c -0.06989,2.16658 -1.599121,3.93756 -3.617187,4.40039 C 21.150274,144.92795 37.708185,158 58,158 79,158 96,144 96,112 L 94,48 C 94,20 78,10 58,10 Z"/><path class="mpart" data-mvk="1001" d="M24,48 C24,23 38,13 56,12 L56,22.25 A8,8 0 0,0 50,30 L50,54 A8,8 0 0,0 56,61.75 L56,66 L23,66 Z"/><path class="mpart" data-mvk="1002" d="M60,12 C78,13 92,23 92,48 L93,66 L60,66 L60,61.75 A8,8 0 0,0 66,54 L66,30 A8,8 0 0,0 60,22.25 Z"/><path class="mwheel-ind" data-mvk="1006" d="M52,32 L52,29 A6,6 0 0,1 64,29 L64,32 Z"/><rect class="mwheel-ind" data-mvk="1003" x="52" y="34" width="12" height="16"/><path class="mwheel-ind" data-mvk="1007" d="M52,52 L64,52 L64,55 A6,6 0 0,1 52,55 Z"/><rect class="mpart" data-mvk="1005" x="-24.905704" y="-90.571732" width="7" height="19" rx="3.5" transform="rotate(-178.32612)"/><rect class="mpart" data-mvk="1004" x="-24.905704" y="-112.57173" width="7" height="19" rx="3.5" transform="rotate(-178.32612)"/><text class="mlbl" data-mlbl="1001" x="39" y="40">L</text><text class="mlbl" data-mlbl="1002" x="77" y="40">R</text><path d="M58,25 L55.5,29 L60.5,29 Z" fill="var(--muted)" style="pointer-events:none"/><path d="M58,59 L55.5,55 L60.5,55 Z" fill="var(--muted)" style="pointer-events:none"/>` }
     },
     {
       id: "basic-3", name: "3键通用鼠标（无侧键）", model: "Keytrace Built-in · 3-Button + Wheel",

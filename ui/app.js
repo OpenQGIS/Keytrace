@@ -1264,6 +1264,7 @@ const BUILTIN_BASIC_MOUSE = {
   name: "3键通用鼠",
   viewBox: "0 0 112 168",
   svg: BUILTIN_MOUSE.svg
+    .replace(/<path class="mshell"[^>]*\/?>/i, `<path class="mshell" d="M22,48 C22,20 38,10 58,10 C78,10 94,20 94,48 L96,112 C96,144 79,158 58,158 C37,158 20,144 20,112 Z"/>`)
     .replace(/<rect[^>]*data-mvk="1005"[^>]*\/?>/gi, "")
     .replace(/<rect[^>]*data-mvk="1004"[^>]*\/?>/gi, "")
 };
