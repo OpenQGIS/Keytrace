@@ -87,11 +87,31 @@ header.hidden{transform:translateY(-100%);opacity:0;pointer-events:none}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 
 /* layout */
+:root{--hdr-h:48px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 24px}
-.page-sec{min-height:calc(100vh - 48px);padding:32px 0;display:flex;flex-direction:column;justify-content:center;
-  scroll-snap-align:start;scroll-margin-top:48px}
+.page-sec{min-height:calc(100vh - var(--hdr-h));padding:32px 0;display:flex;flex-direction:column;justify-content:center;
+  scroll-snap-align:start;scroll-margin-top:var(--hdr-h)}
 #p-hero,#p-demo{min-height:100vh;scroll-margin-top:0;padding:24px 0}
-#download{justify-content:space-between;padding-top:56px;padding-bottom:14px}
+#download{justify-content:space-between;padding-top:calc(var(--hdr-h) + 16px);padding-bottom:14px}
+
+@media (max-width:720px){
+  html{scroll-snap-type:none}
+  .wrap{padding:0 16px}
+  header{padding:6px 12px;gap:6px 8px}
+  .ver-pill,.h-dl-btn{display:none}
+  .h-left,.h-right{gap:6px}
+  .nav-links{gap:4px}
+  .nav-links .btn{padding:0 8px;height:28px;font-size:11.5px}
+  .page-sec{min-height:auto;padding:34px 0}
+  #p-hero{min-height:100svh;padding:20px 0}
+  #p-demo{min-height:auto;padding:28px 0;scroll-margin-top:var(--hdr-h)}
+  #download{padding-top:34px;padding-bottom:18px}
+  .hero-logo{width:68px;height:68px;margin-bottom:10px}
+  .hero-svg-wrap{padding:8px;border-radius:14px;margin-bottom:18px}
+  .hero-actions .btn.lg{height:36px;padding:0 13px;font-size:13px}
+  .scroll-cue{margin-top:16px}
+  .sec-head h3{font-size:20px}
+}
 
 /* subtle side page indicator */
 .page-dots{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:35;display:flex;flex-direction:column;gap:10px}
@@ -245,7 +265,7 @@ footer{border-top:1px solid var(--border);padding:16px 0 4px;margin-top:24px;fon
     <a class="btn icon-only" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" aria-label="GitHub">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55v-1.94c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18.92-.26 1.9-.38 2.88-.39.98.01 1.96.13 2.88.39 2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.73.8 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .3.21.66.79.55A11.5 11.5 0 0023.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
     </a>
-    <a class="btn primary" href="#download" data-t="nav_dl">下载桌面端</a>
+    <a class="btn primary h-dl-btn" href="#download" data-t="nav_dl">下载桌面端</a>
   </div>
 </header>
 
@@ -848,9 +868,12 @@ footer{border-top:1px solid var(--border);padding:16px 0 4px;margin-top:24px;fon
   let isStaticMode = false;
 
   const fitPreview = () => {
+    const hdr = $("siteHeader");
+    if (hdr) document.documentElement.style.setProperty("--hdr-h", hdr.offsetHeight + "px");
     const small = window.innerWidth < 1200 || window.innerHeight < 700;
     isStaticMode = small;
-    const availW = Math.max(280, Math.min(window.innerWidth - 64, 1160));
+    const hPad = window.innerWidth <= 720 ? 32 : 64;
+    const availW = Math.max(280, Math.min(window.innerWidth - hPad, 1160));
     const availH = Math.max(200, window.innerHeight - 64);
     const scale = Math.min(availW / 1160, availH / 720, 1);
     const w = Math.round(1160 * scale);
