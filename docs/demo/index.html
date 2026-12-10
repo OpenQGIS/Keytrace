@@ -1,0 +1,1430 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="auto" data-palette="lime">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keytrace</title>
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+@font-face{font-family:"MiSans Sub";font-weight:400 700;font-display:swap;src:url(fonts/misans-demibold.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-weight:200 900;font-display:swap;src:url(fonts/source-serif-4-latin.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  --bg:#F6F6F5;
+  --card:#FFFFFF;
+  --border:rgba(0,0,0,.08);
+  --border-strong:rgba(0,0,0,.15);
+  --ink:#18181B;
+  --ink-2:#52525B;
+  --muted:#8A8A93;
+  --accent:#80CC28;
+  --accent-deep:#4E8A0F;
+  --accent-soft:rgba(128,204,40,.14);
+  --empty:#ECECE9;
+  --plate:#F2F2F0;
+  --card-r:10px;
+  --tip-bg:#18181B;
+  --tip-fg:#FAFAFA;
+  --sans:"MiSans Demibold","MiSans","MiSans Sub",-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;
+}
+:root[data-font="serif"]{--sans:"Source Serif 4","Noto Serif SC","Source Han Serif SC","Songti SC","Microsoft YaHei UI",serif}
+:root[data-font="system"]{--sans:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif}
+:root[data-palette="terracotta"]{--accent:#C85A32;--accent-deep:#A34321;--accent-soft:rgba(200,90,50,.10)}
+:root[data-palette="forest"]{--accent:#2E7D5B;--accent-deep:#1F5C41;--accent-soft:rgba(46,125,91,.11)}
+:root[data-palette="slate"]{--accent:#3B669C;--accent-deep:#294B75;--accent-soft:rgba(59,102,156,.11)}
+:root[data-palette="mono"]{--accent:#3F3F46;--accent-deep:#18181B;--accent-soft:rgba(63,63,70,.10)}
+
+:root[data-theme="dark"]{
+  --bg:#111112;--card:#171719;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.16);
+  --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--empty:#232326;--plate:#131315;--tip-bg:#F4F4F5;--tip-fg:#111112;
+}
+:root[data-theme="dark"][data-palette="lime"]{--accent:#92DF3A;--accent-deep:#B5F06B;--accent-soft:rgba(146,223,58,.18)}
+:root[data-theme="dark"][data-palette="terracotta"]{--accent:#E07A55;--accent-deep:#F2A282;--accent-soft:rgba(224,122,85,.15)}
+:root[data-theme="dark"][data-palette="forest"]{--accent:#4AA97D;--accent-deep:#73C99F;--accent-soft:rgba(74,169,125,.15)}
+:root[data-theme="dark"][data-palette="slate"]{--accent:#6694CC;--accent-deep:#8FB6E6;--accent-soft:rgba(102,148,204,.16)}
+:root[data-theme="dark"][data-palette="mono"]{--accent:#A1A1AA;--accent-deep:#E4E4E7;--accent-soft:rgba(161,161,170,.16)}
+
+@media (prefers-color-scheme:dark){
+  :root[data-theme="auto"]{
+    --bg:#111112;--card:#171719;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.16);
+    --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;--empty:#232326;--plate:#131315;--tip-bg:#F4F4F5;--tip-fg:#111112;
+  }
+  :root[data-theme="auto"][data-palette="lime"]{--accent:#92DF3A;--accent-deep:#B5F06B;--accent-soft:rgba(146,223,58,.18)}
+  :root[data-theme="auto"][data-palette="terracotta"]{--accent:#E07A55;--accent-deep:#F2A282;--accent-soft:rgba(224,122,85,.15)}
+  :root[data-theme="auto"][data-palette="forest"]{--accent:#4AA97D;--accent-deep:#73C99F;--accent-soft:rgba(74,169,125,.15)}
+  :root[data-theme="auto"][data-palette="slate"]{--accent:#6694CC;--accent-deep:#8FB6E6;--accent-soft:rgba(102,148,204,.16)}
+  :root[data-theme="auto"][data-palette="mono"]{--accent:#A1A1AA;--accent-deep:#E4E4E7;--accent-soft:rgba(161,161,170,.16)}
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13.5px/1.4 var(--sans);
+  letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
+button,input,select{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer}
+.sel-box{height:28px;padding:0 8px;border-radius:6px;background:var(--card);border:1px solid var(--border);font-size:12.5px;color:var(--ink);cursor:pointer;max-width:190px}
+.sel-box:hover{border-color:var(--border-strong)}
+
+.app{height:100vh;max-width:1240px;margin:0 auto;padding:clamp(8px,1.4vh,14px) clamp(14px,2vw,20px) clamp(10px,1.8vh,16px);display:flex;flex-direction:column;gap:clamp(8px,1.3vh,12px)}
+
+/* top bar */
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;height:36px;flex:none}
+.h-left{display:flex;align-items:center;gap:14px;min-width:0}
+.brand{display:flex;align-items:center;gap:8px;flex:none}
+.logo{width:24px;height:24px;display:block;flex:none}
+.logo img,.logo svg{width:100%;height:100%;display:block;-webkit-user-drag:none}
+.kt-top{fill:var(--accent)}
+.kt-light{fill:color-mix(in srgb,var(--accent) 42%,#fff)}
+.kt-dark1{fill:color-mix(in srgb,var(--accent) 68%,#777)}
+.kt-dark2{fill:color-mix(in srgb,var(--accent) 54%,#333)}
+.kt-logo{fill:#fff}
+.brand h1{font-size:15px;font-weight:600;letter-spacing:-.02em}
+.live{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;font-weight:500}
+.live i{width:6px;height:6px;border-radius:50%;background:#3D9970}
+.live.demo i{background:var(--muted)}
+
+/* primary navigation tabs */
+.tabs{position:relative;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:var(--plate);border:1px solid var(--border-strong);user-select:none;-webkit-user-select:none;touch-action:none}
+.tabs .tab-pill{position:absolute;top:3px;left:0;height:28px;border-radius:7px;background:var(--accent);
+  box-shadow:0 2px 8px color-mix(in srgb, var(--accent) 32%, transparent);
+  transition:transform .24s cubic-bezier(.22,1,.36,1),width .24s cubic-bezier(.22,1,.36,1);pointer-events:none;z-index:0}
+.tabs.dragging .tab-pill{transition:width .12s ease;box-shadow:0 4px 12px color-mix(in srgb, var(--accent) 42%, transparent)}
+.tabs.dragging button{cursor:grabbing}
+.tabs button{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:7px;
+  font-size:13px;font-weight:500;color:var(--ink-2);white-space:nowrap;flex-shrink:0;transition:color .18s ease,background .15s ease}
+.tabs button svg{width:14px;height:14px;flex:none;transition:transform .24s cubic-bezier(.22,1,.36,1)}
+.tabs button svg.ico-heat{width:17px;height:13.5px}
+.tabs button svg.ico-set{width:15px;height:15px}
+.tabs button .tab-dot{display:none;position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.tabs button.on .tab-dot{background:#fff}
+.tabs button.has-dot .tab-dot{display:block}
+.tabs button:hover:not(.on){color:var(--ink);background:rgba(128,128,128,.08)}
+.tabs button.on{color:#fff;font-weight:600}
+.tabs button[data-tab="heat"].on svg{animation:tabKeyBounce .34s cubic-bezier(.22,1,.36,1)}
+.tabs button[data-tab="trend"]:hover svg,.tabs button[data-tab="trend"].on svg{transform:translateY(-1px) scale(1.06)}
+.tabs button[data-tab="osd"]:hover svg,.tabs button[data-tab="osd"].on svg{transform:translate(0,-1px) scale(1.06)}
+.tabs button[data-tab="settings"]:hover svg{transform:rotate(45deg)}
+.tabs button[data-tab="settings"].on svg{transform:rotate(60deg)}
+@keyframes tabKeyBounce{0%{transform:scale(1)}35%{transform:scale(.84)}75%{transform:scale(1.08)}100%{transform:scale(1)}}
+
+/* chart & contribution grid entry animations */
+@keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes lineDraw{from{stroke-dashoffset:var(--len,1000)}to{stroke-dashoffset:0}}
+@keyframes rankGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes cellPop{from{opacity:0;transform:scale(.58) translateY(4px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.svg-anim .anim-bar{transform-box:fill-box;transform-origin:center bottom;animation:barGrow .42s cubic-bezier(.22,1,.36,1) both}
+.svg-anim .anim-line{stroke-dasharray:var(--len,1000);stroke-dashoffset:var(--len,1000);animation:lineDraw .56s cubic-bezier(.22,1,.36,1) both}
+.rank-anim .rank-fill{transform-origin:left center;animation:rankGrow .44s cubic-bezier(.22,1,.36,1) both}
+.strip-anim .sq-cell{animation:cellPop .32s cubic-bezier(.22,1,.36,1) both}
+.cal-anim .day{animation:cellPop .34s cubic-bezier(.22,1,.36,1) both}
+@keyframes boardEnter{from{opacity:0;transform:translateY(5px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes keyPop{from{opacity:0;scale:.82;translate:0 5px}to{opacity:1;scale:1;translate:0 0}}
+.board.board-anim .key{animation:keyPop .28s cubic-bezier(.22,1,.36,1) var(--kd,0ms) both}
+.mouse-wrap.board-anim,.mouse-svg.board-anim{animation:boardEnter .28s cubic-bezier(.22,1,.36,1) both}
+
+/* OSD 2x3 position grid & compact preset chips */
+.pos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;border-radius:6px;background:var(--plate);border:1px solid var(--border)}
+.pos-grid button{height:22px;padding:0 8px;border-radius:4px;font-size:11.5px;font-weight:500;color:var(--ink-2);transition:all .12s;white-space:nowrap}
+.pos-grid button:hover{color:var(--ink)}
+.pos-grid button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.osd-num-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mini-chips{display:inline-flex;gap:3px}
+.mini-chips button{height:24px;padding:0 7px;border-radius:5px;border:1px solid var(--border);background:var(--plate);color:var(--ink-2);font-size:11px;font-weight:500;transition:all .12s}
+.mini-chips button:hover{color:var(--ink);border-color:var(--border-strong)}
+.mini-chips button.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent);font-weight:600}
+.shortcut-box{display:inline-flex;align-items:center;gap:6px}
+.shortcut-btn{height:28px;min-width:128px;padding:0 10px;border-radius:6px;border:1px solid var(--border);background:var(--plate);color:var(--ink);font-size:12px;font-weight:600;font-family:var(--mono,var(--sans));transition:all .14s;cursor:pointer}
+.shortcut-btn:hover{border-color:var(--border-strong)}
+.shortcut-btn.empty{color:var(--muted);font-weight:500}
+.shortcut-btn.recording{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+.shortcut-clear{height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;cursor:pointer;transition:all .12s}
+.shortcut-clear:hover{color:var(--ink);border-color:var(--border-strong)}
+
+.h-right{display:flex;align-items:center;gap:6px;flex:none}
+.seg{display:inline-flex;align-items:center;padding:2px;border-radius:6px;background:var(--plate);border:1px solid var(--border)}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:24px;padding:0 9px;border-radius:4px;font-size:12px;font-weight:500;color:var(--ink-2);transition:all .12s;white-space:nowrap;flex-shrink:0}
+.seg button svg{width:13px;height:13px;flex:none;display:block;opacity:.82}
+.seg button.on svg{opacity:1}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+
+.btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:6px;white-space:nowrap;flex-shrink:0;
+  font-size:12.5px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);transition:all .12s}
+.btn:hover{color:var(--ink);border-color:var(--border-strong)}
+.btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:#fff;border-color:transparent}
+.btn.primary:hover{opacity:.92;color:#fff}
+:root[data-palette="lime"] .btn.primary,:root[data-palette="lime"] .btn.primary:hover{color:#142606;font-weight:600}
+.btn:disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
+.btn-ico{width:28px;padding:0;justify-content:center}
+.btn-ico svg{width:15px;height:15px;display:block;flex:none}
+#privacyBtn .ico-priv-half,#privacyBtn .ico-priv-full{display:none}
+#privacyBtn[data-privacy="half"] .ico-priv-off,#privacyBtn[data-privacy="half"] .ico-priv-full{display:none}
+#privacyBtn[data-privacy="half"] .ico-priv-half{display:block}
+#privacyBtn[data-privacy="full"] .ico-priv-off,#privacyBtn[data-privacy="full"] .ico-priv-half{display:none}
+#privacyBtn[data-privacy="full"] .ico-priv-full{display:block}
+#privacyBtn.priv-half{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
+#privacyBtn.priv-full{background:var(--accent);color:#fff;border-color:transparent}
+#privacyBtn.priv-full:hover{opacity:.92;color:#fff}
+:root[data-palette="lime"] #privacyBtn.priv-full,:root[data-palette="lime"] #privacyBtn.priv-full:hover{color:#142606}
+body.privacy-full .key .n,
+body.privacy-full #mouseBody [data-mval],
+body.privacy-full #mousePalmPct{display:none!important}
+body.privacy-full #countsBtn{opacity:.45}
+
+.picker{position:relative}
+.picker svg.chev,.picker>#quickPalBtn svg{transition:transform .16s;opacity:.65}
+.picker.open svg.chev,.picker.open>#quickPalBtn svg{transform:rotate(180deg)}
+.picker .btn-lead-ico{opacity:.8;flex:none;display:block}
+.menu{position:absolute;right:0;top:34px;min-width:206px;padding:5px;border-radius:8px;background:var(--card);z-index:30;
+  display:grid;grid-template-columns:1fr 1fr;gap:2px;border:1px solid var(--border-strong);box-shadow:0 8px 24px rgba(0,0,0,.12);
+  opacity:0;transform:translateY(-3px);pointer-events:none;transition:opacity .12s,transform .12s}
+.picker.open .menu{opacity:1;transform:none;pointer-events:auto}
+#picker .menu,#mousePicker .menu{left:0;right:auto}
+#mouseMenu{grid-template-columns:1fr;min-width:164px}
+.menu button{display:flex;width:100%;align-items:center;justify-content:space-between;padding:6px 9px;border-radius:5px;font-size:12.5px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+.menu button:hover{background:var(--bg);color:var(--ink)}
+.menu button.on{color:var(--accent-deep);font-weight:600;background:var(--accent-soft)}
+.qpal-dot{width:11px;height:11px;border-radius:50%;background:var(--accent);display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.qpal-menu{position:absolute;right:0;top:34px;width:214px;padding:10px;border-radius:9px;background:var(--card);z-index:35;
+  display:flex;flex-direction:column;gap:9px;border:1px solid var(--border-strong);box-shadow:0 10px 28px rgba(0,0,0,.15);
+  opacity:0;transform:translateY(-3px);pointer-events:none;transition:opacity .12s,transform .12s}
+.picker.open .qpal-menu{opacity:1;transform:none;pointer-events:auto}
+.qpal-swatches{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.qpal-sw{width:26px;height:26px;border-radius:6px;border:2px solid transparent;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .1s,border-color .1s}
+.qpal-sw:hover{transform:scale(1.06)}
+.qpal-sw.on{border-color:var(--ink)}
+.qpal-sw i{width:16px;height:16px;border-radius:4px;display:block}
+.qpal-theme{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+.qpal-theme button{justify-content:center}
+
+/* trend period navigator & collapsible custom range popover */
+.trend-nav{position:relative;display:inline-flex;align-items:center;gap:2px}
+.trend-nav .btn-nav{width:26px;padding:0;justify-content:center}
+.trend-nav .trend-range-btn{width:116px;justify-content:center;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.trend-nav.open .trend-range-btn{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-soft)}
+.trend-menu{position:absolute;right:0;top:34px;width:260px;padding:10px 12px;border-radius:10px;background:var(--card);z-index:35;
+  border:1px solid var(--border-strong);box-shadow:0 10px 28px rgba(0,0,0,.14);display:none;flex-direction:column;gap:8px}
+.trend-nav.open .trend-menu{display:flex}
+.trend-dates{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.trend-dates label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted)}
+.trend-dates input{height:28px;padding:0 6px;border-radius:6px;border:1px solid var(--border);background:var(--plate);color:var(--ink);font-size:11.5px;font-family:inherit}
+.trend-dates input:focus{outline:none;border-color:var(--accent)}
+
+/* import layout modal */
+.modal-mask{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.42);display:none;align-items:center;justify-content:center;padding:20px}
+.modal-mask.show{display:flex}
+.modal{width:100%;max-width:520px;background:var(--card);border:1px solid var(--border-strong);border-radius:12px;
+  padding:16px 18px;box-shadow:0 18px 48px rgba(0,0,0,.26);display:flex;flex-direction:column;gap:12px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.modal-title{font-size:14.5px;font-weight:600;color:var(--ink)}
+.modal-input{width:100%;height:32px;padding:0 10px;border-radius:6px;background:var(--plate);border:1px solid var(--border);font-size:13px;color:var(--ink)}
+.modal-input:focus,.modal-ta:focus{outline:none;border-color:var(--accent)}
+.modal-ta{width:100%;height:170px;padding:9px 10px;border-radius:7px;background:var(--plate);border:1px solid var(--border);
+  font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.45;color:var(--ink);resize:vertical}
+.modal-err{font-size:12px;color:#C94A38;min-height:16px}
+.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+.perm-bar{display:none;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:8px;
+  border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-deep);font-size:12.5px;font-weight:500;flex:none}
+.perm-bar.show{display:flex}
+
+/* views */
+.view{display:none;flex:1 1 auto;min-height:0;flex-direction:column;gap:clamp(8px,1.3vh,12px)}
+.view.on{display:flex}
+.view.scroll{overflow-y:auto;padding-right:2px}
+.hide{display:none!important}
+
+/* cards */
+:root[data-radius="sharp"]{--card-r:4px}
+:root[data-radius="normal"]{--card-r:10px}
+:root[data-radius="soft"]{--card-r:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--card-r);padding:clamp(10px,1.7vh,16px) clamp(14px,1.8vw,20px)}
+.card.kb{flex:1 1 56%;min-height:320px;display:flex;flex-direction:column}
+.card.kb.kb-compact{min-height:0}
+.card.ov{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.card.ov.ov-collapsed{padding-top:8px;padding-bottom:8px}
+.card.ov.ov-collapsed .ov-body,.card.ov.ov-collapsed .ov-tools,.card.ov.ov-collapsed .sub{display:none}
+.card.ov.ov-collapsed .head{margin-bottom:0;align-items:center}
+.ov-fold-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;color:var(--muted);transition:background .12s,color .12s,transform .18s}
+.ov-fold-btn:hover{background:rgba(128,128,128,.12);color:var(--ink)}
+.card.ov.ov-collapsed .ov-fold-btn svg{transform:rotate(-90deg)}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:clamp(6px,1.2vh,12px);flex:none}
+.head>div:first-child{min-width:0}
+.title{font-size:clamp(13px,1.8vh,15px);font-weight:600;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
+.sub{color:var(--muted);font-size:clamp(11px,1.45vh,12.5px);margin-top:2px}
+.stats{display:flex;gap:clamp(16px,2.5vw,30px)}
+.stat{text-align:right}
+.stat b{display:block;font-size:clamp(16px,2.7vh,22px);line-height:1.15;font-weight:600;letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:clamp(10.5px,1.35vh,12px)}
+
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:5px;
+  background:var(--accent-soft);color:var(--accent-deep);font-size:12px;font-weight:600}
+.extra-keys{margin-left:6px;color:var(--muted);opacity:.88;cursor:help}
+
+/* keyboard + mouse row */
+.kb-stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.6vw,22px)}
+.board-wrap{flex:1 1 auto;min-width:0;height:100%;display:flex;align-items:center;justify-content:center}
+.plate{background:color-mix(in srgb,var(--plate) 38%,var(--card));border:1px solid var(--border);border-radius:calc(var(--u)*.22);padding:calc(var(--u)*.18)}
+.board{position:relative;width:calc(var(--u)*var(--w));height:calc(var(--u)*var(--h))}
+.key{position:absolute;display:flex;align-items:center;justify-content:center;
+  border-radius:calc(var(--u)*.11);background:var(--c,var(--empty));color:var(--tc,var(--muted));
+  font-size:clamp(9px,calc(var(--u)*.28),15px);font-weight:600;line-height:1;padding:0 2px;
+  overflow:hidden;white-space:nowrap;border:1px solid rgba(0,0,0,.05);
+  box-shadow:inset 0 calc(var(--u)*-.04) 0 rgba(0,0,0,.06);
+  transition:background-color .22s ease,color .18s ease,border-color .18s ease,box-shadow .12s ease,opacity .15s,transform .12s,translate .09s cubic-bezier(.22,1,.36,1),scale .09s cubic-bezier(.22,1,.36,1)}
+.key.tap-press{translate:0 1.5px;scale:.965;box-shadow:inset 0 1px 2px rgba(0,0,0,.16),0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent)!important}
+.key.word{font-size:clamp(7px,calc(var(--u)*.19),11.5px)}
+.key:hover{transform:translateY(-1px)}
+.key .n{display:none;position:absolute;top:max(2px,calc(var(--u)*.05));left:max(2px,calc(var(--u)*.06));
+  padding:1px max(4px,calc(var(--u)*.10));border-radius:999px;
+  background:var(--nbg,rgba(255,255,255,.88));color:var(--ntc,#18181B);
+  box-shadow:0 1px 2px rgba(0,0,0,.14);
+  font-size:clamp(7.5px,calc(var(--u)*.18),10.5px);font-weight:700;line-height:1.25;letter-spacing:-.02em;pointer-events:none}
+.board.show-counts .key.has-c .n{display:inline-flex;align-items:center}
+.board.show-counts .key.has-c>span:first-child{transform:translateY(calc(var(--u)*.08))}
+.key.fn{cursor:default;opacity:.55}
+.key.fn:hover{transform:none}
+.board.has-sel .key:not(.sel){opacity:.45}
+.key.sel{z-index:2;transform:translateY(calc(var(--u)*-.06)) scale(1.04);box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.key.sel .n{display:block}
+/* extended non-standard keyboard modules: knob, roller, screen, badge */
+.key.mod-knob{border-radius:50%;border:2px solid color-mix(in srgb,var(--border-strong) 80%,transparent);
+  box-shadow:inset 0 0 0 calc(var(--u)*.08) color-mix(in srgb,var(--card) 55%,transparent),0 2px 6px rgba(0,0,0,.12)}
+.key.mod-knob::after{content:"";position:absolute;top:14%;left:50%;width:calc(var(--u)*.07);height:calc(var(--u)*.18);
+  transform:translateX(-50%);border-radius:999px;background:currentColor;opacity:.75;pointer-events:none}
+.key.mod-roller{border-radius:calc(var(--u)*.08);
+  background:
+    linear-gradient(180deg,rgba(0,0,0,.09) 0%,rgba(255,255,255,.18) 28%,rgba(255,255,255,.02) 52%,rgba(0,0,0,.04) 76%,rgba(0,0,0,.11) 100%),
+    repeating-linear-gradient(var(--r-ang,0deg),rgba(0,0,0,.10) 0 1px,rgba(255,255,255,.16) 1px 2px,transparent 2px 6px),
+    var(--c,var(--empty));
+  box-shadow:inset 1.5px 0 2px rgba(0,0,0,.06),inset -1.5px 0 2px rgba(0,0,0,.06),inset 0 calc(var(--u)*-.03) 0 rgba(0,0,0,.05)}
+.key.mod-roller.vertical{
+  background:
+    linear-gradient(90deg,rgba(0,0,0,.09) 0%,rgba(255,255,255,.18) 28%,rgba(255,255,255,.02) 52%,rgba(0,0,0,.04) 76%,rgba(0,0,0,.11) 100%),
+    repeating-linear-gradient(var(--r-ang,90deg),rgba(0,0,0,.10) 0 1px,rgba(255,255,255,.16) 1px 2px,transparent 2px 6px),
+    var(--c,var(--empty));
+  box-shadow:inset 0 1.5px 2px rgba(0,0,0,.06),inset 0 -1.5px 2px rgba(0,0,0,.06),inset 0 calc(var(--u)*-.03) 0 rgba(0,0,0,.05)}
+.key.mod-screen{border-radius:calc(var(--u)*.12);background:linear-gradient(155deg,#18191D,#0F1013);
+  color:#E4E4E7;border:1.5px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 6px rgba(0,0,0,.55);cursor:default;opacity:1;flex-direction:column;gap:1px}
+.key.mod-screen:hover{transform:none}
+.key.mod-screen .scr-sub{font-size:clamp(6px,calc(var(--u)*.14),8.5px);letter-spacing:.08em;text-transform:uppercase;opacity:.55;line-height:1}
+.key.mod-screen .scr-val{font-size:clamp(8px,calc(var(--u)*.23),12.5px);font-weight:700;color:var(--accent);line-height:1.1;font-variant-numeric:tabular-nums}
+.key.mod-badge{border-radius:calc(var(--u)*.10);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--plate) 78%,var(--card)),color-mix(in srgb,var(--plate) 45%,var(--card)));
+  color:var(--ink-2);border:1px solid var(--border-strong);letter-spacing:.12em;text-transform:uppercase;
+  font-size:clamp(7px,calc(var(--u)*.18),10.5px);font-weight:700;cursor:default;opacity:.92;box-shadow:none}
+.key.mod-badge:hover{transform:none}
+.key.mod-trackball{border-radius:50%;aspect-ratio:1/1;border:2px solid color-mix(in srgb,var(--border-strong) 90%,transparent);
+  background:
+    radial-gradient(circle at 34% 28%,rgba(255,255,255,.52) 0%,rgba(255,255,255,.14) 24%,transparent 52%,rgba(0,0,0,.32) 100%),
+    color-mix(in srgb,var(--ink-2) 28%,var(--c,var(--empty)));
+  box-shadow:inset 0 0 0 calc(var(--u)*.08) rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.16);cursor:default}
+.key.mod-trackball:hover{transform:none}
+
+/* ergonomic SVG mouse widget */
+.mouse-wrap{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 4px}
+.mouse-svg{width:clamp(92px,9.6vw,134px);max-height:185px;height:auto;display:block;overflow:visible}
+.mouse-svg .mshell{fill:var(--plate);stroke:var(--border-strong);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mouse-svg .mgrip{fill:color-mix(in srgb,var(--plate) 74%,var(--ink) 14%);stroke:var(--border-strong);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mouse-svg .mpart{fill:var(--c,var(--empty));stroke:var(--card);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;cursor:pointer;vector-effect:non-scaling-stroke;transition:fill .22s ease,opacity .15s,filter .12s ease}
+.mouse-svg .mpart:hover{opacity:.85}
+.mouse-svg .mwheel-ind{fill:var(--c,var(--empty));stroke:var(--border);stroke-width:1;stroke-linecap:round;stroke-linejoin:round;cursor:pointer;vector-effect:non-scaling-stroke;transition:fill .22s ease,filter .12s ease}
+.mouse-svg .mpart.tap-press,.mouse-svg .mwheel-ind.tap-press{filter:brightness(.88)}
+.mouse-svg .mlbl{fill:var(--tc,var(--muted));font-size:9px;font-weight:600;text-anchor:middle;pointer-events:none;font-family:var(--sans)}
+.mouse-svg .mval{fill:var(--tc,var(--muted));font-size:8px;font-weight:600;text-anchor:middle;pointer-events:none;opacity:0;transition:opacity .12s;font-family:var(--sans)}
+.mouse-wrap.show-counts .mval.has-c{opacity:.9}
+.mouse-lbl{font-size:11px;color:var(--muted)}
+.mouse-wrap.solo{flex-direction:row;gap:clamp(22px,3.6vw,44px);align-items:center;justify-content:center;width:100%;max-width:780px;padding:0 12px}
+.mouse-wrap.solo .mouse-svg{width:clamp(156px,17vw,210px);max-height:260px;flex:none}
+.mouse-wrap.solo .mouse-lbl{display:none}
+.mouse-detail{display:none;flex:1 1 auto;min-width:280px;max-width:540px;flex-direction:column;gap:10px}
+.mouse-wrap.solo .mouse-detail{display:flex}
+.md-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.md-kpi{background:var(--plate);border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+.md-kpi span{display:block;font-size:11px;color:var(--muted)}
+.md-kpi b{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-top:1px}
+.md-kpi small{font-size:11px;font-weight:500;color:var(--accent-deep);margin-left:4px}
+.md-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;background:var(--plate);border:1px solid var(--border);border-radius:8px;padding:10px 14px}
+.md-row{display:flex;flex-direction:column;gap:4px}
+.md-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.md-name{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--ink)}
+.md-dot{width:7px;height:7px;border-radius:50%;flex:none}
+.md-val{color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+.md-val small{font-size:11px;color:var(--muted);font-weight:500;margin-left:3px}
+.md-bar{height:5px;border-radius:3px;background:var(--empty);overflow:hidden}
+.md-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .2s}
+
+/* calendar */
+.cal{--cell:clamp(6px,min(calc((100vw - 120px)/65),1.82vh),13.5px);--cgap:clamp(2px,0.28vh,3px);
+  display:grid;grid-template-columns:30px auto;column-gap:8px;justify-content:center}
+.months{grid-column:2;display:grid;grid-template-columns:repeat(53,var(--cell));gap:var(--cgap);height:clamp(14px,2.2vh,18px);font-size:clamp(10px,1.4vh,11.5px);font-weight:500;color:var(--muted)}
+.months span{white-space:nowrap}
+.wdays{display:grid;grid-template-rows:repeat(7,var(--cell));gap:var(--cgap);font-size:clamp(9.5px,1.35vh,11px);font-weight:500;color:var(--muted)}
+.wdays span{display:flex;align-items:center;line-height:1}
+.grid{display:grid;grid-template-rows:repeat(7,var(--cell));grid-auto-flow:column;grid-auto-columns:var(--cell);gap:var(--cgap)}
+.day{width:var(--cell);height:var(--cell);border-radius:clamp(2px,0.3vh,3px);background:var(--empty);cursor:pointer;transition:transform .1s}
+.day.future{visibility:hidden;cursor:default}
+.day.sel-day{outline:2px solid var(--ink);outline-offset:1px}
+.ov-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.ov-body{height:auto;min-height:0;padding:4px 0;display:flex;align-items:center;justify-content:center;width:100%;overflow:hidden}
+.ov-svg{width:100%;height:clamp(90px,17vh,144px);position:relative}
+.ov-svg svg{width:100%;height:100%;display:block}
+.ov-strip{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}
+.sq-wrap{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:4px;align-items:center;justify-content:center;max-width:100%}
+.sq-wrap.no-rows{grid-template-columns:auto}
+.sq-rows{grid-column:1;display:flex;flex-direction:column;gap:var(--sgap,3px);font-size:10px;font-weight:500;color:var(--muted);text-align:right}
+.sq-rows span{height:var(--scell,14px);display:flex;align-items:center;justify-content:flex-end;white-space:nowrap;line-height:1}
+.sq-grid{grid-column:2;display:grid;gap:var(--sgap,3px)}
+.sq-wrap.no-rows .sq-grid,.sq-wrap.no-rows .sq-axis{grid-column:1}
+.sq-cell{width:var(--scell,14px);height:var(--scell,14px);border-radius:clamp(2px,0.28vh,3.5px);background:var(--empty);cursor:pointer;transition:transform .1s,opacity .12s;border:1px solid rgba(0,0,0,.04)}
+.sq-cell:hover{transform:scale(1.18);z-index:2}
+.sq-cell.sel-day{outline:2px solid var(--ink);outline-offset:1px}
+.sq-axis{grid-column:2;display:grid;gap:var(--sgap,3px);font-size:10px;font-weight:500;color:var(--muted);line-height:1}
+.sq-axis span{justify-self:center;white-space:nowrap}
+
+/* trends tab */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;flex:none}
+.kpi-row.no-mouse{grid-template-columns:repeat(3,1fr)}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--card-r);padding:12px 16px}
+.kpi .kl{font-size:12px;color:var(--muted)}
+.kpi .kv{font-size:22px;font-weight:600;letter-spacing:-.02em;margin-top:4px}
+.kpi .ks{font-size:11.5px;color:var(--ink-2);margin-top:2px}
+.chart-main{flex:1 1 42%;min-height:170px;display:flex;flex-direction:column}
+.svg-box{flex:1 1 auto;min-height:0;width:100%;position:relative}
+.svg-box svg{width:100%;height:100%;display:block}
+.trend-bottom{flex:1 1 38%;min-height:170px;display:grid;grid-template-columns:1.15fr 1fr;gap:10px}
+.trend-bottom>*,.osd-grid>*,.settings-grid>*{min-width:0}
+.trend-bottom .card{display:flex;flex-direction:column;min-height:0}
+.rank-list{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+.rank-row{display:grid;grid-template-columns:64px 1fr 56px;align-items:center;gap:10px;font-size:12.5px}
+.rank-k{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-bar{height:8px;border-radius:4px;background:var(--plate);overflow:hidden}
+.rank-fill{height:100%;border-radius:4px;background:var(--accent)}
+.rank-v{text-align:right;color:var(--ink-2);font-weight:500}
+
+/* osd tab */
+.osd-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.1fr 1fr;gap:12px;align-items:stretch}
+.osd-preview-card,.osd-grid>section.card{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
+.desktop-mock{flex:0 0 auto;aspect-ratio:16/10;min-height:210px;max-height:310px;width:100%;border-radius:8px;border:1px solid var(--border);
+  position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:28px 22px;transition:background .18s,padding .18s ease}
+.desktop-mock.bg-light{background:linear-gradient(145deg,#DDE7F3 0%,#EAE5F0 52%,#E8EFE7 100%)}
+.desktop-mock.bg-dark{background:linear-gradient(145deg,#151B26 0%,#1B1826 52%,#131C1B 100%)}
+.mock-win{position:absolute;top:16px;left:20px;right:20px;bottom:42px;border-radius:9px;
+  border:1px solid rgba(0,0,0,.09);background:rgba(255,255,255,.78);backdrop-filter:blur(8px);
+  display:flex;flex-direction:column;overflow:hidden;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.07)}
+.desktop-mock.bg-dark .mock-win{background:rgba(28,31,38,.82);border-color:rgba(255,255,255,.10);box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.mock-win-bar{height:26px;padding:0 10px;display:flex;align-items:center;gap:6px;border-bottom:1px solid rgba(0,0,0,.06)}
+.desktop-mock.bg-dark .mock-win-bar{border-bottom-color:rgba(255,255,255,.07)}
+.mock-dot{width:8px;height:8px;border-radius:50%;opacity:.75}
+.mock-win-title{margin-left:8px;width:92px;height:7px;border-radius:99px;background:rgba(128,128,128,.22)}
+.mock-win-body{flex:1;display:grid;grid-template-columns:86px 1fr;min-height:0}
+.mock-side{padding:12px 10px;display:flex;flex-direction:column;gap:8px;border-right:1px solid rgba(0,0,0,.06)}
+.desktop-mock.bg-dark .mock-side{border-right-color:rgba(255,255,255,.06)}
+.mock-main{padding:14px 16px;display:flex;flex-direction:column;gap:9px}
+.mock-ln{height:7px;border-radius:99px;background:rgba(128,128,128,.16)}
+.mock-ln.hi{background:color-mix(in srgb,var(--accent) 32%,transparent)}
+.desktop-mock.bg-dark .mock-ln{background:rgba(255,255,255,.11)}
+.mock-dock{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);height:20px;padding:0 10px;border-radius:7px;
+  display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.08);pointer-events:none}
+.desktop-mock.bg-dark .mock-dock{background:rgba(20,22,28,.68);border-color:rgba(255,255,255,.10)}
+.mock-dock i{width:11px;height:11px;border-radius:3px;background:rgba(128,128,128,.35);display:block}
+.desktop-mock.pos-top-left{align-items:flex-start;justify-content:flex-start}
+.desktop-mock.pos-top-center{align-items:flex-start;justify-content:center}
+.desktop-mock.pos-top-right{align-items:flex-start;justify-content:flex-end}
+.desktop-mock.pos-bottom-left{align-items:flex-end;justify-content:flex-start}
+.desktop-mock.pos-bottom-center{align-items:flex-end;justify-content:center}
+.desktop-mock.pos-bottom-right{justify-content:flex-end}
+.mock-stack{position:relative;z-index:2;display:flex;flex-direction:column;gap:6px;align-items:inherit}
+.mock-pill{display:inline-flex;align-items:center;gap:5px;padding:6px;border-radius:11px;font-weight:600;border:1px solid rgba(255,255,255,.12);transition:opacity .15s}
+.mock-pill.st-dark{background:rgba(20,20,22,.9);color:#F4F4F5;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+.mock-pill.st-light{background:rgba(255,255,255,.94);color:#18181B;border-color:rgba(0,0,0,.12);box-shadow:0 4px 12px rgba(0,0,0,.10)}
+.mock-pill.st-contrast{background:#000;color:#FFF;border-color:rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,0,.28)}
+.mock-pill.sz-sm{font-size:12px;padding:5px;border-radius:10px}
+.mock-pill.sz-md{font-size:15px;padding:6px;border-radius:11px}
+.mock-pill.sz-lg{font-size:18px;padding:7px;border-radius:12px}
+.mock-cap{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:5px;background:rgba(128,128,128,.22)}
+.mock-cap.mod{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.mock-pill.st-dark .mock-cap.mod,.mock-pill.st-contrast .mock-cap.mod{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)}
+.osd-presets-box{display:flex;flex-direction:column;gap:8px;padding-top:4px}
+.osd-presets-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.osd-presets-title{display:flex;align-items:center;gap:8px;min-width:0}
+.osd-presets-head b{color:var(--ink);font-weight:600;font-size:12.5px;white-space:nowrap}
+.osd-presets-hint{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.osd-presets-actions{display:flex;align-items:center;gap:6px;flex:none}
+.osd-preset-act{height:24px;padding:0 9px;border-radius:6px;border:1px solid var(--border);background:var(--plate);
+  font-size:11.5px;font-weight:500;color:var(--ink-2);transition:all .14s;white-space:nowrap}
+.osd-preset-act:hover{border-color:var(--border-strong);color:var(--ink)}
+.osd-preset-act.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep)}
+.osd-preset-form{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--border-strong);background:var(--plate)}
+.osd-preset-form.hide,.osd-preset-act.hide{display:none}
+.osd-preset-input{flex:1;min-width:0;height:26px;padding:0 8px;border-radius:5px;border:1px solid var(--border);background:var(--card);font-size:12.5px;color:var(--ink);user-select:text}
+.osd-preset-input:focus{outline:none;border-color:var(--accent)}
+.osd-preset-input.err{border-color:#C94A38}
+.osd-preset-btn{height:26px;padding:0 10px;border-radius:5px;border:1px solid var(--border);background:var(--card);font-size:12px;font-weight:500;color:var(--ink-2);flex:none}
+.osd-preset-btn:hover{border-color:var(--border-strong);color:var(--ink)}
+.osd-preset-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.osd-preset-btn.primary:hover{filter:brightness(1.04)}
+.osd-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.osd-preset{position:relative;text-align:center;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--plate);
+  display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:border-color .14s,background .14s,transform .1s;min-width:0}
+.osd-preset:hover{border-color:var(--border-strong);transform:translateY(-1px)}
+.osd-preset.on{border-color:var(--accent);background:var(--accent-soft)}
+.osd-preset.locked{opacity:.65}
+.osd-preset strong{font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.osd-preset-del{position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:4px;
+  display:none;align-items:center;justify-content:center;font-size:12px;line-height:1;color:var(--muted);transition:all .12s}
+.osd-preset:hover .osd-preset-del,.osd-presets.managing .osd-preset-del{display:inline-flex}
+.osd-preset-del:hover{background:rgba(201,74,56,.14);color:#C94A38}
+.osd-preset-tools{display:none;align-items:center;gap:2px;flex:none}
+.osd-presets.managing .osd-preset-tools{display:inline-flex}
+.osd-preset-tool{width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11.5px;color:var(--muted);transition:all .12s}
+.osd-preset-tool:hover{background:var(--card);color:var(--ink)}
+.osd-preset-tag{font-size:10px;color:var(--muted);padding:1px 4px;border-radius:4px;border:1px solid var(--border);flex:none}
+
+.form-list{display:flex;flex-direction:column;gap:14px}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.frow:last-child{border-bottom:0;padding-bottom:0}
+.flabel{font-size:13px;font-weight:500}
+.fdesc{font-size:11.5px;color:var(--muted);margin-top:2px}
+.switch{width:36px;height:20px;border-radius:999px;background:var(--empty);border:1px solid var(--border-strong);position:relative;transition:background .15s;flex:none}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.switch.on{background:var(--accent);border-color:var(--accent)}
+.switch.on::after{transform:translateX(16px)}
+.num-step{display:inline-flex;align-items:center;height:28px;border-radius:7px;background:var(--plate);border:1px solid var(--border);overflow:hidden;flex:none}
+.num-step button{width:26px;height:100%;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--ink-2);transition:background .12s,color .12s}
+.num-step button:hover{background:rgba(128,128,128,.12);color:var(--ink)}
+.num-step input{width:46px;height:100%;border:0;background:var(--card);color:var(--ink);text-align:center;font-size:12.5px;font-weight:600;
+  font-variant-numeric:tabular-nums;outline:none;border-left:1px solid var(--border);border-right:1px solid var(--border);-moz-appearance:textfield}
+.num-step input::-webkit-inner-spin-button,.num-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.num-step .unit{padding:0 7px 0 4px;font-size:11.5px;color:var(--muted);background:var(--card);height:100%;display:inline-flex;align-items:center;border-right:1px solid var(--border)}
+
+/* settings tab */
+.settings-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.05fr 1fr;gap:12px;align-items:stretch}
+.settings-left{min-height:0;overflow-y:auto}
+.settings-right{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
+@media (max-width:920px){.settings-grid,.osd-grid{grid-template-columns:1fr}.settings-left,.settings-right,.osd-preview-card,.osd-grid>section.card{overflow-y:visible}}
+.set-preview-stage{border-radius:var(--card-r);border:1px solid var(--border);background:color-mix(in srgb,var(--plate) 38%,var(--card));padding:12px 14px;
+  display:flex;align-items:center;justify-content:center;gap:14px;min-height:132px;transition:background .15s,border-radius .15s}
+.set-mini-kb{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
+.set-mini-kb svg{width:100%;height:auto;max-height:175px;display:block;overflow:visible}
+.set-kb-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.set-kb-actions .btn{justify-content:center;white-space:nowrap}
+.set-mouse-body{display:flex;align-items:stretch;gap:12px}
+.set-mouse-actions{flex:1;min-width:0;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;align-content:center}
+.set-mouse-actions .btn{justify-content:center;height:36px;white-space:nowrap}
+.set-mouse-stage{flex:0 0 132px;border-radius:var(--card-r);border:1px solid var(--border);background:color-mix(in srgb,var(--plate) 38%,var(--card));
+  padding:10px 14px;display:flex;align-items:center;justify-content:center;min-height:92px;transition:opacity .18s}
+.set-mouse-stage.off{opacity:.42}
+.set-mini-mouse{display:flex;align-items:center;justify-content:center}
+.set-mini-mouse svg{width:auto;height:84px;max-width:96px;display:block;overflow:visible}
+.set-mini-mouse .mval{opacity:0}
+.set-mini-mouse.show-counts .mval.has-c{opacity:1}
+body.privacy-full .set-mini-mouse .mval{display:none!important}
+/* Labs tab */
+.labs-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;align-items:stretch}
+.osd-grid.is-off .osd-preview-card{opacity:.48;filter:grayscale(.85);pointer-events:none}
+.osd-grid.is-off .form-list>.frow:not(.osd-master-row),.osd-grid.is-off .osd-sec-title{opacity:.42;filter:grayscale(.7);pointer-events:none}
+.osd-preview-card,.form-list>.frow,.osd-sec-title{transition:opacity .18s ease,filter .18s ease}
+.osd-sec-title{font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--muted);padding:14px 0 6px;border-bottom:1px solid var(--border);margin-top:4px;margin-bottom:2px}
+#view-osd .form-list{gap:8px}
+#view-osd .frow{padding-bottom:8px}
+#view-osd .frow:last-child{padding-bottom:0}
+#view-settings .settings-left .form-list{flex:1 1 auto;justify-content:space-between;gap:8px}
+#view-settings .settings-right>.card:last-child{flex:1 1 auto}
+#view-settings .settings-left .frow{padding-bottom:8px}
+#view-settings .settings-left .frow:last-child{padding-bottom:0}
+@media (max-width:1020px){.labs-grid{grid-template-columns:1fr}}
+.labs-grid>.card{display:flex;flex-direction:column}
+.labs-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.labs-kpi{background:color-mix(in srgb,var(--plate) 42%,var(--card));border:1px solid var(--border);border-radius:var(--card-r);padding:9px 11px}
+.labs-kpi span{display:block;font-size:11px;color:var(--muted)}
+.labs-kpi b{display:block;font-size:15px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.labs-dev-list{display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;max-height:430px;padding-right:2px}
+.labs-dev-item{border:1px solid var(--border);border-radius:var(--card-r);padding:10px 12px;background:color-mix(in srgb,var(--plate) 24%,var(--card));display:flex;flex-direction:column;gap:7px}
+.labs-dev-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.labs-dev-meta{display:flex;align-items:center;gap:7px;min-width:0}
+.labs-dev-meta svg{width:15px;height:15px;flex:none;color:var(--ink-2)}
+.labs-dev-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.labs-dev-tag{font-size:10.5px;color:var(--muted);font-family:var(--mono);flex:none}
+.labs-dev-stats{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.labs-dev-edit{display:flex;align-items:center;gap:6px}
+.labs-inp{height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--border-strong);background:var(--card);color:var(--ink);font-size:12px;outline:none;min-width:0}
+.labs-inp:focus{border-color:var(--accent)}
+.labs-track-stage{border:1px solid var(--border);border-radius:var(--card-r);background:#07070C;min-height:360px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px;position:relative;overflow:hidden}
+.labs-track-stage canvas{width:100%;height:360px;display:block;border-radius:6px}
+.labs-track-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.labs-track-bar-left{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.labs-track-bar-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.labs-track-bar .btn{height:30px;padding:0 9px;font-size:12px}
+.labs-pal-dots{display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:8px;border:1px solid var(--border);background:var(--card);height:30px}
+.labs-pal-dot{width:14px;height:14px;border-radius:50%;border:0;padding:0;cursor:pointer;background-origin:border-box;background-clip:border-box;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);transition:transform .12s,box-shadow .12s}
+.labs-pal-dot:hover{transform:scale(1.12)}
+.labs-pal-dot.on{box-shadow:0 0 0 1.5px var(--card),0 0 0 3px var(--ink)}
+.labs-track-empty{font-size:12.5px;color:#8B949E;text-align:center;line-height:1.6;padding:24px 12px}
+.labs-track-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+@media (max-width:900px){.labs-track-kpis{grid-template-columns:repeat(3,1fr)}}
+.labs-track-kpi{background:color-mix(in srgb,var(--plate) 42%,var(--card));border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+.labs-track-kpi span{display:block;font-size:10.5px;color:var(--muted)}
+.labs-track-kpi b{display:block;font-size:13.5px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.labs-info-tip{position:relative;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);cursor:help;transition:color .14s;outline:none}
+.labs-info-tip:hover,.labs-info-tip:focus-visible{color:var(--ink)}
+.labs-info-pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:40;width:max-content;max-width:360px;padding:7px 10px;border-radius:8px;background:var(--card);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.14);font-size:11.5px;line-height:1.55;font-weight:400;color:var(--ink);white-space:normal;pointer-events:none}
+.labs-info-tip:hover .labs-info-pop,.labs-info-tip:focus-visible .labs-info-pop{display:block}
+.labs-track-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+#labsTrackCard .labs-track-bar-left,#labsTrackCard .labs-track-stage,#labsTrackCard .labs-track-kpis,#labsTrackCard .labs-track-foot,#labsTrackCard #exportTrackPngBtn{transition:opacity .2s,filter .2s}
+#labsTrackCard.is-off .labs-track-bar-left,#labsTrackCard.is-off .labs-track-stage,#labsTrackCard.is-off .labs-track-kpis,#labsTrackCard.is-off .labs-track-foot,#labsTrackCard.is-off #exportTrackPngBtn{opacity:.42;filter:grayscale(.75);pointer-events:none}
+.labs-kpi.is-off{opacity:.45;filter:grayscale(.6)}
+.palettes{display:flex;gap:8px;flex-wrap:wrap}
+.pal-btn{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);font-size:12px;font-weight:500;color:var(--ink-2)}
+.pal-btn i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.pal-btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
+.path-box{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink-2);background:var(--plate);padding:6px 10px;border-radius:6px;border:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px}
+.update-box{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:8px;background:var(--plate);border:1px solid var(--border)}
+.update-left{display:flex;align-items:center;gap:11px;min-width:0;flex:1 1 auto}
+.update-icon{width:38px;height:38px;flex:none;display:block;-webkit-user-drag:none}
+.update-info{min-width:0;flex:1 1 auto}
+.update-ver{font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.25}
+.update-status{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.update-status.ok{color:var(--accent-deep);font-weight:500}
+.update-status.err{color:#C94A38}
+.update-bar{height:4px;border-radius:999px;background:var(--empty);overflow:hidden;margin-top:7px;max-width:220px}
+.update-bar-fill{height:100%;width:0%;border-radius:999px;background:var(--accent);transition:width .18s ease}
+.update-actions{display:flex;align-items:center;gap:6px;flex:none}
+
+/* tooltip */
+.tip{position:fixed;z-index:60;pointer-events:none;display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:7px;
+  background:var(--tip-bg);color:var(--tip-fg);font-size:12.5px;font-weight:500;white-space:nowrap;line-height:1.2;
+  box-shadow:0 6px 16px rgba(0,0,0,.22);transform:translate(-50%,calc(-100% - 8px));opacity:0;transition:opacity .1s}
+.tip.show{opacity:1}
+.tip .cap{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:4px;
+  background:var(--accent);color:#fff;font-size:12px;font-weight:600}
+.tip .dim{opacity:.68;font-weight:400;font-size:11.5px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="kt-icon" viewBox="0 0 512 512">
+    <path class="kt-dark2" fill-rule="evenodd" d="m 361.14844,94.662109 -64.47071,229.828121 63.86133,165.67774 c 10.33166,-3.79001 18.97145,-11.95325 23.04688,-23.15039 L 487.38672,181.82812 c 2.84133,-7.80648 3.03519,-15.90988 1.03515,-23.33593 L 375.42969,99.859375 Z"/>
+    <path class="kt-dark1" fill-rule="evenodd" d="m 375.42969,99.859375 112.99218,58.630855 c -2.70925,-10.05742 -9.44284,-18.87225 -19.07031,-24.02539 L 371.70312,79.353516 Z"/>
+    <path class="kt-dark1" fill-rule="evenodd" d="m 164.45898,26.039062 c -4.82135,0.159366 -9.52463,1.22355 -13.88281,3.083985 l 1.29102,1.611328 5.54883,2.853516 -6.85743,8.101562 21.55274,14.773438 -54.43164,160.814449 -30.390628,44.96485 15.156248,10.41211 -63.019529,108.82031 c 2.802761,1.99845 5.922777,3.65722 9.322266,4.89453 L 333.9375,490.16992 c 8.96749,3.2639 18.32723,3.03336 26.60156,-0.002 L 296.67773,324.49023 361.14844,94.662109 179.04492,28.380859 c -4.82495,-1.756139 -9.76458,-2.501162 -14.58594,-2.341797 z"/>
+    <path class="kt-light" fill-rule="evenodd" d="M 150.57617 29.123047 C 147.08775 30.612205 143.82099 32.610999 140.89453 35.066406 C 135.8535 39.295998 131.81981 44.878593 129.39844 51.53125 L 25.597656 336.7207 C 23.233441 343.21633 22.702175 349.91646 23.742188 356.26172 L 23.742188 356.26367 C 25.386837 366.29464 30.959491 375.4379 39.425781 381.47461 L 102.44531 272.6543 L 87.289062 262.24219 L 117.67969 217.27734 L 172.11133 56.462891 L 150.55859 41.689453 L 157.41602 33.587891 L 151.86719 30.734375 L 150.57617 29.123047 z"/>
+    <path class="kt-top" fill-rule="evenodd" d="m 210.23503,20.584305 c -16.09747,-5.859 -33.01733,-4.376741 -47.12629,2.757069 l -12.53312,5.781089 1.29238,1.611405 c -7.78331,6.495842 -14.0084,15.087134 -17.73923,25.337511 L 76.490371,214.43157 c -11.251062,30.91204 4.577275,64.85602 35.489309,76.10708 l 158.36021,57.6384 c 30.91203,11.25106 64.85601,-4.57727 76.10707,-35.48931 l 57.6384,-158.3602 c 11.25106,-30.91203 -4.57809,-64.853772 -35.49013,-76.104833 z"/>
+    <g class="kt-logo" fill-rule="evenodd" transform="matrix(0.50297716,0,0,0.50297716,-294.122,260.22119)">
+      <path d="m 1020.9088,-411.81475 -104.30138,286.56561 139.79998,-68.75993 65.8489,-180.91821 z"/>
+      <path d="M 898.10672,-75.123803 867.84985,7.8425204 969.51063,44.844018 1032.4429,-128.06085 Z"/>
+      <path d="m 1046.4864,-132.4389 34.361,217.806182 73.7909,26.857718 -43.8779,-278.57995 z"/>
+      <rect width="121.31638" height="9.2711582" x="811.75922" y="-739.65216" transform="rotate(20)"/>
+      <rect width="121.31638" height="9.2711582" x="811.75922" y="-295.1181" transform="rotate(20)"/>
+      <rect width="99.668549" height="8.9548397" x="1031.1697" y="-295.1181" transform="rotate(20)"/>
+      <path d="m 1315.8779,-299.48699 -53.161,24.78941 26.438,12.35794 36.1776,-16.86875 z m -59.6071,27.79529 -15.5583,7.25494 26.438,12.35793 15.5583,-7.25494 z m -22.0019,10.25966 -5.2671,2.45606 9.4554,20.27709 22.2497,-10.37522 z"/>
+      <path d="m 1240.2617,-224.7925 -8.1898,3.81896 -4.0354,-8.65369 -3.7324,21.1612 14.422,30.92812 32.5482,22.79051 -47.7638,4.17832 1.3313,-15.20322 -16.9388,-36.32522 -389.74363,181.740472 -58.18708,-7.564254 44.89723,-20.935901 191.75746,-84.964977 157.43442,-73.17154 31.4599,1.90214 6.7237,-19.70749 23.9028,-11.14603 -1.798,-3.85587 15.5353,-7.24421 z"/>
+      <path d="m 1219.5085,-269.29787 -8.1898,3.819 4.0352,8.65367 -18.6096,-10.74293 -14.422,-30.92811 3.4631,-39.58273 -33.9027,33.90335 12.5019,8.75261 16.9388,36.32522 -389.74373,181.740441 -31.60738,49.436047 44.89723,-20.935901 188.34631,-92.280227 157.24957,-73.56798 18.7649,-25.32236 19.4187,7.51701 23.9028,-11.14604 1.798,3.85583 15.5353,-7.24421 z"/>
+      <rect width="44.814037" height="44.814037" x="-735.76624" y="-1154.6584" transform="rotate(110)"/>
+    </g>
+  </symbol>
+</svg>
+<div class="app">
+  <header>
+    <div class="h-left">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 512 512" width="24" height="24"><use href="#kt-icon"/></svg>
+        </div>
+        <h1>Keytrace</h1>
+      </div>
+      <div class="tabs" id="navTabs">
+        <i class="tab-pill" id="tabPill"></i>
+        <button data-tab="heat" class="on">
+          <svg class="ico-heat" viewBox="104 200 816 624" fill="currentColor" aria-hidden="true"><path d="M896 256v512H128V256h768zM298.666667 469.333333H213.333333v85.333334h85.333334v-85.333334z m128 0H341.333333v85.333334h85.333334v-85.333334z m128 0h-85.333334v85.333334h85.333334v-85.333334z m128 0h-85.333334v85.333334h85.333334v-85.333334z m128 0h-85.333334v85.333334h85.333334v-85.333334zM341.333333 341.333333H213.333333v85.333334h128V341.333333z m128 0H384v85.333334h85.333333V341.333333z m128 0h-85.333333v85.333334h85.333333V341.333333z m213.333334 0h-170.666667v85.333334h170.666667V341.333333zM341.333333 597.333333H213.333333v85.333334h128v-85.333334z m298.666667 0H384v85.333334h256v-85.333334z m170.666667 0h-128v85.333334h128v-85.333334z"/></svg>
+          <span data-i18n="tab_heat">热力</span>
+        </button>
+        <button data-tab="trend">
+          <svg viewBox="112 40 800 944" fill="currentColor" aria-hidden="true"><path d="M674.816 71.68h195.072v715.264h-195.072V71.68zM413.696 484.352h195.072v302.592H413.696V484.352zM154.112 266.752h195.072v520.192H154.112V266.752zM154.112 887.296h715.264V952.32H154.112v-65.024z"/></svg>
+          <span data-i18n="tab_trend">趋势</span>
+        </button>
+        <button data-tab="osd">
+          <svg viewBox="96 96 832 832" fill="currentColor" aria-hidden="true"><path d="M191.936 895.936a64 64 0 0 1-64-64v-640a64 64 0 0 1 64-64h640a64 64 0 0 1 64 64v320h-64v-320h-640v640h320v64h-320zM576 640v192a64 64 0 0 0 64 64h192a64 64 0 0 0 64-64V640a64 64 0 0 0-64-64H640a64 64 0 0 0-64 64z"/></svg>
+          <span data-i18n="tab_osd">浮层</span>
+        </button>
+        <button data-tab="settings" id="settingsTabBtn">
+          <svg class="ico-set" viewBox="144 144 736 736" fill="currentColor" aria-hidden="true"><path d="M512 576a64 64 0 1 0 0-128 64 64 0 0 0 0 128z m0 64a128 128 0 1 1 0-256 128 128 0 0 1 0 256z m246.112-95.2c6.048 10.08 14.624 18.24 24.992 23.936a32 32 0 0 1 12.032 44.48l-52.16 87.168a32 32 0 0 1-42.912 11.584c-33.6-18.56-76.32-7.552-95.168 23.936A62.08 62.08 0 0 0 596 768a32 32 0 0 1-32 32.064h-104.32a32 32 0 0 1-32-31.84c-0.192-36.064-30.784-65.632-68.928-65.632-12.48 0-24.384 3.136-34.752 8.96a32 32 0 0 1-43.2-11.424l-52.16-87.168a32 32 0 0 1 11.808-44.32c32.768-18.4 43.808-57.952 25.312-88.864a65.664 65.664 0 0 0-25.088-24.032 32 32 0 0 1-12.16-44.512l52.16-87.168a32 32 0 0 1 42.944-11.584c33.696 18.688 76.544 7.744 95.392-23.744a62.08 62.08 0 0 0 8.96-32.48 32 32 0 0 1 32-32.288h104.288a32 32 0 0 1 32 32c0 36.256 30.624 66.016 68.896 66.016 12.48 0 24.448-3.2 34.88-9.12a32 32 0 0 1 43.296 11.392l52.16 87.168a32 32 0 0 1-11.84 44.352c-32.928 18.4-44.032 58.048-25.536 88.96z m-54.912 32.864c-31.456-52.64-20.352-117.632 22.496-158.144l-23.168-38.72a135.488 135.488 0 0 1-37.376 5.216c-61.984 0-114.24-41.568-128.864-98.016H488c-3.008 11.648-7.68 22.944-14.048 33.6-31.392 52.416-94.944 75.2-152.416 58.88l-23.168 38.72c8.64 8.128 16.192 17.472 22.368 27.84 31.36 52.448 20.352 117.344-22.336 157.856l23.232 38.848c11.936-3.36 24.384-5.12 37.12-5.12 61.76 0 113.984 41.28 128.736 97.472h48.608c2.976-11.456 7.616-22.56 13.856-33.024 31.36-52.384 94.784-75.2 152.16-59.008l23.232-38.848a129.6 129.6 0 0 1-22.144-27.52z"/></svg>
+          <span data-i18n="tab_settings">设置</span><i class="tab-dot"></i>
+        </button>
+        <button data-tab="labs" id="labsTabBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6.5L5.2 18.2A2 2 0 0 0 7 21h10a2 2 0 0 0 1.8-2.8L14 9.5V3"/><path d="M7.5 15h9"/></svg>
+          <span data-i18n="tab_labs">实验室</span>
+        </button>
+      </div>
+      <div class="live" id="live"><i></i><span id="liveText" data-i18n="live_on">记录中</span></div>
+    </div>
+
+    <div class="h-right">
+      <!-- Heat tab controls -->
+      <div class="seg" id="heatRangeSeg">
+        <button data-range="day" class="on" data-i18n="range_day">24H</button>
+        <button data-range="7d" data-i18n="range_7d">7天</button>
+        <button data-range="30d" data-i18n="range_30d">30天</button>
+        <button data-range="1y" data-i18n="range_1y">1年</button>
+        <button data-range="all" data-i18n="range_all">全部</button>
+      </div>
+      <button class="btn" id="countsBtn" title="在键帽和鼠标上直接显示具体次数" data-i18n="btn_counts">显数</button>
+
+      <!-- Trend tab controls -->
+      <div class="seg hide" id="trendViewSeg">
+        <button data-val="kb" class="on" data-i18n="view_kb">键盘</button>
+        <button data-val="mouse" data-i18n="view_mouse">鼠标</button>
+        <button data-val="both" data-i18n="view_both">键鼠</button>
+      </div>
+      <div class="seg hide" id="trendUnitSeg">
+        <button data-unit="day" class="on" title="查看单日 24 小时分布">天</button>
+        <button data-unit="week" title="查看每周一至周日（7天）趋势">周</button>
+        <button data-unit="month" title="查看自然月每天趋势">月</button>
+        <button data-unit="year" title="查看自然年 12 个月趋势">年</button>
+        <button data-unit="custom" title="自定义开始和结束日期">自定义</button>
+      </div>
+      <div class="trend-nav hide" id="trendNav">
+        <button class="btn btn-nav" id="trendPrevBtn" title="上一周期">‹</button>
+        <button class="btn trend-range-btn" id="trendRangeBtn" title="点击回到最新或选择自定义日期">今天</button>
+        <button class="btn btn-nav" id="trendNextBtn" title="下一周期" disabled>›</button>
+        <div class="trend-menu" id="trendRangeMenu">
+          <div class="trend-dates">
+            <label>开始日期<input type="date" id="trendStartInp"></label>
+            <label>结束日期<input type="date" id="trendEndInp"></label>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:6px">
+            <button type="button" class="btn primary" id="trendApplyRangeBtn">应用</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Privacy mode toggle (off -> half -> full) -->
+      <button class="btn btn-ico" id="privacyBtn" data-privacy="off" title="隐私模式：关闭（点击切换为半隐私）">
+        <svg class="ico-priv-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12C3.0523 7.3229 7.206 4 12 4C16.794 4 20.9477 7.3229 22 12C20.9477 16.6771 16.794 20 12 20C7.206 20 3.0523 16.6771 2 12ZM15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z"/>
+        </svg>
+        <svg class="ico-priv-half" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18.035 18.035C16.3283 19.2786 14.2337 20 12 20C7.206 20 3.0523 16.6771 2 12C2.562 9.5021 4.0086 7.3904 5.965 5.965M9.8779 4.2211C10.565 4.076 11.2752 4 12 4C16.794 4 20.9477 7.3229 22 12C21.7487 13.1169 21.3206 14.1566 20.7491 15.0922M14.1213 14.1213C13.5785 14.6642 12.8285 15 12 15C10.3431 15 9 13.6569 9 12C9 11.1716 9.3358 10.4216 9.8787 9.8787M2 2L22 22"/>
+        </svg>
+        <svg class="ico-priv-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 8C4.3607 11.1476 8.0655 13 12 13C15.9345 13 19.6393 11.1476 22 8M19.3473 10.6127L21.3142 13.3199M14.5989 12.7268L15.2946 15.9999M9.4011 12.7268L8.7054 16M4.6527 10.6127L2.6858 13.3199" fill="none"/>
+        </svg>
+      </button>
+
+      <!-- Quick palette & theme popover -->
+      <div class="picker" id="quickPal">
+        <button class="btn" id="quickPalBtn" title="快速切换配色与明暗模式" style="padding:0 8px">
+          <i class="qpal-dot"></i>
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+        </button>
+        <div class="qpal-menu" id="quickPalMenu">
+          <div class="qpal-swatches" id="quickPalGroup">
+            <button class="qpal-sw" data-pal="lime" title="青柠"><i style="background:#80CC28"></i></button>
+            <button class="qpal-sw" data-pal="terracotta" title="陶土"><i style="background:#C85A32"></i></button>
+            <button class="qpal-sw" data-pal="forest" title="松墨"><i style="background:#2E7D5B"></i></button>
+            <button class="qpal-sw" data-pal="slate" title="石板"><i style="background:#3B669C"></i></button>
+            <button class="qpal-sw" data-pal="mono" title="纯墨"><i style="background:#3F3F46"></i></button>
+            <label class="qpal-sw" id="quickCustomLbl" title="自定义">
+              <input type="color" id="quickCustomColor" value="#80CC28" style="width:16px;height:16px;padding:0;border:0;cursor:pointer;background:none">
+            </label>
+          </div>
+          <div class="seg qpal-theme" id="quickThemeSeg">
+            <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
+            <button data-val="light" data-i18n="th_light">浅色</button>
+            <button data-val="dark" data-i18n="th_dark">深色</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="perm-bar" id="permBar">
+    <span>macOS 需要授予「输入监控」权限才能统计全局键鼠与显示录屏浮层。</span>
+    <button class="btn primary" id="permBtn">前往系统设置授权</button>
+  </div>
+
+  <!-- TAB 1: HEATMAP -->
+  <main class="view on" id="view-heat">
+    <section class="card kb" id="kbCard">
+      <div class="head">
+        <div>
+          <div class="title">
+            <span id="kbTitle">键盘热力</span>
+            <div class="seg" id="heatViewSeg">
+              <button data-val="kb" class="on">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 4L19 4C20.6569 4 22 5.3431 22 7L22 17C22 18.6569 20.6569 20 19 20L5 20C3.3431 20 2 18.6569 2 17L2 7C2 5.3431 3.3431 4 5 4ZM8 16L16 16" fill="none"/>
+                  <path d="M5.5 7L6.5 7C6.7761 7 7 7.2239 7 7.5L7 8.5C7 8.7761 6.7761 9 6.5 9L5.5 9C5.2239 9 5 8.7761 5 8.5L5 7.5C5 7.2239 5.2239 7 5.5 7ZM9.5 7L10.5 7C10.7761 7 11 7.2239 11 7.5L11 8.5C11 8.7761 10.7761 9 10.5 9L9.5 9C9.2239 9 9 8.7761 9 8.5L9 7.5C9 7.2239 9.2239 7 9.5 7ZM13.5 7L14.5 7C14.7761 7 15 7.2239 15 7.5L15 8.5C15 8.7761 14.7761 9 14.5 9L13.5 9C13.2239 9 13 8.7761 13 8.5L13 7.5C13 7.2239 13.2239 7 13.5 7ZM17.5 7L18.5 7C18.7761 7 19 7.2239 19 7.5L19 8.5C19 8.7761 18.7761 9 18.5 9L17.5 9C17.2239 9 17 8.7761 17 8.5L17 7.5C17 7.2239 17.2239 7 17.5 7ZM5.5 11L6.5 11C6.7761 11 7 11.2239 7 11.5L7 12.5C7 12.7761 6.7761 13 6.5 13L5.5 13C5.2239 13 5 12.7761 5 12.5L5 11.5C5 11.2239 5.2239 11 5.5 11ZM9.5 11L10.5 11C10.7761 11 11 11.2239 11 11.5L11 12.5C11 12.7761 10.7761 13 10.5 13L9.5 13C9.2239 13 9 12.7761 9 12.5L9 11.5C9 11.2239 9.2239 11 9.5 11ZM13.5 11L14.5 11C14.7761 11 15 11.2239 15 11.5L15 12.5C15 12.7761 14.7761 13 14.5 13L13.5 13C13.2239 13 13 12.7761 13 12.5L13 11.5C13 11.2239 13.2239 11 13.5 11ZM17.5 11L18.5 11C18.7761 11 19 11.2239 19 11.5L19 12.5C19 12.7761 18.7761 13 18.5 13L17.5 13C17.2239 13 17 12.7761 17 12.5L17 11.5C17 11.2239 17.2239 11 17.5 11Z" fill="currentColor" stroke="none"/>
+                </svg>
+                <span data-i18n="view_kb">键盘</span>
+              </button>
+              <button data-val="mouse">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3C15.3137 3 18 5.6863 18 9L18 15C18 18.3137 15.3137 21 12 21C8.6863 21 6 18.3137 6 15L6 9C6 5.6863 8.6863 3 12 3ZM12 7L12 8"/>
+                </svg>
+                <span data-i18n="view_mouse">鼠标</span>
+              </button>
+              <button data-val="both">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 16H5C3.3431 16 2 14.6569 2 13V5C2 3.3431 3.3431 2 5 2H17C18.6569 2 20 3.3431 20 5V6M18 10C20.2091 10 22 11.7909 22 14V18C22 20.2091 20.2091 22 18 22C15.7909 22 14 20.2091 14 18V14C14 11.7909 15.7909 10 18 10ZM18 14V15"/>
+                </svg>
+                <span data-i18n="view_both">键鼠</span>
+              </button>
+            </div>
+            <div class="picker" id="picker">
+              <button class="btn" id="pickerBtn">
+                <svg class="btn-lead-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 4L19 4C20.6569 4 22 5.3431 22 7L22 17C22 18.6569 20.6569 20 19 20L5 20C3.3431 20 2 18.6569 2 17L2 7C2 5.3431 3.3431 4 5 4ZM8 16L16 16" fill="none"/>
+                  <path d="M5.5 7L6.5 7C6.7761 7 7 7.2239 7 7.5L7 8.5C7 8.7761 6.7761 9 6.5 9L5.5 9C5.2239 9 5 8.7761 5 8.5L5 7.5C5 7.2239 5.2239 7 5.5 7ZM9.5 7L10.5 7C10.7761 7 11 7.2239 11 7.5L11 8.5C11 8.7761 10.7761 9 10.5 9L9.5 9C9.2239 9 9 8.7761 9 8.5L9 7.5C9 7.2239 9.2239 7 9.5 7ZM13.5 7L14.5 7C14.7761 7 15 7.2239 15 7.5L15 8.5C15 8.7761 14.7761 9 14.5 9L13.5 9C13.2239 9 13 8.7761 13 8.5L13 7.5C13 7.2239 13.2239 7 13.5 7ZM17.5 7L18.5 7C18.7761 7 19 7.2239 19 7.5L19 8.5C19 8.7761 18.7761 9 18.5 9L17.5 9C17.2239 9 17 8.7761 17 8.5L17 7.5C17 7.2239 17.2239 7 17.5 7ZM5.5 11L6.5 11C6.7761 11 7 11.2239 7 11.5L7 12.5C7 12.7761 6.7761 13 6.5 13L5.5 13C5.2239 13 5 12.7761 5 12.5L5 11.5C5 11.2239 5.2239 11 5.5 11ZM9.5 11L10.5 11C10.7761 11 11 11.2239 11 11.5L11 12.5C11 12.7761 10.7761 13 10.5 13L9.5 13C9.2239 13 9 12.7761 9 12.5L9 11.5C9 11.2239 9.2239 11 9.5 11ZM13.5 11L14.5 11C14.7761 11 15 11.2239 15 11.5L15 12.5C15 12.7761 14.7761 13 14.5 13L13.5 13C13.2239 13 13 12.7761 13 12.5L13 11.5C13 11.2239 13.2239 11 13.5 11ZM17.5 11L18.5 11C18.7761 11 19 11.2239 19 11.5L19 12.5C19 12.7761 18.7761 13 18.5 13L17.5 13C17.2239 13 17 12.7761 17 12.5L17 11.5C17 11.2239 17.2239 11 17.5 11Z" fill="currentColor" stroke="none"/>
+                </svg>
+                <span id="layoutName">68 键</span>
+                <svg class="chev" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+              </button>
+              <div class="menu" id="menu"></div>
+            </div>
+            <div class="picker hide" id="mousePicker">
+              <button class="btn" id="mousePickerBtn">
+                <svg class="btn-lead-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3C15.3137 3 18 5.6863 18 9L18 15C18 18.3137 15.3137 21 12 21C8.6863 21 6 18.3137 6 15L6 9C6 5.6863 8.6863 3 12 3ZM12 7L12 8"/>
+                </svg>
+                <span id="mouseLayoutName">人体工学鼠</span>
+                <svg class="chev" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+              </button>
+              <div class="menu" id="mouseMenu"></div>
+            </div>
+            <span id="dayResetChip"></span>
+          </div>
+          <div class="sub" id="kbSub"></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="kTotal">0</b><span>键盘按键</span></div>
+          <div class="stat" id="mTotalStat"><b id="mTotal">0</b><span>鼠标操作</span></div>
+          <div class="stat"><b id="kTop">—</b><span>最常用</span></div>
+        </div>
+      </div>
+      <div class="kb-stage">
+        <div class="board-wrap" id="boardWrap">
+          <div class="plate"><div class="board" id="board"></div></div>
+        </div>
+        <div class="mouse-wrap" id="mouseWrap">
+          <svg class="mouse-svg" id="mouseBody" viewBox="0 0 112 168" aria-label="鼠标热力图">
+            <!-- outer ergonomic body (notched left waist for side buttons) -->
+            <path class="mshell" d="M 58,10 C 38,10 22,20 22,48 l -0.697266,22.308594 c 2.084317,0.502 3.589691,2.399447 3.517578,4.634765 l -0.4375,13.542969 c -0.06521,2.021336 -0.20616,6.721191 -0.271484,8.746094 l -0.4375,13.542968 c -0.06989,2.16658 -1.599121,3.93756 -3.617187,4.40039 C 21.150274,144.92795 37.708185,158 58,158 79,158 96,144 96,112 L 94,48 C 94,20 78,10 58,10 Z"/>
+            <!-- left click button (true scroll-well cutout) -->
+            <path class="mpart" data-mvk="1001" d="M24,48 C24,23 38,13 56,12 L56,22.25 A8,8 0 0,0 50,30 L50,54 A8,8 0 0,0 56,61.75 L56,66 L23,66 Z"/>
+            <!-- right click button (true scroll-well cutout) -->
+            <path class="mpart" data-mvk="1002" d="M60,12 C78,13 92,23 92,48 L93,66 L60,66 L60,61.75 A8,8 0 0,0 66,54 L66,30 A8,8 0 0,0 60,22.25 Z"/>
+            <!-- scroll up cap -->
+            <path class="mwheel-ind" data-mvk="1006" d="M52,32 L52,29 A6,6 0 0,1 64,29 L64,32 Z"/>
+            <!-- middle click wheel -->
+            <rect class="mwheel-ind" data-mvk="1003" x="52" y="34" width="12" height="16"/>
+            <!-- scroll down cap -->
+            <path class="mwheel-ind" data-mvk="1007" d="M52,52 L64,52 L64,55 A6,6 0 0,1 52,55 Z"/>
+            <!-- thumb side buttons (recessed left waist) -->
+            <rect class="mpart" data-mvk="1005" x="-24.905704" y="-90.571732" width="7" height="19" rx="3.5" transform="rotate(-178.32612)"/>
+            <rect class="mpart" data-mvk="1004" x="-24.905704" y="-112.57173" width="7" height="19" rx="3.5" transform="rotate(-178.32612)"/>
+            <!-- subtle labels & counts -->
+            <text class="mlbl" data-mlbl="1001" x="39" y="40">L</text>
+            <text class="mval" data-mval="1001" x="39" y="53"></text>
+            <text class="mlbl" data-mlbl="1002" x="77" y="40">R</text>
+            <text class="mval" data-mval="1002" x="77" y="53"></text>
+            <text class="mlbl" id="mousePalmPct" x="58" y="122" style="font-size:8.5px;opacity:.72"></text>
+            <rect id="mousePalmHit" x="24" y="72" width="68" height="78" rx="28" fill="transparent" style="cursor:pointer"><title>点击切换：总次数 / 百分比</title></rect>
+            <path d="M58,25 L55.5,29 L60.5,29 Z" fill="var(--muted)" style="pointer-events:none"/>
+            <path d="M58,59 L55.5,55 L60.5,55 Z" fill="var(--muted)" style="pointer-events:none"/>
+          </svg>
+          <div class="mouse-detail" id="mouseDetail"></div>
+          <span class="mouse-lbl">鼠标</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card ov" id="ovCard">
+      <div class="head">
+        <div>
+          <div class="title">
+            <button type="button" class="ov-fold-btn" id="ovFoldBtn" title="收起 / 展开统计卡片" aria-label="收起或展开统计卡片">
+              <svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .18s ease"><path d="M2.5 4.25 6 7.75 9.5 4.25"/></svg>
+            </button>
+            <span id="ovTitle">活跃统计</span> <span id="keyChip"></span>
+          </div>
+          <div class="sub" id="ovSub" style="display:none"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <div class="ov-tools">
+            <div class="seg" id="ovStyleSeg">
+              <button data-val="bar" class="on">柱状</button>
+              <button data-val="line">折线</button>
+              <button data-val="grid">贡献格</button>
+            </div>
+          </div>
+          <div class="stats">
+            <div class="stat"><b id="sTotal">0</b><span>累计</span></div>
+            <div class="stat"><b id="sAvg">0</b><span id="sAvgLbl">日均</span></div>
+            <div class="stat"><b id="sMax">0</b><span id="sMaxLbl">最高</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="ov-body">
+        <div class="cal" id="calWrap">
+          <div class="months" id="months"></div>
+          <div class="wdays" id="wdays"><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span></div>
+          <div class="grid" id="grid"></div>
+        </div>
+        <div class="ov-strip hide" id="ovStrip"></div>
+        <div class="ov-svg hide" id="ovSvgBox"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 2: TRENDS -->
+  <main class="view" id="view-trend">
+    <div class="kpi-row" id="kpiRow">
+      <div class="kpi"><div class="kl">周期键盘敲击</div><div class="kv" id="tKeySum">0</div><div class="ks" id="tKeySub">—</div></div>
+      <div class="kpi" id="kpiMouse"><div class="kl">周期鼠标操作</div><div class="kv" id="tMouseSum">0</div><div class="ks" id="tMouseSub">含左/右/中键与滚轮</div></div>
+      <div class="kpi"><div class="kl">活跃日均</div><div class="kv" id="tAvg">0</div><div class="ks" id="tActiveDays">0 个活跃日</div></div>
+      <div class="kpi"><div class="kl">周期峰值</div><div class="kv" id="tPeak">0</div><div class="ks" id="tPeakLabel">—</div></div>
+    </div>
+
+    <section class="card chart-main">
+      <div class="head">
+        <div>
+          <div class="title" id="trendChartTitle">每日活跃趋势</div>
+          <div class="sub" id="trendChartSub">键盘 + 鼠标总操作量（虚线为周期均值）</div>
+        </div>
+        <div class="seg" id="trendChartStyleSeg">
+          <button data-tstyle="bar">柱状</button>
+          <button data-tstyle="line">折线</button>
+          <button data-tstyle="combo" class="on">柱+线</button>
+        </div>
+      </div>
+      <div class="svg-box" id="trendSvgBox"></div>
+    </section>
+
+    <div class="trend-bottom">
+      <section class="card">
+        <div class="head">
+          <div>
+            <div class="title">24 小时活跃节律</div>
+            <div class="sub" id="hourSub">00:00 – 23:00 各时段分布</div>
+          </div>
+          <div class="seg" id="hourScopeSeg">
+            <button data-hscope="today" class="on">今天</button>
+            <button data-hscope="all">累计</button>
+          </div>
+        </div>
+        <div class="svg-box" id="hourSvgBox"></div>
+      </section>
+
+      <section class="card">
+        <div class="head">
+          <div>
+            <div class="title">高频按键排行</div>
+            <div class="sub">当前统计周期 Top 10</div>
+          </div>
+          <div class="seg" id="rankScopeSeg">
+            <button data-rscope="key" class="on">键盘</button>
+            <button data-rscope="mouse">鼠标</button>
+          </div>
+        </div>
+        <div class="rank-list" id="rankList"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- TAB 3: OSD OVERLAY -->
+  <main class="view" id="view-osd">
+    <div class="osd-grid">
+      <section class="card osd-preview-card">
+        <div class="head" style="margin-bottom:0;align-items:center">
+          <div class="title">实时预览</div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <div class="seg" id="mockBgSeg">
+              <button data-bg="light" class="on" data-i18n="mock_light">浅色桌面</button>
+              <button data-bg="dark" data-i18n="mock_dark">深色桌面</button>
+            </div>
+            <button class="btn" id="mockKeyBtn" data-i18n="osd_mock_key">模拟快捷键</button>
+            <button class="btn hide" id="mockMouseBtn" data-i18n="osd_mock_mouse">模拟鼠标</button>
+          </div>
+        </div>
+        <div class="desktop-mock bg-light pos-bottom-center" id="desktopMock">
+          <div class="mock-win" aria-hidden="true">
+            <div class="mock-win-bar">
+              <span class="mock-dot" style="background:#FF5F56"></span>
+              <span class="mock-dot" style="background:#FFBD2E"></span>
+              <span class="mock-dot" style="background:#27C93F"></span>
+              <span class="mock-win-title"></span>
+            </div>
+            <div class="mock-win-body">
+              <div class="mock-side">
+                <div class="mock-ln hi" style="width:76%"></div>
+                <div class="mock-ln" style="width:62%"></div>
+                <div class="mock-ln" style="width:84%"></div>
+                <div class="mock-ln" style="width:54%"></div>
+              </div>
+              <div class="mock-main">
+                <div class="mock-ln hi" style="width:42%;height:9px"></div>
+                <div class="mock-ln" style="width:88%"></div>
+                <div class="mock-ln" style="width:74%"></div>
+                <div class="mock-ln" style="width:92%"></div>
+                <div class="mock-ln" style="width:58%"></div>
+                <div class="mock-ln" style="width:81%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-dock" aria-hidden="true"><i></i><i></i><i style="background:var(--accent)"></i><i></i><i></i></div>
+          <div class="mock-stack" id="mockStack"></div>
+        </div>
+        <div class="osd-presets-box">
+          <div class="osd-presets-head">
+            <div class="osd-presets-title">
+              <b>一键场景预设</b>
+              <span class="osd-presets-hint">在此页直接敲击键盘可实时测试预览</span>
+            </div>
+            <div class="osd-presets-actions">
+              <button type="button" class="osd-preset-act" id="osdAddPresetBtn" title="将当前右侧浮层设置保存为自定义预设">+ 保存当前</button>
+              <button type="button" class="osd-preset-act hide" id="osdManagePresetBtn" title="管理自定义预设（重命名、更新或删除）">管理</button>
+            </div>
+          </div>
+          <div class="osd-preset-form hide" id="osdPresetForm">
+            <input type="text" class="osd-preset-input" id="osdPresetNameInput" maxlength="24" placeholder="输入预设名称，例如：直播讲解 / 游戏录屏">
+            <button type="button" class="osd-preset-btn primary" id="osdPresetSaveBtn">保存</button>
+            <button type="button" class="osd-preset-btn" id="osdPresetCancelBtn">取消</button>
+          </div>
+          <div class="osd-presets" id="osdPresets"></div>
+        </div>
+      </section>
+
+      <section class="card scroll">
+        <div class="form-list">
+          <div class="frow osd-master-row">
+            <div class="title" style="font-size:15px" title="开启后在屏幕上方显示透明置顶、鼠标穿透、不抢焦点的实时按键气泡">开启按键浮层</div>
+            <button class="switch" id="osdSwitch"></button>
+          </div>
+
+          <div class="osd-sec-title">基础与隐私</div>
+          <div class="frow">
+            <div title="“仅快捷键”只显示组合键，可防止录屏暴露密码或普通打字；“全按键”会显示每一次敲击"><div class="flabel">键盘显示范围</div><div class="fdesc">“仅快捷键”可防止录屏暴露密码或普通打字</div></div>
+            <div class="seg" id="osdModeSeg">
+              <button data-val="shortcuts" class="on">仅快捷键</button>
+              <button data-val="all">全按键</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div title="点击右侧按钮录制组合键（如 Ctrl+Alt+O 或 F9），随时一键显隐浮层"><div class="flabel">全局开关快捷键</div><div class="fdesc">点击录制组合键，随时一键显隐浮层</div></div>
+            <div class="shortcut-box">
+              <button type="button" class="shortcut-btn empty" id="osdShortcutBtn">未设置</button>
+              <button type="button" class="shortcut-clear hide" id="osdShortcutClear">清除</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="当输入焦点位于密码框、锁屏、钥匙串或终端 sudo 等安全输入控件时，自动暂停浮层显示，防止录屏泄密">密码框自动隐私隐藏</div>
+            <button class="switch on" id="osdHidePwdSwitch"></button>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="开启后，在 macOS 原生全屏空间（绿灯全屏独立桌面）或无边框全屏游戏/播放器上方，按键浮层依然保持置顶显示；若全屏看电影不想被打扰可关闭">全屏窗口常驻</div>
+            <button class="switch on" id="osdFullscreenSwitch"></button>
+          </div>
+          <div class="frow hide" id="osdMouseRow">
+            <div class="flabel" title="在浮层中同步显示鼠标左键、右键、中键、侧键与滚轮方向">显示鼠标操作</div>
+            <button class="switch" id="osdMouseSwitch"></button>
+          </div>
+
+          <div class="osd-sec-title">屏幕与位置</div>
+          <div class="frow">
+            <div class="flabel" title="多屏时可自动跟随鼠标，或固定到指定显示器">显示屏幕</div>
+            <select class="sel-box" id="osdMonitorSel" style="min-width:176px">
+              <option value="cursor">跟随鼠标（推荐）</option>
+              <option value="primary">仅主显示器</option>
+            </select>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="支持顶部与底部 6 个安全停靠区">屏幕停靠位置</div>
+            <div class="pos-grid" id="osdPosSeg">
+              <button data-val="top-left">左上</button>
+              <button data-val="top-center">中上</button>
+              <button data-val="top-right">右上</button>
+              <button data-val="bottom-left">左下</button>
+              <button data-val="bottom-center" class="on">中下</button>
+              <button data-val="bottom-right">右下</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="避开任务栏、Dock 或视频字幕（可自定义 px）">边缘安全距离</div>
+            <div class="osd-num-group">
+              <div class="mini-chips" id="osdEdgeChips">
+                <button type="button" data-val="14">紧凑</button>
+                <button type="button" data-val="28" class="on">标准</button>
+                <button type="button" data-val="64">抬高</button>
+              </div>
+              <div class="num-step">
+                <button type="button" id="osdEdgeDec" aria-label="减少">−</button>
+                <input type="number" id="osdEdgeInput" min="8" max="160" step="2" value="28">
+                <span class="unit">px</span>
+                <button type="button" id="osdEdgeInc" aria-label="增加">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="osd-sec-title">外观与交互</div>
+          <div class="frow">
+            <div class="flabel" title="适配浅色/深色演示画面">浮层配色风格</div>
+            <div class="seg" id="osdStyleSeg">
+              <button data-val="dark" class="on">深色</button>
+              <button data-val="light">浅色</button>
+              <button data-val="contrast">高对比</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="根据录屏分辨率选择">键帽字号</div>
+            <div class="seg" id="osdSizeSeg">
+              <button data-val="sm">小</button>
+              <button data-val="md" class="on">中</button>
+              <button data-val="lg">大</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="代码录屏建议 70%~85%，减少遮挡">浮层透明度</div>
+            <div class="num-step">
+              <button type="button" id="osdOpDec" aria-label="减少">−</button>
+              <input type="number" id="osdOpInput" min="40" max="100" step="5" value="92">
+              <span class="unit">%</span>
+              <button type="button" id="osdOpInc" aria-label="增加">+</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="浮层气泡自动淡出时间">停留时长</div>
+            <div class="num-step">
+              <button type="button" id="osdDurDec" aria-label="减少">−</button>
+              <input type="number" id="osdDurInput" min="0.5" max="10" step="0.1" value="1.5">
+              <span class="unit">秒</span>
+              <button type="button" id="osdDurInc" aria-label="增加">+</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" data-i18n="osd_lines" title="最多同时显示的气泡条数，连打自动向上平滑堆叠">最大显示行数</div>
+            <div class="num-step">
+              <button type="button" id="osdLinesDec" aria-label="减少">−</button>
+              <input type="number" id="osdLinesInput" min="1" max="8" step="1" value="4">
+              <span class="unit">条</span>
+              <button type="button" id="osdLinesInc" aria-label="增加">+</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="单独轻按或双击 Ctrl / Shift / Cmd 时在松手后单独显示（如 Ctrl ×2）；组合键如 Cmd+C 不会多余弹出">单按修饰键提示</div>
+            <button class="switch on" id="osdTapModSwitch"></button>
+          </div>
+          <div class="frow">
+            <div class="flabel" title="连续按相同按键时自动折叠并累加计数（如 ⌫ ×3），关闭则每次按键单独滚动一条">连击合并显示（×2）</div>
+            <button class="switch on" id="osdMergeRepSwitch"></button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- TAB 4: SETTINGS -->
+  <main class="view" id="view-settings">
+    <div class="settings-grid">
+      <section class="card settings-left">
+        <div class="head"><div class="title" data-i18n="set_appearance">外观与个性化</div></div>
+        <div class="form-list">
+          <div class="frow">
+            <div class="flabel" data-i18n="set_lang" title="支持 8 种语言，即时切换">界面语言</div>
+            <select class="sel-box" id="langSelect">
+              <option value="auto">Auto / 自动</option>
+              <option value="zh-CN">简体中文</option>
+              <option value="zh-TW">繁體中文</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+              <option value="de">Deutsch</option>
+              <option value="fr">Français</option>
+              <option value="es">Español</option>
+            </select>
+          </div>
+          <div class="frow">
+            <div class="flabel" data-i18n="set_autostart" title="开机后静默后台统计，不弹主窗口">开机自动启动</div>
+            <button class="switch" id="autostartSwitch"></button>
+          </div>
+          <div class="frow">
+            <div class="flabel" data-i18n="set_mouse" title="统计左/右/中键、侧键点击与滚轮操作">鼠标统计与热力</div>
+            <button class="switch" id="trackMouseSwitch"></button>
+          </div>
+          <div class="frow">
+            <div class="flabel" data-i18n="set_theme" title="支持跟随系统自动切换">明暗模式</div>
+            <div class="seg" id="themeSeg">
+              <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
+              <button data-val="light" data-i18n="th_light">浅色</button>
+              <button data-val="dark" data-i18n="th_dark">深色</button>
+            </div>
+          </div>
+          <div class="frow" style="flex-direction:column;align-items:stretch">
+            <div><div class="flabel" data-i18n="set_palette" title="选择预设主题色板或自定义任意颜色">主题色</div></div>
+            <div class="palettes" id="paletteGroup" style="margin-top:8px;justify-content:flex-end">
+              <button class="pal-btn on" data-pal="lime"><i style="background:#80CC28"></i><span data-i18n="pal_lime">青柠</span></button>
+              <button class="pal-btn" data-pal="terracotta"><i style="background:#C85A32"></i><span data-i18n="pal_terracotta">陶土</span></button>
+              <button class="pal-btn" data-pal="forest"><i style="background:#2E7D5B"></i><span data-i18n="pal_forest">松墨</span></button>
+              <button class="pal-btn" data-pal="slate"><i style="background:#3B669C"></i><span data-i18n="pal_slate">石板</span></button>
+              <button class="pal-btn" data-pal="mono"><i style="background:#3F3F46"></i><span data-i18n="pal_mono">纯墨</span></button>
+              <label class="pal-btn" id="customPalLbl" style="cursor:pointer;position:relative">
+                <i style="background:conic-gradient(#EF4444,#F59E0B,#10B981,#3B82F6,#8B5CF6,#EC4899,#EF4444)"></i><input type="color" id="customColorInput" value="#80CC28" style="position:absolute;opacity:0;width:0;height:0;pointer-events:none"><span data-i18n="pal_custom">自定义</span>
+              </label>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" data-i18n="set_font" title="选择内置字体，或将 .ttf/.otf/.woff2 放入字体目录后点刷新">界面字体</div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+              <select class="sel-box" id="fontSelect"></select>
+              <button class="btn" id="openFontsBtn" data-i18n="btn_open_fonts">打开字体目录</button>
+              <button class="btn" id="reloadFontsBtn" data-i18n="btn_reload">刷新</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" data-i18n="set_radius" title="自定义卡片与面板边角">界面圆角风格</div>
+            <div class="seg" id="radiusSeg">
+              <button data-val="sharp" data-i18n="r_sharp">锐利</button>
+              <button data-val="normal" class="on" data-i18n="r_normal">标准</button>
+              <button data-val="soft" data-i18n="r_soft">柔和</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" data-i18n="set_sens" title="控制低频按键显色的深浅速度">热力着色灵敏度</div>
+            <div class="seg" id="sensSeg">
+              <button data-val="low" data-i18n="s_low">柔和</button>
+              <button data-val="normal" class="on" data-i18n="s_normal">标准</button>
+              <button data-val="high" data-i18n="s_high">敏感</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" data-i18n="set_keystyle" title="自定义修饰键显示方式">键帽标注风格</div>
+            <div class="seg" id="keyStyleSeg">
+              <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
+              <button data-val="win">Win</button>
+              <button data-val="mac-sym" title="macOS 符号" style="display:inline-flex;align-items:center;gap:3px">
+                <svg viewBox="0 0 24 24" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
+                <svg viewBox="0 0 24 24" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h5.5l6 10H21"/><path d="M14.5 7H21"/></svg>
+              </button>
+              <button data-val="mac-text">Cmd</button>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="flabel" data-i18n="set_counts" title="在键帽左上角胶囊角标显示精确敲击次数">键帽直接显示次数</div>
+            <button class="switch" id="setCountsSwitch"></button>
+          </div>
+          <div class="frow" style="flex-direction:column;align-items:stretch">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div style="min-width:0"><div class="flabel">统计数据目录（data/）</div></div>
+              <div style="display:flex;gap:6px;flex-shrink:0">
+                <button class="btn" id="openDirBtn">打开 data</button>
+                <button class="btn" id="mergeDataBtn" style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"><path d="M6 22L6 9M13.1465 6L18 6L18 13M15.0858 3.7071L12.7929 6L15.0858 8.2929M18.5 15L18.5 22M15 18.5L22 18.5M6 3C7.6569 3 9 4.3431 9 6C9 7.6569 7.6569 9 6 9C4.3431 9 3 7.6569 3 6C3 4.3431 4.3431 3 6 3Z"/></svg><span>导入合并</span></button>
+                <button class="btn" id="exportBtn">导出</button>
+                <input type="file" id="mergeDataInput" accept=".json,application/json" style="display:none">
+              </div>
+            </div>
+            <div class="path-box" id="dataPathBox">便携预览模式（未连接后台）</div>
+            <div class="fdesc" id="mergeDataMsg" style="margin-top:6px;display:none"></div>
+          </div>
+          <div class="frow" style="flex-direction:column;align-items:stretch">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div style="min-width:0"><div class="flabel">样式配置目录（style/）</div></div>
+              <button class="btn" id="openStyleBtn" style="flex-shrink:0">打开 style</button>
+            </div>
+            <div class="path-box" id="stylePathBox">便携预览模式（未连接后台）</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="settings-right">
+        <section class="card">
+          <div class="head" style="align-items:center">
+            <div class="title" style="display:flex;align-items:center;gap:6px">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">
+                <path d="M5 4L19 4C20.6569 4 22 5.3431 22 7L22 17C22 18.6569 20.6569 20 19 20L5 20C3.3431 20 2 18.6569 2 17L2 7C2 5.3431 3.3431 4 5 4ZM8 16L16 16" fill="none"/>
+                <path d="M5.5 7L6.5 7C6.7761 7 7 7.2239 7 7.5L7 8.5C7 8.7761 6.7761 9 6.5 9L5.5 9C5.2239 9 5 8.7761 5 8.5L5 7.5C5 7.2239 5.2239 7 5.5 7ZM9.5 7L10.5 7C10.7761 7 11 7.2239 11 7.5L11 8.5C11 8.7761 10.7761 9 10.5 9L9.5 9C9.2239 9 9 8.7761 9 8.5L9 7.5C9 7.2239 9.2239 7 9.5 7ZM13.5 7L14.5 7C14.7761 7 15 7.2239 15 7.5L15 8.5C15 8.7761 14.7761 9 14.5 9L13.5 9C13.2239 9 13 8.7761 13 8.5L13 7.5C13 7.2239 13.2239 7 13.5 7ZM17.5 7L18.5 7C18.7761 7 19 7.2239 19 7.5L19 8.5C19 8.7761 18.7761 9 18.5 9L17.5 9C17.2239 9 17 8.7761 17 8.5L17 7.5C17 7.2239 17.2239 7 17.5 7ZM5.5 11L6.5 11C6.7761 11 7 11.2239 7 11.5L7 12.5C7 12.7761 6.7761 13 6.5 13L5.5 13C5.2239 13 5 12.7761 5 12.5L5 11.5C5 11.2239 5.2239 11 5.5 11ZM9.5 11L10.5 11C10.7761 11 11 11.2239 11 11.5L11 12.5C11 12.7761 10.7761 13 10.5 13L9.5 13C9.2239 13 9 12.7761 9 12.5L9 11.5C9 11.2239 9.2239 11 9.5 11ZM13.5 11L14.5 11C14.7761 11 15 11.2239 15 11.5L15 12.5C15 12.7761 14.7761 13 14.5 13L13.5 13C13.2239 13 13 12.7761 13 12.5L13 11.5C13 11.2239 13.2239 11 13.5 11ZM17.5 11L18.5 11C18.7761 11 19 11.2239 19 11.5L19 12.5C19 12.7761 18.7761 13 18.5 13L17.5 13C17.2239 13 17 12.7761 17 12.5L17 11.5C17 11.2239 17.2239 11 17.5 11Z" fill="currentColor" stroke="none"/>
+              </svg>
+              <span data-i18n="set_custom_layout">自定义键盘配列</span>
+            </div>
+            <select class="sel-box" id="setLayoutSel" title="切换当前键盘配列"></select>
+          </div>
+          <div class="set-preview-stage" id="settingsPreviewStage">
+            <div class="set-mini-kb" id="settingsMiniKb"></div>
+          </div>
+          <div class="set-kb-actions">
+            <button class="btn" id="importLayoutBtn" data-i18n="btn_import_kb">导入键盘配列</button>
+            <button class="btn" id="openStudioBtn" data-i18n="btn_online_kb">在线键盘配列库</button>
+            <button class="btn" id="openLayoutsBtn" data-i18n="btn_open_kb_dir">打开键盘配列目录</button>
+            <button class="btn" id="reloadLayoutsBtn" data-i18n="btn_reload_kb">刷新键盘配列</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="head" style="align-items:center">
+            <div class="title" style="display:flex;align-items:center;gap:6px">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">
+                <path d="M12 3C15.3137 3 18 5.6863 18 9L18 15C18 18.3137 15.3137 21 12 21C8.6863 21 6 18.3137 6 15L6 9C6 5.6863 8.6863 3 12 3ZM12 7L12 8"/>
+              </svg>
+              <span data-i18n="set_custom_mouse">自定义鼠标配列</span>
+            </div>
+            <select class="sel-box" id="setMouseSel" title="切换当前鼠标配列"></select>
+          </div>
+          <div class="set-mouse-body">
+            <div class="set-mouse-actions">
+              <button class="btn" id="importMouseBtn" data-i18n="btn_import_mouse">导入鼠标配列</button>
+              <button class="btn" id="openMouseStudioBtn" data-i18n="btn_online_mouse">在线鼠标配列库</button>
+              <button class="btn" id="openMiceBtn" data-i18n="btn_open_mouse_dir">打开鼠标配列目录</button>
+              <button class="btn" id="reloadMiceBtn" data-i18n="btn_reload_mouse">刷新鼠标配列</button>
+            </div>
+            <div class="set-mouse-stage" id="settingsMouseStage">
+              <div class="set-mini-mouse" id="settingsMiniMouse"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="head"><div class="title">关于与更新</div></div>
+          <div class="update-box" style="flex-direction:column;align-items:stretch;gap:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <div class="update-left">
+                <svg class="update-icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#kt-icon"/></svg>
+                <div class="update-info">
+                  <div class="update-ver">Keytrace <span id="appVersionText">0.3.0</span></div>
+                  <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
+                  <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
+                </div>
+              </div>
+              <div class="update-actions">
+                <button class="btn hide" id="updateBackupBtn" title="导出当前统计数据作为升级前备份">先备份数据</button>
+                <button class="btn" id="updateManualBtn" title="在浏览器打开 GitHub Releases 页面">前往下载</button>
+                <button class="btn" id="updateActionBtn">检查更新</button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border)">
+              <div class="flabel" style="font-size:12.5px;color:var(--ink-2)">启动时自动检查更新</div>
+              <button class="switch" id="autoUpdateSwitch"></button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border)">
+              <div class="flabel" style="font-size:12.5px;color:var(--ink-2)" title="开启后也会检测 GitHub 上的 Pre-release / Beta 测试版本">检测 Beta 测试版</div>
+              <button class="switch" id="betaUpdateSwitch"></button>
+            </div>
+          </div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px">
+            <div class="flabel" style="font-size:12.5px">隐私与安全说明</div>
+            <div class="fdesc" style="margin-top:0;line-height:1.55">
+              仅在本地累计按键频次，不记录文本内容与密码；默认零后台联网（仅检查更新可选访问 GitHub），数据完全保存在本地目录，随时可导出或删除。
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- TAB 5: LABS -->
+  <main class="view scroll" id="view-labs">
+    <div class="labs-grid">
+      <section class="card" id="labsTrackCard">
+        <div class="head" style="align-items:center">
+          <div style="display:flex;align-items:center;gap:6px">
+            <div class="title">鼠标移动轨迹</div>
+            <span class="labs-info-tip" id="labsTrackInfoTip" tabindex="0" aria-label="轨迹采样说明">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round" style="display:block">
+                <path d="M12 2C17.5228 2 22 6.4771 22 12C22 17.5228 17.5228 22 12 22C6.4771 22 2 17.5228 2 12C2 6.4771 6.4771 2 12 2Z"/>
+                <path d="M12 11L12 17"/>
+                <path d="M13 8C13 8.5523 12.5523 9 12 9C11.4477 9 11 8.5523 11 8C11 7.4477 11.4477 7 12 7C12.5523 7 13 7.4477 13 8Z" fill="currentColor" stroke="none"/>
+              </svg>
+              <span class="labs-info-pop" id="labsTrackMeta">今日采样点：0 · 屏幕数：0<br>每 25ms 且移动 ≥ 8dp 才采样 · 纯本地存储，密码框自动暂停</span>
+            </span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="date" id="trackDateInput" class="sel-box" style="height:26px;padding:0 8px;font-size:11.5px;min-width:120px" title="选择要查看的轨迹日期">
+            <button class="switch" id="trackPathSwitch" title="开启或关闭鼠标移动轨迹记录"></button>
+          </div>
+        </div>
+        <div class="labs-track-bar" style="gap:6px">
+          <div class="labs-track-bar-left" style="gap:5px">
+            <div class="seg" id="trackStyleSeg" title="切换轨迹风格：星云热力图 / 极简线条版画">
+              <button data-val="nebula" class="on">热力图</button>
+              <button data-val="iograph">版画</button>
+            </div>
+            <div class="seg" id="trackViewSeg">
+              <button data-val="split" class="on">单屏拆分</button>
+              <button data-val="overlay">叠合投影</button>
+            </div>
+            <div class="seg" id="trackSensSeg" title="轨迹热力敏感度">
+              <button data-val="low" title="柔和：压制高频停顿区过曝" aria-label="柔和" style="padding:0 7px;display:inline-flex;align-items:center;justify-content:center">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/></svg>
+              </button>
+              <button data-val="normal" class="on" title="标准：均衡呈现轨迹与热点" aria-label="标准" style="padding:0 7px;display:inline-flex;align-items:center;justify-content:center">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.4"/><path d="M8 2.2v1.2M8 12.6v1.2M2.2 8h1.2M12.6 8h1.2M3.9 3.9l.85.85M11.25 11.25l.85.85M12.1 3.9l-.85.85M4.75 11.25l-.85.85"/></svg>
+              </button>
+              <button data-val="high" title="敏感：凸显低频移动细节" aria-label="敏感" style="padding:0 7px;display:inline-flex;align-items:center;justify-content:center">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.6" fill="currentColor"/><path d="M8 1.2v1.8M8 13v1.8M1.2 8H3M13 8h1.8M3.2 3.2l1.25 1.25M11.55 11.55l1.25 1.25M12.8 3.2l-1.25 1.25M4.45 11.55l-1.25 1.25"/></svg>
+              </button>
+            </div>
+            <div class="labs-pal-dots" id="trackPalDots" title="轨迹配色">
+              <button type="button" class="labs-pal-dot on" data-pal="accent" title="跟随主题色" style="background:linear-gradient(135deg,#1A2E05,var(--accent),#FFFFFF)"></button>
+              <button type="button" class="labs-pal-dot" data-pal="inferno" title="熔岩星云 (Inferno)" style="background:linear-gradient(135deg,#2B1055,#B63679,#FB8861,#FCFDBF)"></button>
+              <button type="button" class="labs-pal-dot" data-pal="ice" title="极光冰蓝 (Aurora)" style="background:linear-gradient(135deg,#0D2B52,#1E78B4,#5EEAD4,#F0FDFA)"></button>
+              <button type="button" class="labs-pal-dot" data-pal="ink" title="宣纸墨迹 (IOGraphica 白底)" style="background:linear-gradient(135deg,#FAF9F6 50%,#18181B 50%)"></button>
+            </div>
+          </div>
+          <div class="labs-track-bar-right" style="gap:4px">
+            <button class="btn" id="exportTrackPngBtn" style="padding:0 8px" title="导出当前轨迹画布为高清 PNG 图片">导出</button>
+            <button class="btn" id="openTracksDirBtn" style="padding:0 8px" title="打开本地轨迹数据目录 (data/tracks/)">目录</button>
+          </div>
+        </div>
+        <div class="labs-track-stage" id="labsTrackStage">
+          <canvas id="labsTrackCanvas" style="display:none"></canvas>
+          <div class="labs-track-empty" id="labsTrackEmpty">轨迹记录默认关闭。<br>打开右上角开关并移动鼠标后，即可查看今日多屏轨迹。</div>
+        </div>
+        <div class="labs-track-kpis">
+          <div class="labs-track-kpi"><span>鼠标里程</span><b id="labsDistScreen">0 m</b></div>
+          <div class="labs-track-kpi"><span>点击次数</span><b id="labsDistRaw">0</b></div>
+          <div class="labs-track-kpi"><span>平均速度</span><b id="labsSpeedAvg">0 cm/s</b></div>
+          <div class="labs-track-kpi"><span>极限速度</span><b id="labsSpeedPeak">0 m/s</b></div>
+          <div class="labs-track-kpi"><span>移动时长</span><b id="labsMoveTime">0 秒</b></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="head" style="align-items:center">
+          <div class="title" title="自动区分多键盘与多鼠标设备，支持自定义别名">已识别外设</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="labs-dev-tag" id="labsDevCount">0 台</span>
+            <button class="btn" id="labsRefreshDevBtn">刷新</button>
+          </div>
+        </div>
+        <div class="labs-dev-list" id="labsDeviceList"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="modal-mask" id="importModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="modal-title" data-i18n="imp_title">导入自定义配列（支持 Keytrace / KLE JSON）</div>
+      <button class="btn" id="impCloseBtn" style="height:24px;padding:0 8px">×</button>
+    </div>
+    <div class="fdesc" data-i18n="imp_hint">直接粘贴 JSON（支持 keyboard-layout-editor.com 原生导出与旋转键位），或选择本地 .json 文件</div>
+    <input type="text" class="modal-input" id="impName" placeholder="配列名称，例如：Alice 87 / Split Ergo">
+    <textarea class="modal-ta" id="impJson" placeholder='粘贴 Keytrace JSON 或 KLE Raw Data JSON...'></textarea>
+    <div class="modal-err" id="impErr"></div>
+    <div class="modal-foot">
+      <div style="display:flex;gap:6px">
+        <input type="file" id="impFileInput" accept=".json,.svg,application/json,image/svg+xml" style="display:none">
+        <button class="btn" id="impPickFileBtn" data-i18n="imp_file">选择 JSON 文件</button>
+        <button class="btn" id="impStudioBtn" data-i18n="btn_open_studio">在线配列库</button>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn" id="impCancelBtn" data-i18n="imp_cancel">取消</button>
+        <button class="btn primary" id="impSaveBtn" data-i18n="imp_save">保存并应用</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

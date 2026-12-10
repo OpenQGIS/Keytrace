@@ -1,611 +1,1050 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="auto">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Keytrace Layout Studio — 键盘配列可视化编辑器</title>
+<title>Keytrace（键痕）— 键鼠热力统计与屏幕按键显示</title>
+<meta name="description" content="极简、离线、低功耗的跨平台键鼠热力统计与屏幕按键显示工具（Windows / macOS），配套在线配列编辑器与预设库。">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<script>
+if (location.search.indexOf("preset=") !== -1) {
+  location.replace("studio.html" + location.search + location.hash);
+}
+</script>
 <style>
 :root{
-  --bg:#F4F4F5;--card:#FFFFFF;--plate:#ECECEE;--key-bg:#FFFFFF;--key-border:#D4D4D8;
-  --ink:#18181B;--ink-2:#52525B;--muted:#71717A;
-  --border:#E4E4E7;--border-strong:#D4D4D8;
-  --accent:#80CC28;--accent-deep:#4F8A10;--accent-soft:rgba(128,204,40,.16);
-  --grid-dot:rgba(24,24,27,.11);
-  --dock-bg:rgba(255,255,255,.92);
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#F8F7F4;
+  --card:#FFFFFF;
+  --plate:#F2EFEA;
+  --border:rgba(24,24,27,.09);
+  --border-strong:rgba(24,24,27,.18);
+  --ink:#18181B;
+  --ink-2:#52525B;
+  --muted:#8A8A93;
+  --accent:#80CC28;
+  --accent-deep:#4E8A0F;
+  --accent-soft:rgba(128,204,40,.14);
+  --shadow:0 10px 32px rgba(24,24,27,.06),0 1px 3px rgba(24,24,27,.04);
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
 }
 :root[data-theme="dark"]{
-  --bg:#121215;--card:#1C1C20;--plate:#242429;--key-bg:#2C2C32;--key-border:#3F3F46;
-  --ink:#F4F4F5;--ink-2:#D4D4D8;--muted:#A1A1AA;
-  --border:#2C2C31;--border-strong:#3F3F46;
-  --accent:#95E03B;--accent-deep:#B7F26C;--accent-soft:rgba(149,224,59,.18);
-  --grid-dot:rgba(244,244,245,.10);
-  --dock-bg:rgba(28,28,32,.92);
+  --bg:#111112;
+  --card:#18181B;
+  --plate:#131315;
+  --border:rgba(255,255,255,.09);
+  --border-strong:rgba(255,255,255,.18);
+  --ink:#F4F4F5;
+  --ink-2:#A1A1AA;
+  --muted:#71717A;
+  --accent:#92DF3A;
+  --accent-deep:#B5F06B;
+  --accent-soft:rgba(146,223,58,.18);
+  --shadow:0 12px 36px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.25);
 }
 @media (prefers-color-scheme:dark){
   :root[data-theme="auto"]{
-    --bg:#121215;--card:#1C1C20;--plate:#242429;--key-bg:#2C2C32;--key-border:#3F3F46;
-    --ink:#F4F4F5;--ink-2:#D4D4D8;--muted:#A1A1AA;
-    --border:#2C2C31;--border-strong:#3F3F46;
-    --accent:#95E03B;--accent-deep:#B7F26C;--accent-soft:rgba(149,224,59,.18);
-    --grid-dot:rgba(244,244,245,.10);
-    --dock-bg:rgba(28,28,32,.92);
+    --bg:#111112;--card:#18181B;--plate:#131315;
+    --border:rgba(255,255,255,.09);--border-strong:rgba(255,255,255,.18);
+    --ink:#F4F4F5;--ink-2:#A1A1AA;--muted:#71717A;
+    --accent:#92DF3A;--accent-deep:#B5F06B;--accent-soft:rgba(146,223,58,.18);
+    --shadow:0 12px 36px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.25);
   }
 }
+
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13px/1.4 var(--sans);
-  -webkit-font-smoothing:antialiased;user-select:none}
-button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;background:none;border:0}
+html{scroll-behavior:smooth;scroll-snap-type:y proximity}
+html,body{min-height:100%;background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);
+  letter-spacing:-.01em;font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased}
+button,a{font:inherit;color:inherit;background:none;border:0;text-decoration:none}
+button{cursor:pointer}
 
-.app{height:100vh;display:flex;flex-direction:column;position:relative}
-
-/* compact single top bar */
-header{min-height:46px;padding:6px 14px;border-bottom:1px solid var(--border);background:var(--card);
-  display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;flex:none;z-index:30}
-.h-left,.h-mid,.h-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-.brand{display:inline-flex;align-items:center;gap:7px;height:29px;text-decoration:none;color:inherit;flex:none}
+/* fixed top header — rock-solid across scroll-snap sections */
+header{position:fixed;top:0;left:0;right:0;z-index:40;min-height:48px;padding:7px 16px;background:color-mix(in srgb,var(--card) 92%,transparent);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;transition:transform .22s ease,opacity .2s ease}
+header.hidden{transform:translateY(-100%);opacity:0;pointer-events:none}
+.h-left,.h-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.brand{display:inline-flex;align-items:center;gap:7px;height:29px;flex:none}
 .brand svg{display:block;flex:none}
-.brand h1{font-size:14.5px;font-weight:650;line-height:1;letter-spacing:-.02em}
-.brand small{display:inline-flex;align-items:center;height:20px;line-height:1;font-size:10.5px;color:var(--muted);font-weight:500;padding:0 6px;border-radius:5px;background:var(--plate);border:1px solid var(--border);white-space:nowrap}
-.tb-sep{width:1px;height:18px;background:var(--border);margin:0 2px;flex:none}
+.brand h1{font-size:15px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.ver-pill{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:5px;font-size:11px;font-weight:600;
+  color:var(--accent-deep);background:var(--accent-soft);white-space:nowrap}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:29px;padding:0 9px;border-radius:7px;
+.nav-links{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nav-links a.on{background:var(--accent-soft);color:var(--accent-deep);border-color:color-mix(in srgb,var(--accent) 45%,var(--border));font-weight:600}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 10px;border-radius:7px;
   font-size:12px;font-weight:500;color:var(--ink-2);background:var(--card);border:1px solid var(--border);
   white-space:nowrap;flex-shrink:0;transition:all .12s}
 .btn:hover{color:var(--ink);border-color:var(--border-strong);background:var(--plate)}
 .btn.primary{background:var(--accent);color:#142606;border-color:transparent;font-weight:600}
 .btn.primary:hover{opacity:.92;color:#142606;background:var(--accent)}
-.btn.on{background:var(--accent-soft);color:var(--accent-deep);border-color:var(--accent)}
-.btn.danger:hover{color:#C94A38;border-color:#C94A38;background:rgba(201,74,56,.08)}
-.btn:disabled{opacity:.38;cursor:not-allowed;pointer-events:none}
-.btn.icon-only{width:29px;padding:0;justify-content:center}
-
-.inp,.sel{height:29px;padding:0 8px;border-radius:7px;background:var(--plate);border:1px solid var(--border);font-size:12px;color:var(--ink);flex-shrink:0}
-.inp:focus,.sel:focus{outline:none;border-color:var(--accent);background:var(--card)}
-.name-inp{width:132px;font-weight:600}
+.btn.icon-only{width:30px;padding:0}
+.btn.lg{height:38px;padding:0 16px;border-radius:9px;font-size:13.5px;font-weight:600}
 
 .seg{display:inline-flex;align-items:center;padding:2px;border-radius:7px;background:var(--plate);border:1px solid var(--border)}
-.seg a,.seg button{display:inline-flex;align-items:center;gap:5px;height:23px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:500;color:var(--ink-2);text-decoration:none;white-space:nowrap;flex-shrink:0}
-.seg a svg,.seg button svg{width:13px;height:13px;flex:none;display:block}
-.seg a.on,.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-.dev-seg{display:inline-flex;align-items:center;gap:2px;height:30px;padding:3px;border-radius:8px;
-  background:color-mix(in srgb,var(--plate) 88%,var(--ink) 5%);
-  box-shadow:inset 0 1px 2.5px rgba(0,0,0,.11),inset 0 0 0 1px var(--border)}
-.dev-seg a{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:6px;
-  font-size:12px;font-weight:500;color:var(--ink-2);text-decoration:none;white-space:nowrap;transition:all .14s}
-.dev-seg a:hover:not(.on){color:var(--ink)}
-.dev-seg a svg{width:13.5px;height:13.5px;flex:none;display:block}
-.dev-seg a.on{background:var(--card);color:var(--ink);font-weight:600;
-  box-shadow:0 1px 3px rgba(0,0,0,.11),0 0 0 1px rgba(0,0,0,.04)}
+.seg button{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 
-/* 100% fullscreen canvas */
-.stage-wrap{flex:1 1 auto;min-height:0;position:relative;overflow:auto;display:flex;padding:36px 40px 96px;
-  background:var(--bg);
-  background-image:radial-gradient(var(--grid-dot) 1px, transparent 1px);
-  background-size:18px 18px}
-.stage{--u:42px;position:relative;margin:auto;border-radius:14px;background:var(--plate);border:1px solid var(--border-strong);
-  background-image:radial-gradient(var(--grid-dot) 1px, transparent 1px);
-  background-size:calc(var(--u) * .25) calc(var(--u) * .25);
-  box-shadow:0 6px 28px rgba(0,0,0,.06),inset 0 1px 3px rgba(0,0,0,.04);flex:none}
+/* layout */
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+.page-sec{min-height:calc(100vh - 48px);padding:32px 0;display:flex;flex-direction:column;justify-content:center;
+  scroll-snap-align:start;scroll-margin-top:48px}
+#p-hero,#p-demo{min-height:100vh;scroll-margin-top:0;padding:24px 0}
+#download{justify-content:space-between;padding-top:56px;padding-bottom:14px}
 
-.kcap{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  border-radius:calc(var(--u)*.11);background:var(--key-bg);color:var(--ink);
-  border:1px solid var(--key-border);box-shadow:0 2px 0 rgba(0,0,0,.07);
-  cursor:grab;font-size:clamp(10px,calc(var(--u)*.25),14px);font-weight:600;line-height:1.1;padding:0 3px;
-  overflow:hidden;white-space:nowrap;transition:box-shadow .1s,border-color .1s}
-.kcap:active{cursor:grabbing}
-.kcap.word{font-size:clamp(8.5px,calc(var(--u)*.18),11.5px)}
-.kcap.sel{border:2px solid var(--accent);background:var(--accent-soft);color:var(--accent-deep);
-  box-shadow:0 4px 12px rgba(128,204,40,.26);z-index:5}
-.kcap.dimmed{opacity:.32}
-.kcap .ksub{position:absolute;bottom:2px;right:4px;font-size:8.5px;font-weight:500;opacity:.5;pointer-events:none}
+/* subtle side page indicator */
+.page-dots{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:35;display:flex;flex-direction:column;gap:10px}
+.page-dots a{width:8px;height:8px;border-radius:99px;background:var(--border-strong);transition:all .18s;position:relative}
+.page-dots a:hover,.page-dots a.on{background:var(--accent);transform:scale(1.35)}
+.page-dots a::before{content:attr(data-label);position:absolute;right:18px;top:50%;transform:translateY(-50%);
+  padding:3px 8px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--ink);
+  font-size:11.5px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.page-dots a:hover::before{opacity:1}
+@media (max-width:900px){.page-dots{display:none}}
 
-/* extended non-standard keyboard modules */
-.kcap.mod-knob{border-radius:50%;border-width:2px;aspect-ratio:1/1;
-  box-shadow:inset 0 0 0 calc(var(--u)*.08) color-mix(in srgb,var(--plate) 65%,transparent),0 2px 6px rgba(0,0,0,.12)}
-.kcap.mod-knob::after{content:"";position:absolute;top:14%;left:50%;width:calc(var(--u)*.07);height:calc(var(--u)*.18);
-  transform:translateX(-50%);border-radius:999px;background:currentColor;opacity:.72;pointer-events:none}
-.kcap.mod-roller{border-radius:calc(var(--u)*.08);
-  background:
-    linear-gradient(180deg,rgba(0,0,0,.09) 0%,rgba(255,255,255,.18) 28%,rgba(255,255,255,.02) 52%,rgba(0,0,0,.04) 76%,rgba(0,0,0,.11) 100%),
-    repeating-linear-gradient(var(--r-ang,0deg),rgba(0,0,0,.10) 0 1px,rgba(255,255,255,.16) 1px 2px,transparent 2px 6px),
-    var(--key-bg);
-  box-shadow:inset 1.5px 0 2px rgba(0,0,0,.06),inset -1.5px 0 2px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.06)}
-.kcap.mod-roller.vertical{
-  background:
-    linear-gradient(90deg,rgba(0,0,0,.09) 0%,rgba(255,255,255,.18) 28%,rgba(255,255,255,.02) 52%,rgba(0,0,0,.04) 76%,rgba(0,0,0,.11) 100%),
-    repeating-linear-gradient(var(--r-ang,90deg),rgba(0,0,0,.10) 0 1px,rgba(255,255,255,.16) 1px 2px,transparent 2px 6px),
-    var(--key-bg);
-  box-shadow:inset 0 1.5px 2px rgba(0,0,0,.06),inset 0 -1.5px 2px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.06)}
-.kcap.mod-roller.sel{
-  background:
-    linear-gradient(180deg,rgba(0,0,0,.08) 0%,rgba(255,255,255,.18) 28%,rgba(255,255,255,.02) 52%,rgba(0,0,0,.03) 76%,rgba(0,0,0,.10) 100%),
-    repeating-linear-gradient(var(--r-ang,0deg),rgba(0,0,0,.10) 0 1px,rgba(255,255,255,.14) 1px 2px,transparent 2px 6px),
-    var(--accent-soft)}
-.kcap.mod-roller.vertical.sel{
-  background:
-    linear-gradient(90deg,rgba(0,0,0,.08) 0%,rgba(255,255,255,.18) 28%,rgba(255,255,255,.02) 52%,rgba(0,0,0,.03) 76%,rgba(0,0,0,.10) 100%),
-    repeating-linear-gradient(var(--r-ang,90deg),rgba(0,0,0,.10) 0 1px,rgba(255,255,255,.14) 1px 2px,transparent 2px 6px),
-    var(--accent-soft)}
-.kcap.mod-screen{border-radius:calc(var(--u)*.12);background:linear-gradient(155deg,#18191D,#0F1013);
-  color:#E4E4E7;border:1.5px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 6px rgba(0,0,0,.55);gap:1px}
-.kcap.mod-screen.sel{background:linear-gradient(155deg,#1F251C,#121611);color:var(--accent)}
-.kcap.mod-screen .scr-sub{font-size:clamp(6px,calc(var(--u)*.14),8.5px);letter-spacing:.08em;opacity:.55;line-height:1}
-.kcap.mod-screen .scr-val{font-size:clamp(8px,calc(var(--u)*.22),12px);font-weight:700;color:var(--accent);line-height:1.1}
-.kcap.mod-badge{border-radius:calc(var(--u)*.10);
-  background:linear-gradient(135deg,color-mix(in srgb,var(--plate) 78%,var(--card)),color-mix(in srgb,var(--plate) 45%,var(--card)));
-  color:var(--ink-2);border:1px solid var(--border-strong);letter-spacing:.12em;text-transform:uppercase;
-  font-size:clamp(7px,calc(var(--u)*.18),10.5px);font-weight:700;box-shadow:none}
-.kcap.mod-badge.sel{background:var(--accent-soft);color:var(--accent-deep)}
-.kcap.mod-trackball{border-radius:50%;aspect-ratio:1/1;border:2px solid color-mix(in srgb,var(--border-strong) 90%,transparent);
-  background:
-    radial-gradient(circle at 34% 28%,rgba(255,255,255,.55) 0%,rgba(255,255,255,.16) 24%,transparent 52%,rgba(0,0,0,.32) 100%),
-    color-mix(in srgb,var(--ink-2) 32%,var(--key-bg));
-  box-shadow:inset 0 0 0 calc(var(--u)*.08) rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.16)}
-.kcap.mod-trackball.sel{
-  background:
-    radial-gradient(circle at 34% 28%,rgba(255,255,255,.52) 0%,rgba(255,255,255,.14) 24%,transparent 52%,rgba(0,0,0,.26) 100%),
-    color-mix(in srgb,var(--accent) 42%,var(--key-bg))}
+/* page 1: hero */
+#p-hero{position:relative;overflow:hidden;--hero-bg-opacity:0.14}
+.hero{text-align:center;position:relative}
+.hero-bg{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;
+  display:flex;align-items:center;justify-content:center;
+  -webkit-mask-image:radial-gradient(ellipse 80% 75% at 50% 48%,#000 35%,transparent 85%);
+  mask-image:radial-gradient(ellipse 80% 75% at 50% 48%,#000 35%,transparent 85%);
+  animation:heroBgIntro 1.55s cubic-bezier(.22,1,.36,1) both}
+@keyframes heroBgIntro{
+  0%{opacity:0}
+  20%{opacity:var(--hero-bg-opacity)}
+  62%{opacity:var(--hero-bg-opacity)}
+  100%{opacity:0}
+}
+.hero-bg svg{width:min(1680px,130vw);height:auto;transform:rotate(-4deg)}
+.hero-content{position:relative;z-index:1}
+.hero-logo{display:block;width:82px;height:82px;margin:0 auto 14px;border-radius:18px;filter:drop-shadow(0 8px 20px rgba(78,138,15,.18));
+  transform-origin:center center;animation:heroLogoAnim 1.5s cubic-bezier(.22,1,.36,1) both}
+.hero h1.hero-brand{font-size:clamp(32px,4.2vw,48px);font-weight:800;line-height:1.12;letter-spacing:-.03em;margin-bottom:8px;
+  transform-origin:center center;animation:heroTitleAnim 1.5s cubic-bezier(.22,1,.36,1) both}
+.hero-fade{animation:heroFadeIn .6s cubic-bezier(.22,1,.36,1) .95s both}
+@keyframes heroLogoAnim{
+  0%{opacity:0;transform:translateY(145px) scale(2.2)}
+  18%{opacity:1;transform:translateY(145px) scale(2.2)}
+  42%{opacity:1;transform:translateY(145px) scale(2.2)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes heroTitleAnim{
+  0%{opacity:0;transform:translateY(185px) scale(1.25)}
+  18%{opacity:1;transform:translateY(185px) scale(1.25)}
+  42%{opacity:1;transform:translateY(185px) scale(1.25)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes heroFadeIn{
+  from{opacity:0;transform:translateY(12px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media (prefers-reduced-motion:reduce){
+  .hero-logo,.hero h1.hero-brand,.hero-fade,.hero-bg{animation:none}
+}
+.hero p.hero-sub{font-size:clamp(16px,2vw,20px);font-weight:500;color:var(--ink-2);margin-bottom:12px}
+.hero-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;
+  background:var(--accent-soft);color:var(--accent-deep);font-size:12px;font-weight:600;margin-bottom:20px}
+.hero-svg-wrap{max-width:1060px;margin:0 auto 22px;padding:14px;border-radius:20px;background:var(--card);
+  border:1px solid var(--border);box-shadow:var(--shadow)}
+.hero-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.hero-svg{display:block;width:100%;height:auto}
+.hero-svg .tray{fill:var(--plate);stroke:var(--border);stroke-width:1.2}
+.hero-svg .k0{fill:var(--card);stroke:var(--border-strong);stroke-width:1}
+.hero-svg .k1{fill:color-mix(in srgb,var(--accent) 18%,var(--card));stroke:color-mix(in srgb,var(--accent) 36%,var(--border-strong));stroke-width:1}
+.hero-svg .k2{fill:color-mix(in srgb,var(--accent) 42%,var(--card));stroke:color-mix(in srgb,var(--accent) 55%,var(--border-strong));stroke-width:1}
+.hero-svg .k3{fill:color-mix(in srgb,var(--accent) 70%,var(--card));stroke:color-mix(in srgb,var(--accent) 78%,var(--border-strong));stroke-width:1}
+.hero-svg .k4{fill:var(--accent);stroke:var(--accent-deep);stroke-width:1}
+.hero-svg .kl{fill:var(--ink-2);font-family:var(--sans);font-size:8.5px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.hero-svg .kl.d{fill:#142606}
+.hero-svg .ms{fill:var(--card);stroke:var(--border-strong);stroke-width:1.4}
+.scroll-cue{display:inline-flex;align-items:center;gap:5px;margin-top:22px;font-size:12.5px;color:var(--muted);
+  padding:6px 12px;border-radius:99px;border:1px solid var(--border);background:var(--card);transition:all .15s}
+.scroll-cue:hover{color:var(--ink);border-color:var(--border-strong);transform:translateY(2px)}
 
-.pivot-dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;
-  background:var(--accent);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);
-  pointer-events:none;z-index:12;display:none}
-.pivot-dot.show{display:block}
-.marquee{position:absolute;border:1.5px dashed var(--accent);background:var(--accent-soft);pointer-events:none;z-index:20;display:none}
-.marquee.show{display:block}
-.group-box{position:absolute;border:1.5px dashed color-mix(in srgb,var(--border-strong) 85%,var(--accent));
-  border-radius:10px;background:color-mix(in srgb,var(--accent) 4%,transparent);pointer-events:none;z-index:1;transition:border-color .12s,background .12s}
-.group-box.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
-.group-box.editing{border-style:solid;border-width:2px;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
-.group-box .gb-lbl{position:absolute;top:-16px;left:4px;font-size:10px;font-weight:600;line-height:1;padding:2px 6px;border-radius:4px;
-  background:var(--card);color:var(--muted);border:1px solid var(--border);white-space:nowrap}
-.group-box.active .gb-lbl,.group-box.editing .gb-lbl{color:var(--accent-deep);border-color:var(--accent);background:var(--accent-soft)}
-.group-banner{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:55;display:none;align-items:center;gap:8px;
-  padding:5px 8px 5px 12px;border-radius:999px;background:var(--dock-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:12px;color:var(--ink)}
-.group-banner.show{display:inline-flex}
-.group-banner b{color:var(--accent-deep)}
+/* page 2: interactive showcase */
+.sec-sim{align-items:center}
+.showcase{display:inline-block;max-width:100%;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:8px;box-shadow:var(--shadow);text-align:left}
+.sc-frame{border-radius:10px;overflow:hidden;border:1px solid var(--border);background:var(--plate);position:relative;margin:0 auto}
+.sc-frame iframe{display:block;width:1160px;height:720px;border:0;transform-origin:top left;background:transparent}
+.sc-frame img{display:none;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
 
-/* corner mini pills */
-.corner-pill{position:fixed;bottom:14px;z-index:40;display:inline-flex;align-items:center;gap:6px;
-  padding:4px 8px;border-radius:10px;background:var(--dock-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid var(--border-strong);box-shadow:0 4px 16px rgba(0,0,0,.09);font-size:11.5px;color:var(--muted)}
-.corner-pill.left{left:14px}
-.corner-pill.right{right:14px}
-.corner-pill .cp-btn{height:23px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:550;color:var(--ink-2);transition:all .1s}
-.corner-pill .cp-btn:hover{background:var(--plate);color:var(--ink)}
-.corner-pill .cp-sep{width:1px;height:14px;background:var(--border)}
+/* sections */
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.sec-head h3{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.sec-head p{font-size:14px;color:var(--ink-2);margin-top:4px}
 
-/* bottom centered fixed property Dock (always visible; muted/disabled when nothing is selected) */
-.prop-dock{position:fixed;left:50%;bottom:14px;z-index:60;transform:translateX(-50%);
-  transition:opacity .16s ease,filter .16s ease,border-color .16s ease;
-  display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border-radius:12px;
-  background:var(--dock-bg);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border:1px solid var(--border-strong);box-shadow:0 10px 30px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.06);
-  max-width:calc(100vw - 28px)}
-.prop-dock.idle{opacity:.52;filter:grayscale(.75);border-color:var(--border);box-shadow:0 4px 16px rgba(0,0,0,.07)}
-.prop-dock.idle .dock-row{pointer-events:none}
-.dock-row{display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap}
-.dock-sep{width:1px;height:20px;background:var(--border);margin:0 2px;flex:none}
-.dock-tag{font-size:11.5px;font-weight:650;color:var(--ink-2);padding:0 5px;white-space:nowrap}
+.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:960px){.grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){.grid-4,.grid-2,.grid-3{grid-template-columns:1fr}}
 
-.dinp-wrap{display:inline-flex;align-items:center;height:28px;border-radius:6px;background:var(--plate);
-  border:1px solid var(--border);padding:0 6px;gap:4px;transition:border-color .12s,background .12s}
-.dinp-wrap:focus-within{border-color:var(--accent);background:var(--card)}
-.dinp-wrap span{display:inline-flex;align-items:center;font-size:10.5px;font-weight:650;color:var(--muted);user-select:none}
-.dinp-wrap input{border:0;background:transparent;outline:none;font-size:12px;font-weight:600;color:var(--ink);
-  width:46px;text-align:center;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
-.dinp-wrap input[type="number"]::-webkit-inner-spin-button,
-.dinp-wrap input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-.dinp-wrap.wide input{width:96px;text-align:left;font-weight:500}
-.dinp-wrap.with-addon{padding-right:2px;gap:2px}
-.dinp-addon{height:22px;width:24px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;
-  color:var(--ink-2);border-left:1px solid var(--border);margin-left:2px;padding-left:2px;transition:all .12s;flex:none}
-.dinp-addon:hover{color:var(--accent-deep);background:var(--accent-soft);border-left-color:transparent}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.card-ico{width:34px;height:34px;border-radius:9px;background:var(--accent-soft);color:var(--accent-deep);
+  display:inline-flex;align-items:center;justify-content:center;margin-bottom:2px}
+.card h4{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.card p{font-size:13px;color:var(--ink-2);line-height:1.55}
 
-.dock-sel{height:28px;padding:0 7px;border-radius:6px;background:var(--plate);border:1px solid var(--border);
-  font-size:12px;font-weight:550;color:var(--ink);cursor:pointer}
-.dock-sel:focus{outline:none;border-color:var(--accent);background:var(--card)}
-.dock-btn{height:28px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:550;color:var(--ink-2);
-  display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;transition:all .1s;position:relative}
-.dock-btn:hover{background:var(--plate);color:var(--ink)}
-.dock-btn.icon-btn{width:28px;padding:0;background:var(--plate);border:1px solid var(--border)}
-.dock-btn.icon-btn:hover{background:var(--card);border-color:var(--border-strong);color:var(--ink)}
-.dock-btn.primary{background:var(--accent-soft);color:var(--accent-deep);font-weight:650}
-.dock-btn.primary:hover{background:var(--accent);color:#142606}
-.dock-btn.danger:hover{color:#C94A38;background:rgba(201,74,56,.10);border-color:rgba(201,74,56,.35)}
-.dock-btn.on{background:var(--accent-soft);color:var(--accent-deep)}
-.has-tip{position:relative}
-.has-tip::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) translateY(4px);
-  padding:4px 8px;border-radius:6px;background:#18181B;color:#FAFAFA;font-size:11px;font-weight:500;line-height:1.2;
-  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s,transform .12s;z-index:95;box-shadow:0 4px 12px rgba(0,0,0,.22)}
-.has-tip:hover::after{opacity:1;transform:translateX(-50%) translateY(0)}
-.listen-btn.listening{background:var(--accent);color:#142606;font-weight:650;animation:pulse 1s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+/* tool showcase cards */
+.tool-card{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s}
+.tool-card:hover{border-color:var(--border-strong)}
+.tool-thumb{aspect-ratio:16/10;background:var(--plate);border-bottom:1px solid var(--border);overflow:hidden}
+.tool-thumb img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+.tool-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.tool-body h4{font-size:15.5px;font-weight:650}
+.tool-body p{font-size:13px;color:var(--ink-2);flex:1}
+.tool-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 
-/* upward popovers anchored to bottom Dock */
-.pop-anchor{position:relative;display:inline-flex;align-items:center}
-.up-pop{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);z-index:80;
-  background:var(--card);border:1px solid var(--border-strong);border-radius:10px;
-  box-shadow:0 12px 32px rgba(0,0,0,.20);padding:10px 12px;display:none;min-width:210px}
-.pop-anchor.open .up-pop{display:flex;flex-direction:column;gap:8px}
-.up-pop .pop-title{font-size:11px;font-weight:650;color:var(--muted);display:flex;align-items:center;justify-content:space-between}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+/* download cards */
+.dl-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.dl-card.featured{border-color:color-mix(in srgb,var(--accent) 55%,var(--border))}
+.dl-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dl-tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--plate);color:var(--ink-2)}
+.dl-card.featured .dl-tag{background:var(--accent-soft);color:var(--accent-deep)}
+.dl-card h4{font-size:15px;font-weight:650}
+.dl-card p{font-size:12.5px;color:var(--ink-2);flex:1}
+.dl-note{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--plate);border:1px solid var(--border);
+  font-size:12.5px;color:var(--ink-2);line-height:1.6}
+.dl-note code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;padding:1px 5px;border-radius:4px;background:var(--card);border:1px solid var(--border)}
 
-/* key combo inside bottom Dock (opens upward, with inline key-listen addon) */
-.combo{position:relative;display:inline-flex;align-items:center;height:28px;border-radius:6px;background:var(--plate);
-  border:1px solid var(--border);padding-right:2px;transition:border-color .12s,background .12s}
-.combo:focus-within{border-color:var(--accent);background:var(--card)}
-.combo-inp{height:100%;width:84px;padding:0 18px 0 8px;border:0;background:transparent;
-  font-size:12px;font-weight:600;color:var(--ink);outline:none}
-.combo-arrow{position:absolute;right:29px;top:50%;transform:translateY(-50%);width:18px;height:18px;
-  display:inline-flex;align-items:center;justify-content:center;color:var(--muted);border-radius:4px;font-size:10px;transition:transform .15s}
-.combo.open .combo-arrow{transform:translateY(-50%) rotate(180deg);color:var(--accent-deep)}
-.combo-menu{position:absolute;left:0;bottom:calc(100% + 8px);width:210px;max-height:260px;overflow-y:auto;z-index:85;
-  background:var(--card);border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 12px 30px rgba(0,0,0,.20);padding:4px;display:none}
-.combo.open .combo-menu{display:block}
-.combo-grp{padding:5px 8px 3px;font-size:10.5px;font-weight:600;color:var(--muted);user-select:none}
-.combo-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 8px;border-radius:5px;font-size:12px;color:var(--ink);text-align:left;cursor:pointer}
-.combo-opt .sub{font-size:10.5px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
-.combo-opt.hi,.combo-opt:hover{background:var(--plate)}
-.combo-opt.cur{background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
-.combo-empty{padding:10px 8px;font-size:12px;color:var(--muted);text-align:center}
+footer{border-top:1px solid var(--border);padding:16px 0 4px;margin-top:24px;font-size:12.5px;color:var(--muted)}
+.ft-in{max-width:1160px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ft-links{display:flex;gap:14px;flex-wrap:wrap}
+.ft-links a:hover{color:var(--ink)}
 
-/* dropdowns */
-.mod-drop{position:relative;display:inline-flex}
-.mod-menu{position:fixed;left:0;top:0;min-width:124px;z-index:95;background:var(--card);
-  border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:4px;display:none}
-.mod-drop.open .mod-menu{display:block}
-.mod-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 9px;border-radius:6px;
-  font-size:12px;color:var(--ink);text-align:left;cursor:pointer;transition:background .1s}
-.mod-item .mi-l{display:inline-flex;align-items:center;gap:7px}
-.mod-item svg{flex:none;color:var(--ink-2)}
-.mod-item:hover{background:var(--plate)}
-.mod-item:hover svg{color:var(--ink)}
-.mod-item small{font-size:10.5px;color:var(--muted)}
-
-.split-wrap{position:relative;display:inline-flex}
-.split-btn{display:inline-flex;align-items:stretch;height:29px;border-radius:7px;background:var(--accent);border:1px solid var(--accent);overflow:hidden}
-.split-btn>button{height:100%;display:inline-flex;align-items:center;justify-content:center;gap:4px;color:#142606;font-size:12px;font-weight:600;transition:background .12s}
-.split-btn>button:hover{background:rgba(0,0,0,.07)}
-.split-main{padding:0 8px 0 10px}
-.split-caret{font-size:10px;opacity:.75;transition:transform .15s}
-.split-wrap.open .split-caret{transform:rotate(180deg)}
-.split-div{width:1px;background:rgba(20,38,6,.18);margin:5px 0}
-.split-copy{width:29px;padding:0}
-.export-menu{position:absolute;right:0;top:calc(100% + 5px);min-width:196px;z-index:90;background:var(--card);border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.15);padding:4px;display:none}
-.split-wrap.open .export-menu{display:block}
-.export-item{width:100%;display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;font-size:12px;color:var(--ink);text-align:left;cursor:pointer;transition:background .1s}
-.export-item:hover{background:var(--plate)}
-.export-item svg{flex:none;color:var(--ink-2)}
-.export-item .ei-txt{display:flex;flex-direction:column;gap:1px}
-.export-item .ei-sub{font-size:10.5px;color:var(--muted)}
-.lang-wrap{position:relative;display:inline-flex}
-.lang-menu{position:absolute;right:0;top:calc(100% + 5px);min-width:132px;z-index:92;background:var(--card);
-  border:1px solid var(--border-strong);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:4px;display:none}
-.lang-wrap.open .lang-menu{display:block}
-.lang-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:6px;
-  font-size:12px;color:var(--ink);text-align:left;cursor:pointer;transition:background .1s}
-.lang-item:hover{background:var(--plate)}
-.lang-item .lang-chk{opacity:0;color:var(--accent-deep);font-weight:700;font-size:11px}
-.lang-item.on{background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
-.lang-item.on .lang-chk{opacity:1}
-
-/* modal & toast */
-.modal-mask{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:20px}
-.modal-mask.show{display:flex}
-.modal{width:100%;max-width:520px;background:var(--card);border:1px solid var(--border-strong);border-radius:12px;
-  padding:16px 18px;box-shadow:0 18px 48px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:11px}
-.modal-ta{width:100%;height:200px;padding:10px;border-radius:7px;background:var(--plate);border:1px solid var(--border);
-  font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.45;color:var(--ink);resize:vertical;user-select:text}
-.modal-ta:focus{outline:none;border-color:var(--accent)}
-.modal-err{font-size:12px;color:#C94A38;min-height:16px}
-.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.help-list{font-size:12.5px;color:var(--ink-2);line-height:1.75}
-.help-list code{padding:1px 5px;border-radius:4px;background:var(--plate);font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
-
-.toast{position:fixed;top:58px;left:50%;transform:translateX(-50%) translateY(-8px);z-index:110;
-  padding:7px 14px;border-radius:8px;background:#18181B;color:#FAFAFA;font-size:12px;font-weight:500;
-  box-shadow:0 8px 24px rgba(0,0,0,.26);opacity:0;pointer-events:none;transition:all .16s}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.kt-top{fill:var(--accent)}
-.kt-light{fill:color-mix(in srgb,var(--accent) 42%,#fff)}
-.kt-dark1{fill:color-mix(in srgb,var(--accent) 68%,#777)}
-.kt-dark2{fill:color-mix(in srgb,var(--accent) 54%,#333)}
-.kt-logo{fill:#fff}
+/* logo theme */
+.kt-dark2{fill:#3f7a16}.kt-dark1{fill:#5a9e18}.kt-light{fill:#80cc28}.kt-top{fill:#95df3b}.kt-logo{fill:#fff}
 </style>
 </head>
-<body data-title-i18n="page_title_studio">
-<div class="app">
-  <header>
-    <div class="h-left">
-      <a class="brand" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener">
-        <svg viewBox="0 0 512 512" width="22" height="22" aria-hidden="true">
-          <path class="kt-dark2" fill-rule="evenodd" d="m 361.14844,94.662109 -64.47071,229.828121 63.86133,165.67774 c 10.33166,-3.79001 18.97145,-11.95325 23.04688,-23.15039 L 487.38672,181.82812 c 2.84133,-7.80648 3.03519,-15.90988 1.03515,-23.33593 L 375.42969,99.859375 Z"/>
-          <path class="kt-dark1" fill-rule="evenodd" d="m 375.42969,99.859375 112.99218,58.630855 c -2.70925,-10.05742 -9.44284,-18.87225 -19.07031,-24.02539 L 371.70312,79.353516 Z"/>
-          <path class="kt-dark1" fill-rule="evenodd" d="m 164.45898,26.039062 c -4.82135,0.159366 -9.52463,1.22355 -13.88281,3.083985 l 1.29102,1.611328 5.54883,2.853516 -6.85743,8.101562 21.55274,14.773438 -54.43164,160.814449 -30.390628,44.96485 15.156248,10.41211 -63.019529,108.82031 c 2.802761,1.99845 5.922777,3.65722 9.322266,4.89453 L 333.9375,490.16992 c 8.96749,3.2639 18.32723,3.03336 26.60156,-0.002 L 296.67773,324.49023 361.14844,94.662109 179.04492,28.380859 c -4.82495,-1.756139 -9.76458,-2.501162 -14.58594,-2.341797 z"/>
-          <path class="kt-light" fill-rule="evenodd" d="M 150.57617 29.123047 C 147.08775 30.612205 143.82099 32.610999 140.89453 35.066406 C 135.8535 39.295998 131.81981 44.878593 129.39844 51.53125 L 25.597656 336.7207 C 23.233441 343.21633 22.702175 349.91646 23.742188 356.26172 L 23.742188 356.26367 C 25.386837 366.29464 30.959491 375.4379 39.425781 381.47461 L 102.44531 272.6543 L 87.289062 262.24219 L 117.67969 217.27734 L 172.11133 56.462891 L 150.55859 41.689453 L 157.41602 33.587891 L 151.86719 30.734375 L 150.57617 29.123047 z"/>
-          <path class="kt-top" fill-rule="evenodd" d="m 210.23503,20.584305 c -16.09747,-5.859 -33.01733,-4.376741 -47.12629,2.757069 l -12.53312,5.781089 1.29238,1.611405 c -7.78331,6.495842 -14.0084,15.087134 -17.73923,25.337511 L 76.490371,214.43157 c -11.251062,30.91204 4.577275,64.85602 35.489309,76.10708 l 158.36021,57.6384 c 30.91203,11.25106 64.85601,-4.57727 76.10707,-35.48931 l 57.6384,-158.3602 c 11.25106,-30.91203 -4.57809,-64.853772 -35.49013,-76.104833 z"/>
-          <g class="kt-logo" fill-rule="evenodd" transform="matrix(0.50297716,0,0,0.50297716,-294.122,260.22119)">
-            <path d="m 1020.9088,-411.81475 -104.30138,286.56561 139.79998,-68.75993 65.8489,-180.91821 z"/>
-            <path d="M 898.10672,-75.123803 867.84985,7.8425204 969.51063,44.844018 1032.4429,-128.06085 Z"/>
-            <path d="m 1046.4864,-132.4389 34.361,217.806182 73.7909,26.857718 -43.8779,-278.57995 z"/>
-          </g>
-        </svg>
-        <h1>Keytrace</h1>
-      </a>
-      <div class="dev-seg" aria-label="切换编辑器">
-        <a href="index.html" class="on" title="键盘配列编辑器">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 4L19 4C20.6569 4 22 5.3431 22 7L22 17C22 18.6569 20.6569 20 19 20L5 20C3.3431 20 2 18.6569 2 17L2 7C2 5.3431 3.3431 4 5 4ZM8 16L16 16" fill="none"/>
-            <path d="M5.5 7L6.5 7C6.7761 7 7 7.2239 7 7.5L7 8.5C7 8.7761 6.7761 9 6.5 9L5.5 9C5.2239 9 5 8.7761 5 8.5L5 7.5C5 7.2239 5.2239 7 5.5 7ZM9.5 7L10.5 7C10.7761 7 11 7.2239 11 7.5L11 8.5C11 8.7761 10.7761 9 10.5 9L9.5 9C9.2239 9 9 8.7761 9 8.5L9 7.5C9 7.2239 9.2239 7 9.5 7ZM13.5 7L14.5 7C14.7761 7 15 7.2239 15 7.5L15 8.5C15 8.7761 14.7761 9 14.5 9L13.5 9C13.2239 9 13 8.7761 13 8.5L13 7.5C13 7.2239 13.2239 7 13.5 7ZM17.5 7L18.5 7C18.7761 7 19 7.2239 19 7.5L19 8.5C19 8.7761 18.7761 9 18.5 9L17.5 9C17.2239 9 17 8.7761 17 8.5L17 7.5C17 7.2239 17.2239 7 17.5 7ZM5.5 11L6.5 11C6.7761 11 7 11.2239 7 11.5L7 12.5C7 12.7761 6.7761 13 6.5 13L5.5 13C5.2239 13 5 12.7761 5 12.5L5 11.5C5 11.2239 5.2239 11 5.5 11ZM9.5 11L10.5 11C10.7761 11 11 11.2239 11 11.5L11 12.5C11 12.7761 10.7761 13 10.5 13L9.5 13C9.2239 13 9 12.7761 9 12.5L9 11.5C9 11.2239 9.2239 11 9.5 11ZM13.5 11L14.5 11C14.7761 11 15 11.2239 15 11.5L15 12.5C15 12.7761 14.7761 13 14.5 13L13.5 13C13.2239 13 13 12.7761 13 12.5L13 11.5C13 11.2239 13.2239 11 13.5 11ZM17.5 11L18.5 11C18.7761 11 19 11.2239 19 11.5L19 12.5C19 12.7761 18.7761 13 18.5 13L17.5 13C17.2239 13 17 12.7761 17 12.5L17 11.5C17 11.2239 17.2239 11 17.5 11Z" fill="currentColor" stroke="none"/>
-          </svg>
-          <span>键盘</span>
-        </a>
-        <a href="mouse-studio.html" title="切换到鼠标配列编辑器">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3C15.3137 3 18 5.6863 18 9L18 15C18 18.3137 15.3137 21 12 21C8.6863 21 6 18.3137 6 15L6 9C6 5.6863 8.6863 3 12 3ZM12 7L12 8"/>
-          </svg>
-          <span>鼠标</span>
-        </a>
-      </div>
-      <input class="inp name-inp" id="layoutNameInp" value="Custom 108" placeholder="配列名称" data-i18n-ph="name_ph">
-      <select class="sel" id="templateSel" title="加载标准预设模板">
-        <option value="" data-i18n="tpl_pick">模板...</option>
-        <option value="108" data-i18n="tpl_108">108 键全尺寸</option>
-        <option value="104" data-i18n="tpl_104">104 键全尺寸</option>
-        <option value="100" data-i18n="tpl_100">100 键紧凑</option>
-        <option value="98" data-i18n="tpl_98">98 键紧凑</option>
-        <option value="87" data-i18n="tpl_87">87 键 TKL</option>
-        <option value="84" data-i18n="tpl_84">84 键紧凑</option>
-        <option value="75-modular" data-i18n="tpl_75m">75% 模组示例</option>
-        <option value="68" data-i18n="tpl_68">68 键紧凑</option>
-        <option value="61" data-i18n="tpl_61">61 键迷你</option>
-        <option value="blank" data-i18n="tpl_blank">空白画布</option>
-      </select>
-      <a class="btn" id="galleryBtn" href="presets.html" target="_blank" rel="noopener" title="在新标签页打开全屏配列预设库" style="text-decoration:none"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2L13.5 2C14.0523 2 14.5 2.4477 14.5 3L14.5 7.7741C14.5 7.9228 14.5332 8.0697 14.5971 8.204L19.8035 19.1403C20.4353 20.4675 19.4675 22 17.9976 22L6.0024 22C4.5325 22 3.5647 20.4675 4.1965 19.1403L9.4029 8.204C9.4668 8.0697 9.5 7.9228 9.5 7.7741L9.5 3C9.5 2.4477 9.9477 2 10.5 2ZM8 2L16 2M4.7394 18L19.2606 18" fill="none"/></svg><span data-i18n="presets_btn">预设库</span></a>
-      <span class="tb-sep"></span>
-      <button class="btn" id="addKeyBtn" title="添加标准按键"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21H6C4.34315 21 3 19.6569 3 18V6C3 4.34315 4.34315 3 6 3H18C19.6569 3 21 4.34315 21 6V11M18 15V21M15 18H21"/></svg><span data-i18n="add_key">按键</span></button>
-      <div class="mod-drop" id="addModWrap">
-        <button type="button" class="btn" id="addModBtn" title="添加旋钮 / 滚轮 / 小屏 / 铭牌等扩展模组"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11H18C19.1046 11 20 10.1046 20 9V5C20 3.3431 18.6569 2 17 2H5C3.3431 2 2 3.3431 2 5V17C2 18.6569 3.3431 20 5 20H9C10.1046 20 11 19.1046 11 18V2M19 16L19 22M16 19L22 19"/></svg><span data-i18n="add_mod">模组 ▾</span></button>
-        <div class="mod-menu" id="addModMenu" role="menu">
-          <button type="button" class="mod-item" data-kind="knob"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2Z"/><path d="M12 6C15.3138 6 18 8.6862 18 12C18 15.3138 15.3138 18 12 18C8.6862 18 6 15.3138 6 12C6 8.6862 8.6862 6 12 6Z"/></svg><span data-i18n="mod_knob">圆形旋钮</span></span></button>
-          <button type="button" class="mod-item" data-kind="roller"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10C2 8.8954 2.8954 8 4 8L20 8C21.1046 8 22 8.8954 22 10L22 14C22 15.1046 21.1046 16 20 16L4 16C2.8954 16 2 15.1046 2 14L2 10Z" fill="none"/></svg><span data-i18n="mod_roller">滚轮模组</span></span></button>
-          <button type="button" class="mod-item" data-kind="trackball"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.8769 10.4357C22.041 11.4721 22.041 12.5279 21.8769 13.5643M20.0902 17.8778C19.4734 18.7268 18.7268 19.4734 17.8778 20.0902M13.5643 21.8769C12.5279 22.041 11.4721 22.041 10.4357 21.8769M6.12215 20.0902C5.2732 19.4734 4.52663 18.7268 3.90983 17.8778M2.12312 13.5643C1.95896 12.5279 1.95896 11.4721 2.12312 10.4357M3.90983 6.12215C4.52663 5.2732 5.2732 4.52663 6.12215 3.90983M10.4357 2.12312C11.4721 1.95896 12.5279 1.95896 13.5643 2.12312M17.8778 3.90983C18.7268 4.52663 19.4734 5.2732 20.0902 6.12215"/><path d="M12 6C15.3138 6 18 8.6862 18 12C18 15.3138 15.3138 18 12 18C8.6862 18 6 15.3138 6 12C6 8.6862 8.6862 6 12 6Z"/></svg><span data-i18n="mod_trackball">轨迹球</span></span></button>
-          <button type="button" class="mod-item" data-kind="screen"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4L19 4C20.6569 4 22 5.3431 22 7L22 17C22 18.6569 20.6569 20 19 20L5 20C3.3431 20 2 18.6569 2 17L2 7C2 5.3431 3.3431 4 5 4ZM6 10V9C6 8.4477 6.4477 8 7 8H9M15 8H17C17.5523 8 18 8.4477 18 9V10M18 14V15C18 15.5523 17.5523 16 17 16H15M9 16H7C6.4477 16 6 15.5523 6 15V14"/></svg><span data-i18n="mod_screen">装饰小屏</span></span></button>
-          <button type="button" class="mod-item" data-kind="badge"><span class="mi-l"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L18 3C19.6569 3 21 4.3431 21 6L21 18C21 19.6569 19.6569 21 18 21L6 21C4.3431 21 3 19.6569 3 18L3 6C3 4.3431 4.3431 3 6 3ZM7 7L17 7M7 11L13 11"/></svg><span data-i18n="mod_badge">金属铭牌</span></span></button>
-        </div>
-      </div>
-      <span class="tb-sep"></span>
-      <button class="btn icon-only" id="undoBtn" title="撤销 (Ctrl+Z)" data-i18n-title="undo_t" aria-label="撤销"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"><path d="M11 19L14 19C16.7614 19 19 16.7614 19 14C19 11.2386 16.7614 9 14 9L5.3753 9M10.2739 4.7809L5 9L10.3753 13.3002"/></svg></button>
-      <button class="btn icon-only" id="redoBtn" title="重做 (Ctrl+Y)" data-i18n-title="redo_t" aria-label="重做"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"><path d="M13 19L10 19C7.2386 19 5 16.7614 5 14C5 11.2386 7.2386 9 10 9L18.6246 9M13.726 4.7809L18.9999 9L13.6247 13.3002"/></svg></button>
-      <button class="btn" id="normalizeBtn" title="将所有元素左上角对齐到 (0,0)" data-i18n="normalize">归零</button>
-    </div>
+<body>
 
-    <div class="h-right">
-      <button class="btn" id="importBtn"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7L18 7C19.6569 7 21 8.3431 21 10L21 18C21 19.6569 19.6569 21 18 21L10 21C8.3431 21 7 19.6569 7 18L7 15M3 3L10.5 10.5M3 11L10.5 11C10.7761 11 11 10.7761 11 10.5L11 3"/></svg><span data-i18n="import_btn">导入</span></button>
-      <div class="split-wrap" id="exportWrap">
-        <div class="split-btn">
-          <button type="button" class="split-main" id="exportMenuBtn" aria-haspopup="menu" aria-expanded="false"><span data-i18n="export_btn">导出</span><span class="split-caret">▾</span></button>
-          <span class="split-div" aria-hidden="true"></span>
-          <button type="button" class="split-copy" id="copyBtn" title="一键复制 JSON" data-i18n-title="copy_json" aria-label="一键复制 JSON">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 4C15.4046 2.8015 14.2714 2 13 2H5C3.34315 2 2 3.34315 2 5V13C2 14.2714 2.8015 15.4046 4 15.8284M11 8H19C20.65684 8 22 9.34316 22 11V19C22 20.65684 20.65684 22 19 22H11C9.34316 22 8 20.65684 8 19V11C8 9.34316 9.34316 8 11 8Z"/></svg>
-          </button>
-        </div>
-        <div class="export-menu" id="exportMenu" role="menu">
-          <button type="button" class="export-item" id="menuCopyBtn" role="menuitem">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 4C15.4046 2.8015 14.2714 2 13 2H5C3.34315 2 2 3.34315 2 5V13C2 14.2714 2.8015 15.4046 4 15.8284M11 8H19C20.65684 8 22 9.34316 22 11V19C22 20.65684 20.65684 22 19 22H11C9.34316 22 8 20.65684 8 19V11C8 9.34316 9.34316 8 11 8Z"/></svg>
-            <span class="ei-txt"><span data-i18n="copy_json">复制 JSON</span><span class="ei-sub" data-i18n="copy_json_s">打开 Keytrace 直接粘贴导入</span></span>
-          </button>
-          <button type="button" class="export-item" id="downloadBtn" role="menuitem">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3V14M8 10L12 14L16 10M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"/></svg>
-            <span class="ei-txt"><span data-i18n="download_cfg">下载配置</span><span class="ei-sub" data-i18n="download_cfg_s">保存为 .json 配列文件</span></span>
-          </button>
-          <button type="button" class="export-item" id="submitPresetBtn" role="menuitem">
-            <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor"><path d="M513.7 816.8L321 703.6v320.2l192.7-207zM1024 0.2L0 444.7 341.2 629l670.9-611.2-569.2 665.8 390.7 211.5L1024 0.2z"/></svg>
-            <span class="ei-txt"><span data-i18n="submit_preset">投稿配置</span><span class="ei-sub" data-i18n="submit_preset_s">自动复制并前往 GitHub 投稿</span></span>
-          </button>
-        </div>
-      </div>
-      <div class="lang-wrap" id="langWrap">
-        <button type="button" class="btn icon-only" id="langBtn" aria-label="Language" title="Language"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11L6 2L10 11M3.3333 8L8.6667 8M16 11L18 11M12 15L22 15M14 15C14.4767 16.1439 15.5203 18.0076 17 19.543C18.1074 20.6922 19.459 21.6576 21 22M20 15C19.5234 16.1439 18.4797 18.0076 17 19.543C15.8926 20.6922 14.541 21.6576 13 22"/><path d="M5.5492 15.3739L6.1373 16.8648C6.3173 17.3213 6.6787 17.6827 7.1352 17.8627L8.6261 18.4508C8.8518 18.5397 9 18.7576 9 19C9 19.2424 8.8518 19.4603 8.6261 19.5492L7.1352 20.1373C6.6787 20.3173 6.3173 20.6787 6.1373 21.1352L5.5492 22.6261C5.4603 22.8518 5.2424 23 5 23C4.7576 23 4.5397 22.8518 4.4508 22.6261L3.8627 21.1352C3.6827 20.6787 3.3213 20.3173 2.8648 20.1373L1.3739 19.5492C1.1482 19.4603 1 19.2424 1 19C1 18.7576 1.1482 18.5397 1.3739 18.4508L2.8648 17.8627C3.3213 17.6827 3.6827 17.3213 3.8627 16.8648L4.4508 15.3739C4.5397 15.1482 4.7576 15 5 15C5.2424 15 5.4603 15.1482 5.5492 15.3739ZM19.8433 2.2337L20.2108 3.1655C20.3233 3.4508 20.5492 3.6767 20.8345 3.7892L21.7663 4.1567C21.9074 4.2123 22 4.3485 22 4.5C22 4.6515 21.9074 4.7877 21.7663 4.8433L20.8345 5.2108C20.5492 5.3233 20.3233 5.5492 20.2108 5.8345L19.8433 6.7663C19.7877 6.9074 19.6515 7 19.5 7C19.3485 7 19.2123 6.9074 19.1567 6.7663L18.7892 5.8345C18.6767 5.5492 18.4508 5.3233 18.1655 5.2108L17.2337 4.8433C17.0926 4.7877 17 4.6515 17 4.5C17 4.3485 17.0926 4.2123 17.2337 4.1567L18.1655 3.7892C18.4508 3.6767 18.6767 3.4508 18.7892 3.1655L19.1567 2.2337C19.2123 2.0926 19.3485 2 19.5 2C19.6515 2 19.7877 2.0926 19.8433 2.2337Z" fill="currentColor" stroke="none"/></svg></button>
-        <div class="lang-menu" id="langMenu" role="menu"></div>
-      </div>
-      <a class="btn icon-only" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" title="GitHub 仓库" aria-label="GitHub 仓库" style="text-decoration:none"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
-      <div class="seg" id="themeSeg">
-        <button data-val="auto" class="on" data-i18n="th_auto">自动</button>
-        <button data-val="light" data-i18n="th_light">浅</button>
-        <button data-val="dark" data-i18n="th_dark">深</button>
-      </div>
-    </div>
-  </header>
+<header id="siteHeader" class="hidden">
+  <div class="h-left">
+    <a class="brand" href="index.html">
+      <img src="favicon.svg" width="22" height="22" alt="" style="display:block;flex:none">
+      <h1>Keytrace</h1>
+      <span class="ver-pill">v0.3.0</span>
+    </a>
 
-  <div class="stage-wrap" id="stageWrap">
-    <div class="stage" id="stage">
-      <div class="pivot-dot" id="pivotDot"></div>
-      <div class="marquee" id="marquee"></div>
-    </div>
-  </div>
-</div>
-
-<!-- Bottom-left status & snap capsule -->
-<div class="corner-pill left">
-  <span id="statusInfo">0 键</span>
-  <span class="cp-sep"></span>
-  <div class="seg" id="snapSeg" title="拖拽与方向键吸附步长">
-    <button data-snap="0.25" class="on">0.25u</button>
-    <button data-snap="0.125">0.125u</button>
-    <button data-snap="0" data-i18n="snap_free">自由</button>
-  </div>
-  <button type="button" class="cp-btn" id="selectAllBtn" title="全选 (Ctrl+A)" data-i18n="select_all">全选</button>
-</div>
-
-<!-- Bottom-right zoom & help capsule -->
-<div class="corner-pill right">
-  <button type="button" class="cp-btn" id="zoomOutBtn" title="缩小">−</button>
-  <input type="range" id="zoomRange" min="24" max="72" value="42" style="width:68px;accent-color:var(--accent)">
-  <button type="button" class="cp-btn" id="zoomInBtn" title="放大">+</button>
-  <button type="button" class="cp-btn" id="fitBtn" title="适应画布" data-i18n="fit">适应</button>
-  <span class="cp-sep"></span>
-  <button type="button" class="cp-btn" id="helpBtn" title="快捷键与导入指引" data-i18n-title="help_title">?</button>
-</div>
-
-<!-- Bottom centered fixed Property Dock (appears only when something is selected) -->
-<div class="prop-dock" id="propDock" role="toolbar" aria-label="属性控制条">
-  <!-- Single-select controls -->
-  <div class="dock-row" id="dockSingle">
-    <select class="dock-sel" id="kindSel" title="组件类型">
-      <option value="key" data-i18n="kind_key">按键</option>
-      <option value="knob" data-i18n="kind_knob">旋钮</option>
-      <option value="roller" data-i18n="kind_roller">滚轮</option>
-      <option value="trackball" data-i18n="kind_trackball">轨迹球</option>
-      <option value="screen" data-i18n="kind_screen">小屏</option>
-      <option value="badge" data-i18n="kind_badge">铭牌</option>
-    </select>
-
-    <div class="combo" id="keyIdCombo">
-      <input type="text" class="combo-inp" id="keyIdInp" placeholder="键位 ID" data-i18n-ph="key_id_ph" autocomplete="off" spellcheck="false">
-      <button type="button" class="combo-arrow" id="keyIdToggle" tabindex="-1" aria-label="展开键位列表">▾</button>
-      <button type="button" class="dinp-addon listen-btn has-tip" id="listenKeyBtn" data-tip="按实体键盘录入键位" data-i18n-tip="listen_btn" aria-label="按键盘录入"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
-      <div class="combo-menu" id="keyIdMenu" role="listbox"></div>
-    </div>
-
-    <select class="dock-sel" id="modVksSel" style="display:none" title="多键聚合统计">
-      <option value="173,174,175" data-i18n="vks_knob">音量旋钮</option>
-      <option value="174,175" data-i18n="vks_roller">音量滚轮</option>
-      <option value="" data-i18n="vks_single">单键统计</option>
-    </select>
-
-    <div class="dinp-wrap wide with-addon" id="labelWrap">
-      <input type="text" id="inpLabel" placeholder="显示文字 / SVG" data-i18n-ph="label_ph" autocomplete="off" spellcheck="false">
-      <button type="button" class="dinp-addon has-tip" id="uploadSvgBtn" data-tip="上传 .svg 图标" aria-label="上传 SVG"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14V3M8 7L12 3L16 7M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"/></svg></button>
-    </div>
-    <input type="file" id="svgFileInp" accept=".svg,image/svg+xml" hidden>
-
-    <button type="button" class="dock-btn" id="rollerDirBtn" style="display:none" title="切换滚轮横/竖方向">横向</button>
-    <div class="dinp-wrap" id="rollerTexWrap" style="display:none" title="滚轮纹理角度 (0°~180°)">
-      <span data-i18n="tex_lbl">纹</span>
-      <input type="number" id="inpTexAng" min="0" max="180" step="5" value="0">
-    </div>
-    <button type="button" class="dock-btn" id="removeFromGroupBtn" style="display:none" title="将当前元素移出所属群组" data-i18n="remove_group">移出组</button>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="index.html" class="btn on" data-t="nav_home">主页</a>
+      <a href="studio.html" class="btn" data-t="nav_studio">配列编辑器</a>
+      <a href="presets.html" class="btn" data-t="nav_presets">配列预设库</a>
+    </nav>
   </div>
 
-  <!-- Multi-select / Group controls -->
-  <div class="dock-row" id="dockMulti" style="display:none">
-    <span class="dock-tag" id="multiTag">已选 2 项</span>
-    <div class="dinp-wrap wide" id="groupNameWrap" style="display:none">
-      <span data-i18n="group_lbl">组</span>
-      <input type="text" id="inpGroupName" placeholder="群组名称" data-i18n-ph="group_ph" autocomplete="off" spellcheck="false">
+  <div class="h-right">
+    <button type="button" class="btn" id="langBtn" title="Switch Language">EN</button>
+    <div class="seg" id="themeSeg">
+      <button type="button" data-theme="auto" class="on" data-t="th_auto">自动</button>
+      <button type="button" data-theme="light" data-t="th_light">浅</button>
+      <button type="button" data-theme="dark" data-t="th_dark">深</button>
     </div>
-    <button type="button" class="dock-btn primary" id="enterGroupBtn" style="display:none" title="进入群组内部编辑单个按键，无需解散 (也可双击)" data-i18n="enter_group">编辑组内</button>
-    <button type="button" class="dock-btn primary" id="groupBtn" title="编为群组 (Ctrl+G)"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 20C15.4046 21.1985 14.2714 22 13 22H5C3.3431 22 2 20.6569 2 19V11C2 9.7286 2.8015 8.5954 4 8.1716M11 16H19C20.6568 16 22 14.6568 22 13V5C22 3.3432 20.6568 2 19 2H11C9.3432 2 8 3.3432 8 5V13C8 14.6568 9.3432 16 11 16Z"/><path d="M14 6.5C14 7.3285 13.3285 8 12.5 8C11.6715 8 11 7.3285 11 6.5C11 5.6715 11.6715 5 12.5 5C13.3285 5 14 5.6715 14 6.5ZM19 6.5C19 7.3285 18.3285 8 17.5 8C16.6715 8 16 7.3285 16 6.5C16 5.6715 16.6715 5 17.5 5C18.3285 5 19 5.6715 19 6.5ZM19 11.5C19 12.3285 18.3285 13 17.5 13C16.6715 13 16 12.3285 16 11.5C16 10.6715 16.6715 10 17.5 10C18.3285 10 19 10.6715 19 11.5Z" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" stroke="none"/></svg><span id="groupBtnLbl" data-i18n="group_btn">编组</span></button>
-    <button type="button" class="dock-btn" id="ungroupBtn" style="display:none" title="解散群组 (Ctrl+Shift+G)"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H19C20.1046 3 21 3.8954 21 5V10C21 11.1046 20.1046 12 19 12H14C12.8954 12 12 11.1046 12 10V5C12 3.8954 12.8954 3 14 3ZM8 12H5C3.8954 12 3 12.8954 3 14V19C3 20.1046 3.8954 21 5 21H10C11.1046 21 12 20.1046 12 19V16M8 3V5M3 8H5M16 19V21M19 16H21"/></svg><span data-i18n="ungroup_btn">解散</span></button>
-    <span class="dock-sep"></span>
-    <button type="button" class="dock-btn" id="alignTopBtn" title="顶部对齐" data-i18n="align_top">顶对齐</button>
-    <button type="button" class="dock-btn" id="alignLeftBtn" title="左侧对齐" data-i18n="align_left">左对齐</button>
+    <a class="btn icon-only" href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener" aria-label="GitHub">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55v-1.94c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18.92-.26 1.9-.38 2.88-.39.98.01 1.96.13 2.88.39 2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.73.8 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .3.21.66.79.55A11.5 11.5 0 0023.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+    </a>
+    <a class="btn primary" href="#download" data-t="nav_dl">下载桌面端</a>
   </div>
+</header>
 
-  <span class="dock-sep"></span>
+<nav class="page-dots" id="pageDots" aria-label="页面导航">
+  <a href="#p-hero" class="on" data-sec="p-hero" data-label="首页"></a>
+  <a href="#p-demo" class="on" data-sec="p-demo" data-label="实机演示"></a>
+  <a href="#p-features" data-sec="p-features" data-label="核心功能"></a>
+  <a href="#p-studio" data-sec="p-studio" data-label="配列工具"></a>
+  <a href="#download" data-sec="download" data-label="下载安装"></a>
+</nav>
 
-  <!-- Shared compact numeric size & angle (no preset chips!) -->
-  <div class="dock-row">
-    <div class="dinp-wrap" id="knobDiamWrap" style="display:none" title="旋钮直径 (1:1 正圆)">
-      <span>Ø</span>
-      <input type="number" id="inpDiam" step="0.25" min="0.5" max="4" value="1.25">
+<main class="wrap">
+  <!-- 第 1 页：首屏 -->
+  <section class="page-sec hero" id="p-hero">
+    <div class="hero-bg" aria-hidden="true">
+      <svg viewBox="0 0 1200 520" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="var(--border-strong)" stroke-width="1.5">
+          <!-- Row 1 -->
+          <rect x="40" y="30" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".22"/>
+          <rect x="118" y="30" width="68" height="68" rx="12"/>
+          <rect x="196" y="30" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".45"/>
+          <rect x="274" y="30" width="68" height="68" rx="12"/>
+          <rect x="352" y="30" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".28"/>
+          <rect x="430" y="30" width="68" height="68" rx="12"/>
+          <rect x="508" y="30" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".55"/>
+          <rect x="586" y="30" width="68" height="68" rx="12"/>
+          <rect x="664" y="30" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".35"/>
+          <rect x="742" y="30" width="68" height="68" rx="12"/>
+          <rect x="820" y="30" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".2"/>
+          <rect x="898" y="30" width="68" height="68" rx="12"/>
+          <rect x="976" y="30" width="144" height="68" rx="12" fill="var(--accent)" fill-opacity=".65"/>
+          <!-- Row 2 -->
+          <rect x="40" y="108" width="102" height="68" rx="12" fill="var(--accent)" fill-opacity=".25"/>
+          <rect x="152" y="108" width="68" height="68" rx="12"/>
+          <rect x="230" y="108" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".5"/>
+          <rect x="308" y="108" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".9"/>
+          <rect x="386" y="108" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".45"/>
+          <rect x="464" y="108" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".7"/>
+          <rect x="542" y="108" width="68" height="68" rx="12"/>
+          <rect x="620" y="108" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".4"/>
+          <rect x="698" y="108" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".75"/>
+          <rect x="776" y="108" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".9"/>
+          <rect x="854" y="108" width="68" height="68" rx="12"/>
+          <rect x="932" y="108" width="68" height="68" rx="12"/>
+          <rect x="1010" y="108" width="110" height="68" rx="12" fill="var(--accent)" fill-opacity=".25"/>
+          <!-- Row 3 -->
+          <rect x="40" y="186" width="120" height="68" rx="12"/>
+          <rect x="170" y="186" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".75"/>
+          <rect x="248" y="186" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".68"/>
+          <rect x="326" y="186" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".45"/>
+          <rect x="404" y="186" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".25"/>
+          <rect x="482" y="186" width="68" height="68" rx="12"/>
+          <rect x="560" y="186" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".65"/>
+          <rect x="638" y="186" width="68" height="68" rx="12"/>
+          <rect x="716" y="186" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".35"/>
+          <rect x="794" y="186" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".5"/>
+          <rect x="872" y="186" width="68" height="68" rx="12"/>
+          <rect x="950" y="186" width="170" height="68" rx="12" fill="var(--accent)" fill-opacity=".7"/>
+          <!-- Row 4 -->
+          <rect x="40" y="264" width="154" height="68" rx="12" fill="var(--accent)" fill-opacity=".45"/>
+          <rect x="204" y="264" width="68" height="68" rx="12"/>
+          <rect x="282" y="264" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".2"/>
+          <rect x="360" y="264" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".48"/>
+          <rect x="438" y="264" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".25"/>
+          <rect x="516" y="264" width="68" height="68" rx="12"/>
+          <rect x="594" y="264" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".72"/>
+          <rect x="672" y="264" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".22"/>
+          <rect x="750" y="264" width="68" height="68" rx="12"/>
+          <rect x="828" y="264" width="68" height="68" rx="12" fill="var(--accent)" fill-opacity=".3"/>
+          <rect x="906" y="264" width="214" height="68" rx="12" fill="var(--accent)" fill-opacity=".3"/>
+          <!-- Row 5 -->
+          <rect x="40" y="342" width="90" height="68" rx="12" fill="var(--accent)" fill-opacity=".45"/>
+          <rect x="140" y="342" width="84" height="68" rx="12" fill="var(--accent)" fill-opacity=".25"/>
+          <rect x="234" y="342" width="84" height="68" rx="12" fill="var(--accent)" fill-opacity=".25"/>
+          <rect x="328" y="342" width="440" height="68" rx="12" fill="var(--accent)" fill-opacity=".95"/>
+          <rect x="778" y="342" width="84" height="68" rx="12"/>
+          <rect x="872" y="342" width="84" height="68" rx="12" fill="var(--accent)" fill-opacity=".2"/>
+          <rect x="966" y="342" width="154" height="68" rx="12" fill="var(--accent)" fill-opacity=".35"/>
+        </g>
+      </svg>
     </div>
-    <div class="dinp-wrap" id="wWrap" title="宽度 W (u)，支持输入或滚轮 0.25 步进">
-      <span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(90 12 12)"><path d="M7 2L17 2C18.6569 2 20 3.3431 20 5L20 19C20 20.6569 18.6569 22 17 22L7 22C5.3431 22 4 20.6569 4 19L4 5C4 3.3431 5.3431 2 7 2ZM12 6V18M9 9L12 6L15 9M9 15L12 18L15 15"/></g></svg></span>
-      <input type="number" id="inpW" step="0.25" min="0.25" max="10" placeholder="多值">
-    </div>
-    <div class="dinp-wrap" id="hWrap" title="高度 H (u)，支持输入或滚轮 0.25 步进">
-      <span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2L17 2C18.6569 2 20 3.3431 20 5L20 19C20 20.6569 18.6569 22 17 22L7 22C5.3431 22 4 20.6569 4 19L4 5C4 3.3431 5.3431 2 7 2ZM12 6V18M9 9L12 6L15 9M9 15L12 18L15 15"/></svg></span>
-      <input type="number" id="inpH" step="0.25" min="0.25" max="4" placeholder="多值">
-    </div>
-    <div class="dinp-wrap" title="旋转角度 (°)，支持直接输入或滚轮步进">
-      <span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21L4.0013 21C3.2579 21 2.7744 20.2177 3.1069 19.5528L11.3832 3M6.4082 12.9502C9.4572 14.4747 11.3832 17.5911 11.3832 21" fill="none"/></svg></span>
-      <input type="number" id="inpR" step="1" min="-180" max="180" value="0">
-    </div>
-
-    <div class="pop-anchor" id="coordAnchor">
-      <button type="button" class="dock-btn" id="coordBtn" title="坐标 X/Y 与旋转中心 RX/RY" data-i18n="coord_btn">坐标 ▴</button>
-      <div class="up-pop" id="coordPop">
-        <div class="pop-title">
-          <span data-i18n="coord_title">坐标与旋转中心</span>
-          <button type="button" class="dock-btn" id="resetRotBtn" style="height:22px;padding:0 6px;font-size:11px" data-i18n="reset_rot">角度归零</button>
-        </div>
-        <div class="grid2" id="xyGrid">
-          <div class="dinp-wrap"><span>X</span><input type="number" step="0.25" id="inpX"></div>
-          <div class="dinp-wrap"><span>Y</span><input type="number" step="0.25" id="inpY"></div>
-        </div>
-        <div class="grid2">
-          <div class="dinp-wrap"><span>RX</span><input type="number" step="0.25" id="inpRx"></div>
-          <div class="dinp-wrap"><span>RY</span><input type="number" step="0.25" id="inpRy"></div>
-        </div>
+    <div class="hero-content">
+      <img class="hero-logo" src="favicon.svg" width="84" height="84" alt="Keytrace">
+      <h1 class="hero-brand" data-t="hero_brand">Keytrace 键痕</h1>
+      <div class="hero-fade">
+      <p class="hero-sub" data-t="hero_title">键鼠热力统计与屏幕按键显示</p>
+      <div class="hero-badge" data-t="hero_badge">Windows · macOS · 开源免费</div>
+      <div class="hero-svg-wrap" aria-hidden="true">
+        <svg class="hero-svg" viewBox="0 0 924 246" xmlns="http://www.w3.org/2000/svg">
+  <rect class="tray" x="4" y="4" width="766" height="238" rx="7"/>
+  <g transform="translate(12,11)">
+    <g transform="rotate(8,204.33,32.70)"><rect class="k1" x="25.8" y="34.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="39.3" y="47.7">Esc</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="85.8" y="34.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="99.3" y="47.7">F1</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="115.8" y="34.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="129.3" y="47.7">F2</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="145.8" y="34.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="159.3" y="47.7">F3</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="175.8" y="34.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="189.3" y="47.7">F4</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="25.8" y="71.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="39.3" y="85.2">`</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k2" x="55.8" y="71.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="69.3" y="85.2">1</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k2" x="85.8" y="71.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="99.3" y="85.2">2</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="115.8" y="71.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="129.3" y="85.2">3</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="145.8" y="71.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="159.3" y="85.2">4</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="175.8" y="71.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="189.3" y="85.2">5</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k1" x="25.8" y="101.7" width="42.0" height="27.0" rx="5"/>
+      <text class="kl" x="46.8" y="115.2">Tab</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="70.8" y="101.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="84.3" y="115.2">Q</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k2" x="100.8" y="101.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="114.3" y="115.2">W</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k4" x="130.8" y="101.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl d" x="144.3" y="115.2">E</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k2" x="160.8" y="101.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="174.3" y="115.2">R</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k3" x="190.8" y="101.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl d" x="204.3" y="115.2">T</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="25.8" y="131.7" width="57.0" height="27.0" rx="5"/>
+      <text class="kl" x="54.3" y="145.2" style="font-size:7.2px">Caps</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k3" x="85.8" y="131.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl d" x="99.3" y="145.2">A</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k2" x="115.8" y="131.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="129.3" y="145.2">S</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k2" x="145.8" y="131.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="159.3" y="145.2">D</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k1" x="175.8" y="131.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="189.3" y="145.2">F</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k1" x="205.8" y="131.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="219.3" y="145.2">G</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k2" x="25.8" y="161.7" width="72.0" height="27.0" rx="5"/>
+      <text class="kl" x="61.8" y="175.2" style="font-size:7.2px">Shift</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="100.8" y="161.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="114.3" y="175.2">Z</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="130.8" y="161.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="144.3" y="175.2">X</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k2" x="160.8" y="161.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="174.3" y="175.2">C</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k1" x="190.8" y="161.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="204.3" y="175.2">V</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k1" x="220.8" y="161.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="234.3" y="175.2">B</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k2" x="25.8" y="191.7" width="34.5" height="27.0" rx="5"/>
+      <text class="kl" x="43.1" y="205.2" style="font-size:7.2px">Ctrl</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="63.3" y="191.7" width="34.5" height="27.0" rx="5"/>
+      <text class="kl" x="80.6" y="205.2">Win</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k0" x="100.8" y="191.7" width="34.5" height="27.0" rx="5"/>
+      <text class="kl" x="118.1" y="205.2">Alt</text>
+    </g>
+    <g transform="rotate(8,204.33,32.70)"><rect class="k4" x="183.3" y="191.7" width="64.5" height="27.0" rx="5"/>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="237.3" y="41.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="250.8" y="55.2">F5</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="267.3" y="41.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="280.8" y="55.2">F6</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="297.3" y="41.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="310.8" y="55.2">F7</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="327.3" y="41.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="340.8" y="55.2">F8</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="372.3" y="41.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="385.8" y="55.2">F9</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="402.3" y="41.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="415.8" y="55.2">F10</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="432.3" y="41.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="445.8" y="55.2">F11</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="462.3" y="41.7" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="475.8" y="55.2">F12</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k2" x="222.3" y="79.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="235.8" y="92.7">6</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="252.3" y="79.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="265.8" y="92.7">7</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k2" x="282.3" y="79.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="295.8" y="92.7">8</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="312.3" y="79.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="325.8" y="92.7">9</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k2" x="342.3" y="79.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="355.8" y="92.7">0</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="372.3" y="79.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="385.8" y="92.7">-</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="402.3" y="79.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="415.8" y="92.7">=</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k3" x="432.3" y="79.2" width="57.0" height="27.0" rx="5"/>
+      <text class="kl d" x="460.8" y="92.7" style="font-size:7.2px">Back</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k1" x="237.3" y="109.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="250.8" y="122.7">Y</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k2" x="267.3" y="109.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="280.8" y="122.7">U</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k3" x="297.3" y="109.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl d" x="310.8" y="122.7">I</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k4" x="327.3" y="109.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl d" x="340.8" y="122.7">O</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k1" x="357.3" y="109.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="370.8" y="122.7">P</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="387.3" y="109.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="400.8" y="122.7">[</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="417.3" y="109.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="430.8" y="122.7">]</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="447.3" y="109.2" width="42.0" height="27.0" rx="5"/>
+      <text class="kl" x="468.3" y="122.7">\</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k3" x="252.3" y="139.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl d" x="265.8" y="152.7">H</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="282.3" y="139.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="295.8" y="152.7">J</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k1" x="312.3" y="139.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="325.8" y="152.7">K</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k2" x="342.3" y="139.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="355.8" y="152.7">L</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="372.3" y="139.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="385.8" y="152.7">;</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="402.3" y="139.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="415.8" y="152.7">&#x27;</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k3" x="432.3" y="139.2" width="57.0" height="27.0" rx="5"/>
+      <text class="kl d" x="460.8" y="152.7" style="font-size:7.2px">Enter</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k1" x="237.3" y="169.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="250.8" y="182.7">B</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k3" x="267.3" y="169.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl d" x="280.8" y="182.7">N</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k1" x="297.3" y="169.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="310.8" y="182.7">M</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="327.3" y="169.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="340.8" y="182.7">,</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="357.3" y="169.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="370.8" y="182.7">.</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="387.3" y="169.2" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="400.8" y="182.7">/</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="417.3" y="169.2" width="72.0" height="27.0" rx="5"/>
+      <text class="kl" x="453.3" y="182.7" style="font-size:7.2px">Shift</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k4" x="237.3" y="199.2" width="79.5" height="27.0" rx="5"/>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="342.3" y="199.2" width="34.5" height="27.0" rx="5"/>
+      <text class="kl" x="359.6" y="212.7">Alt</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="379.8" y="199.2" width="34.5" height="27.0" rx="5"/>
+      <text class="kl" x="397.1" y="212.7">Fn</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="417.3" y="199.2" width="34.5" height="27.0" rx="5"/>
+      <text class="kl" x="434.6" y="212.7" style="font-size:7.2px">Menu</text>
+    </g>
+    <g transform="rotate(-8,220.83,40.20)"><rect class="k0" x="454.8" y="199.2" width="34.5" height="27.0" rx="5"/>
+      <text class="kl" x="472.1" y="212.7" style="font-size:7.2px">Ctrl</text>
+    </g>
+    <g><rect class="k0" x="530.7" y="1.5" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="544.2" y="15.0" style="font-size:7.2px">PrtSc</text>
+    </g>
+    <g><rect class="k0" x="560.7" y="1.5" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="574.2" y="15.0" style="font-size:7.2px">Scroll</text>
+    </g>
+    <g><rect class="k0" x="590.7" y="1.5" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="604.2" y="15.0" style="font-size:7.2px">Pause</text>
+    </g>
+    <g><rect class="k0" x="530.7" y="39.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="544.2" y="52.5">Ins</text>
+    </g>
+    <g><rect class="k0" x="560.7" y="39.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="574.2" y="52.5" style="font-size:7.2px">Home</text>
+    </g>
+    <g><rect class="k0" x="590.7" y="39.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="604.2" y="52.5" style="font-size:7.2px">PgUp</text>
+    </g>
+    <g><rect class="k0" x="530.7" y="69.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="544.2" y="82.5">Del</text>
+    </g>
+    <g><rect class="k0" x="560.7" y="69.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="574.2" y="82.5">End</text>
+    </g>
+    <g><rect class="k0" x="590.7" y="69.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="604.2" y="82.5" style="font-size:7.2px">PgDn</text>
+    </g>
+    <g><rect class="k1" x="560.7" y="129.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="574.2" y="142.5">↑</text>
+    </g>
+    <g><rect class="k1" x="530.7" y="159.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="544.2" y="172.5">←</text>
+    </g>
+    <g><rect class="k1" x="560.7" y="159.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="574.2" y="172.5">↓</text>
+    </g>
+    <g><rect class="k1" x="590.7" y="159.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="604.2" y="172.5">→</text>
+    </g>
+    <g><rect class="k0" x="631.2" y="39.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="644.7" y="52.5">Num</text>
+    </g>
+    <g><rect class="k0" x="661.2" y="39.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="674.7" y="52.5">/</text>
+    </g>
+    <g><rect class="k0" x="691.2" y="39.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="704.7" y="52.5">*</text>
+    </g>
+    <g><rect class="k0" x="721.2" y="39.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="734.7" y="52.5">-</text>
+    </g>
+    <g><rect class="k0" x="631.2" y="69.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="644.7" y="82.5">7</text>
+    </g>
+    <g><rect class="k0" x="661.2" y="69.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="674.7" y="82.5">8</text>
+    </g>
+    <g><rect class="k0" x="691.2" y="69.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="704.7" y="82.5">9</text>
+    </g>
+    <g><rect class="k0" x="721.2" y="69.0" width="27.0" height="57.0" rx="5"/>
+      <text class="kl" x="734.7" y="97.5">+</text>
+    </g>
+    <g><rect class="k0" x="631.2" y="99.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="644.7" y="112.5">4</text>
+    </g>
+    <g><rect class="k0" x="661.2" y="99.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="674.7" y="112.5">5</text>
+    </g>
+    <g><rect class="k0" x="691.2" y="99.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="704.7" y="112.5">6</text>
+    </g>
+    <g><rect class="k0" x="631.2" y="129.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="644.7" y="142.5">1</text>
+    </g>
+    <g><rect class="k0" x="661.2" y="129.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="674.7" y="142.5">2</text>
+    </g>
+    <g><rect class="k0" x="691.2" y="129.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="704.7" y="142.5">3</text>
+    </g>
+    <g><rect class="k0" x="721.2" y="129.0" width="27.0" height="57.0" rx="5"/>
+      <text class="kl" x="734.7" y="157.5" style="font-size:7.2px">Enter</text>
+    </g>
+    <g><rect class="k0" x="631.2" y="159.0" width="57.0" height="27.0" rx="5"/>
+      <text class="kl" x="659.7" y="172.5">0</text>
+    </g>
+    <g><rect class="k0" x="691.2" y="159.0" width="27.0" height="27.0" rx="5"/>
+      <text class="kl" x="704.7" y="172.5">.</text>
+    </g>
+    <rect class="k1" x="676.2" y="1.5" width="49.5" height="19.5" rx="4"/>
+  </g>
+  <g transform="translate(772,30) scale(1.42)">
+    <g transform="translate(-57.854305,-73.430465)"><path class="ms" d="m 103.23349,78.165771 c -4.206715,0.06926 -6.626426,1.707474 -8.592755,4.631759 -2.621773,3.899047 -1.739591,12.736182 -1.989543,19.60811 -0.249952,6.87193 -0.649687,17.1415 -1.41025,19.99361 -0.248434,0.93163 -0.709851,1.5289 -1.321366,1.93683 -1.260597,0.84093 -3.158853,0.87849 -5.143355,1.39061 -2.947183,0.76056 -4.943611,2.66221 -6.559807,5.03897 -1.6162,2.37676 -5.89398,15.40132 -7.795389,20.15484 -1.901407,4.75352 -1.331475,8.36602 0.189652,12.64419 1.521126,4.27816 12.644463,15.59189 21.390942,23.00738 8.746481,7.41549 19.543971,11.09958 30.232781,10.64793 10.68881,-0.45165 20.91527,-6.75033 26.14414,-19.48976 5.22887,-12.73944 1.9016,-35.17581 1.33118,-43.25679 -0.27787,-3.93646 -0.69137,-10.33161 -1.09709,-16.57057 -0.42716,-6.56874 -0.84606,-12.96456 -1.08985,-16.1339 -0.47536,-6.179567 -2.75711,-10.362641 -7.32049,-13.595034 -3.12644,-2.214563 -13.57284,-5.243557 -22.21983,-7.363891 -3.97422,-0.974522 -7.56858,-1.756868 -9.89707,-2.180229 -1.84868,-0.336125 -3.44966,-0.48714 -4.8519,-0.464055 z"/><path class="ms" d="m 117.98246,121.59516 c 0,0 -17.985578,3.20779 -20.103163,4.38423 -2.11353,1.17418 -1.703284,3.88859 -1.701705,3.89899 l 0.03359,17.67075 H 89.74646 c 0.183685,7.82435 3.293112,5.92532 3.629236,17.21911 0.336124,11.29379 -0.300776,13.15319 -1.759066,13.73818 -1.458289,0.585 -4.484412,-0.8672 -7.47913,-4.76509 -2.994721,-3.89788 -8.414148,-8.31893 -9.697599,-12.12174 -1.283449,-3.80282 -1.710893,-5.89406 -0.95033,-8.31835 0.760564,-2.4243 5.846885,-16.35234 7.272941,-18.77663 1.426057,-2.4243 2.471387,-3.34951 3.944979,-3.89796 1.473591,-0.54845 4.42407,-0.83788 5.06429,-2.85512 l 0.147795,-3.43545 c -1.260597,0.84093 -3.158853,0.87849 -5.143355,1.39061 -2.947183,0.76056 -4.943611,2.66221 -6.559807,5.03897 -1.6162,2.37676 -5.89398,15.40132 -7.795389,20.15484 -1.901407,4.75352 -1.331475,8.36602 0.189652,12.64419 1.521126,4.27816 12.644463,15.59189 21.390942,23.00738 8.746481,7.41549 19.543971,11.09958 30.232781,10.64793 10.68881,-0.45165 20.91527,-6.75033 26.14414,-19.48976 5.22887,-12.73944 1.9016,-35.17581 1.33118,-43.25679 -0.27787,-3.93646 -0.69137,-10.33161 -1.09709,-16.57057 z"/><rect x="117.23514" y="134.47603" width="1.2713974" height="1.6524754" ry="0.63569868" fill="#80CC28" stroke="none" style="pointer-events:none"/><path class="ms" d="m 89.74646,147.54913 h 6.464721 c 0.248995,3.93203 -1.461034,6.00746 -3.931666,6.38379 -1.660525,0.25294 -2.566234,-3.19448 -2.533055,-6.38379 z"/><path class="k3" d="M 117.98246,80.810055 V 95.45929 h 4.06435 v 18.44622 l -4.06435,-0.83791 0,8.52756 30.63017,-3.69228 c -0.42716,-6.56874 -0.84606,-12.96456 -1.08985,-16.1339 -0.47536,-6.179569 -2.75711,-10.362641 -7.32049,-13.595034 -3.12644,-2.214563 -13.57284,-5.243557 -22.21983,-7.363891 z"/><path class="k4" d="m 117.98246,80.810055 c -3.97422,-0.974522 -7.56858,-1.756868 -9.89707,-2.180229 -7.39474,-1.344498 -10.822883,0.268657 -13.444655,4.167704 -2.621773,3.899047 -1.739591,12.736186 -1.989543,19.60811 -0.249952,6.87193 -0.649687,17.1415 -1.41025,19.99361 -0.248434,0.93163 -0.709851,1.5289 -1.321366,1.93683 l -0.241329,5.60948 6.499345,-0.0672 c -0.0016,-0.0104 -0.411825,-2.72481 1.701705,-3.89899 2.117585,-1.17644 20.103163,-4.38423 20.103163,-4.38423 v -8.52756 l -4.28759,-0.88375 V 95.45929 h 4.28759 z"/><path class="k2" data-mvk="1006" d="m 113.69482,95.459095 v 3.836975 h 8.35195 v -3.836975 h -4.06435 z"/><path class="k2" data-mvk="1003" d="m 122.04677,99.29607 h -8.35195 v 10.71252 h 8.35195 z"/><path class="k2" data-mvk="1007" d="m 122.04677,110.00859 h -8.35195 v 2.17507 l 8.35199,1.72185 z"/><path class="ms" d="m 120.07381,124.39964 -4.94337,1.28364 v 7.91425 l 4.89738,-1.31206 z"/><path class="k2" data-mvk="1008" d="m 89.678247,129.94556 0.033,8.55 h 6.465 l -0.017,-8.617 z"/><path class="k2" data-mvk="1009" d="m 89.713,139.05 0.033,8.50 h 6.465 l -0.017,-8.50 z"/><path class="k2" d="m 89.771781,127.77153 c -0.64022,2.01724 -3.590699,2.30667 -5.06429,2.85512 -1.473592,0.54845 -2.518922,1.47366 -3.944979,3.89796 -1.426056,2.42429 -6.512377,16.35233 -7.272941,18.77663 -0.760563,2.42429 -0.333119,4.51553 0.95033,8.31835 1.283451,3.80281 6.702878,8.22386 9.697599,12.12174 2.994718,3.89789 6.020841,5.35009 7.47913,4.76509 1.45829,-0.58499 2.09519,-2.44439 1.759066,-13.73818 -0.336124,-11.29379 -3.445551,-9.39476 -3.629236,-17.21911 l -0.06821,-17.60357 z"/><rect class="k1" data-mvk="1011" x="86.138992" y="131.60548" width="2.286377" height="5.8524613" rx="0.30110571" ry="0.77074373"/><rect class="k1" data-mvk="1005" x="86.092972" y="139.77574" width="2.286377" height="8.1583376" rx="0.30110571" ry="1.0744177"/><rect class="k1" data-mvk="1004" x="86.144203" y="148.49092" width="2.2863793" height="8.1583376" rx="0.30110601" ry="1.0744177"/><path d="m 118.64127,98.339248 c -0.51362,0 -1.02723,0 -1.54085,0 0.24686,-0.5604 0.49371,-1.120798 0.74057,-1.681198 0.26676,0.5604 0.53351,1.120798 0.80028,1.681198 z" fill="var(--muted)" style="pointer-events:none"/><path d="m 118.64127,111.0562 c -0.51362,0 -1.02723,0 -1.54085,0 0.24686,0.5604 0.49371,1.1208 0.74057,1.6812 0.26676,-0.5604 0.53351,-1.1208 0.80028,-1.6812 z" fill="var(--muted)" style="pointer-events:none"/></g><text class="kl d" data-mlbl="1001" x="45" y="28" style="font-size:6.5px">L</text><text style="display:none" data-mval="1001" x="45" y="35" style="font-size:5.8px"></text><text class="kl d" data-mlbl="1002" x="76" y="28" style="font-size:6.5px">R</text><text style="display:none" data-mval="1002" x="76" y="35" style="font-size:5.8px"></text><text class="kl d" id="mousePalmPct" x="64" y="92" style="font-size:6.8px;opacity:.72"></text><rect id="mousePalmHit" x="38" y="64" width="52" height="54" rx="20" fill="transparent" style="cursor:pointer"><title>点击切换：总次数 / 百分比</title></rect>
+  </g>
+</svg>
       </div>
-    </div>
-  </div>
-
-  <span class="dock-sep"></span>
-
-  <div class="dock-row">
-    <button type="button" class="dock-btn icon-btn has-tip" id="dupBtn" data-tip="再制副本 (Ctrl+D)" data-i18n-tip="dup_t" aria-label="再制"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8284 4C15.4046 2.8015 14.2714 2 13 2L5 2C3.34315 2 2 3.34315 2 5L2 13C2 14.2714 2.8015 15.4046 4 15.8284M11 8L19 8C20.65684 8 22 9.34316 22 11L22 19C22 20.65684 20.65684 22 19 22L11 22C9.34316 22 8 20.65684 8 19L8 11C8 9.34316 9.34316 8 11 8ZM12 15L18 15M15 12L18 15L15 18"/></svg></button>
-    <button type="button" class="dock-btn icon-btn danger has-tip" id="delBtn" data-tip="删除 (Del)" data-i18n-tip="del_t" aria-label="删除"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"><path d="M9 2L15 2M3 7L21 7M6 7L18 7L18 22L6 22L6 7ZM10 10L10 19M14 10L14 19" fill="none"/></svg></button>
-  </div>
-</div>
-
-<!-- Import Modal -->
-<div class="modal-mask" id="importModal">
-  <div class="modal">
-    <div style="display:flex;align-items:center;justify-content:space-between">
-      <b style="font-size:14px" data-i18n="imp_title">导入配列（Keytrace JSON / KLE JSON）</b>
-      <button class="btn" id="impCloseBtn" style="height:26px;padding:0 9px" data-i18n="close">关闭</button>
-    </div>
-    <div style="font-size:12px;color:var(--muted)" data-i18n="imp_desc">粘贴来自 Keytrace 或 keyboard-layout-editor.com (Raw data) 的 JSON，也可拖入/选择本地文件。</div>
-    <textarea class="modal-ta" id="impTa" placeholder='粘贴 JSON 内容...' data-i18n-ph="imp_ta_ph"></textarea>
-    <div class="modal-err" id="impErr"></div>
-    <div class="modal-foot">
+      <div class="hero-actions">
+        <a class="btn primary lg" id="heroDlBtn" href="#download" data-t="cta_dl">下载 v0.3.0</a>
+        <a class="btn lg" href="studio.html" data-t="cta_studio">打开配列编辑器</a>
+        <a class="btn lg" href="presets.html" data-t="cta_presets">浏览配列预设库</a>
+      </div>
       <div>
-        <button type="button" class="btn" id="impFileBtn" data-i18n="imp_file">选择 .json 文件</button>
-        <input type="file" id="impFile" accept=".json,application/json" style="display:none">
+        <a class="scroll-cue" href="#p-demo" data-t="scroll_cue">向下滚动体验交互界面 ↓</a>
       </div>
-      <div style="display:flex;gap:6px">
-        <button type="button" class="btn" id="impCancelBtn" data-i18n="imp_cancel">取消</button>
-        <button type="button" class="btn primary" id="impApplyBtn" data-i18n="imp_apply">导入到画布</button>
       </div>
     </div>
-  </div>
-</div>
+  </section>
 
-<!-- Help Modal -->
-<div class="modal-mask" id="helpModal">
-  <div class="modal" style="max-width:460px">
-    <div style="display:flex;align-items:center;justify-content:space-between">
-      <b style="font-size:14px" data-i18n="help_title">快捷键与导入指引</b>
-      <button class="btn" id="closeHelpBtn" style="height:26px;padding:0 9px" data-i18n="close">关闭</button>
+  <!-- 第 2 页：实机模拟器 -->
+  <section class="page-sec sec-sim" id="p-demo">
+    <div class="showcase" id="showcase">
+      <div class="sc-frame" id="scFrame">
+        <iframe id="appFrame" src="demo/index.html" title="Keytrace 界面预览"></iframe>
+        <img id="appStatic" src="screenshots/app-heatmap.png" alt="Keytrace 界面预览">
+      </div>
     </div>
-    <div class="help-list">
-      <b data-i18n="help_canvas">画布操作</b><br>
-      · <span data-i18n="help_line1">空白处拖拽框选多个元素 · Shift+点击 加选/减选</span><br>
-      · <span data-i18n="help_line2">Ctrl+G 编组 · Ctrl+Shift+G 解散群组 · 双击/编辑组内 可直接微调单键</span><br>
-      · <span data-i18n="help_line3">方向键按吸附步长微调 · 数值框支持滚轮步进 · Ctrl+D 再制副本 · Ctrl+Z 撤销</span><br><br>
-      <b data-i18n="help_import">导入到 Keytrace 桌面端</b><br>
-      <span data-i18n="help_step1">1. 点击右上角复制按钮（或「导出 → 复制 JSON」）。</span><br>
-      <span data-i18n="help_step2">2. 打开 Keytrace → 右上角配列菜单底部点「+ 导入配列」。</span><br>
-      <span data-i18n="help_step3">3. 按 Ctrl+V 粘贴保存，即自动写入 style/layouts/ 目录。</span>
+  </section>
+
+  <!-- 第 3 页：核心功能 -->
+  <section class="page-sec" id="p-features">
+    <div class="sec-head">
+      <div>
+        <h3 data-t="feat_h">核心功能</h3>
+        <p data-t="feat_sub">本地统计按键次数、展示录屏按键，关闭窗口后仅保留原生托盘监听。</p>
+      </div>
+    </div>
+    <div class="grid-4">
+      <article class="card">
+        <div class="card-ico">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        </div>
+        <h4 data-t="f1_t">键鼠热力与趋势统计</h4>
+        <p data-t="f1_d">支持 24H / 7 天 / 30 天 / 1 年 / 全部维度，提供键鼠堆叠柱、贡献格、24 小时节律与 Top 10 排行。</p>
+      </article>
+      <article class="card">
+        <div class="card-ico">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M7 15h10"/></svg>
+        </div>
+        <h4 data-t="f2_t">屏幕按键浮层（OSD）</h4>
+        <p data-t="f2_d">透明置顶、鼠标穿透，默认「仅显示快捷键」保护隐私；支持跟随鼠标屏幕、6 停靠位与场景预设。</p>
+      </article>
+      <article class="card">
+        <div class="card-ico">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        </div>
+        <h4 data-t="f3_t">自定义键盘与鼠标布局</h4>
+        <p data-t="f3_d">内置 11 款键盘与多款人体工学鼠标；支持分体、斜角旋转、旋钮/滚轮模组及 KLE JSON 导入。</p>
+      </article>
+      <article class="card">
+        <div class="card-ico">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <h4 data-t="f4_t">离线运行与低功耗</h4>
+        <p data-t="f4_d">不开启任何网络或本地端口，仅累计每日次数；关闭主窗口与浮层即销毁 WebView，空闲不占 CPU。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 第 4 页：在线配列工具与预设库 -->
+  <section class="page-sec" id="p-studio">
+    <div class="sec-head">
+      <div>
+        <h3 data-t="eco_h">在线配列工具与预设库</h3>
+        <p data-t="eco_sub">浏览器端即可编辑或挑选布局，复制 JSON 后直接粘贴导入桌面端。</p>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="tool-card">
+        <div class="tool-thumb">
+          <img src="screenshots/layout-studio.png" alt="Keytrace Layout Studio">
+        </div>
+        <div class="tool-body">
+          <h4 data-t="eco1_t">可视化配列编辑器（Layout Studio）</h4>
+          <p data-t="eco1_d">支持键盘与鼠标双编辑器：拖拽、框选、步长吸附、斜角旋转、一键录入键码、自定义 SVG 图标与导入 KLE JSON。</p>
+          <div class="tool-links">
+            <a class="btn primary" href="studio.html" data-t="eco1_b1">键盘编辑器</a>
+            <a class="btn" href="mouse-studio.html" data-t="eco1_b2">鼠标编辑器</a>
+            <a class="btn" href="probe.html" data-t="eco1_b3">WebHID 抓包</a>
+          </div>
+        </div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-thumb">
+          <img src="screenshots/preset-library.png" alt="Keytrace Preset Library">
+        </div>
+        <div class="tool-body">
+          <h4 data-t="eco2_t">在线配列预设库（Preset Library）</h4>
+          <p data-t="eco2_d">汇集软件内置配列与社区投稿（如 SANWA MK8、Split 65、MX Master 4 等），支持标签筛选、矢量预览与一键载入编辑。</p>
+          <div class="tool-links">
+            <a class="btn primary" href="presets.html" data-t="eco2_b1">浏览键盘预设</a>
+            <a class="btn" href="presets.html?type=mouse" data-t="eco2_b2">浏览鼠标预设</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 第 5 页：下载与安装 -->
+  <section class="page-sec" id="download">
+    <div class="sec-head">
+      <div>
+        <h3 data-t="dl_h">下载 Keytrace v0.3.0</h3>
+        <p data-t="dl_sub">完全免费开源，数据本地保存在 data/ 目录，支持一键导出备份与跨设备合并。</p>
+      </div>
+      <a class="btn" href="https://github.com/OpenQGIS/Keytrace/releases" target="_blank" rel="noopener" data-t="dl_all">查看所有版本</a>
+    </div>
+    <div class="grid-3" id="dlGrid">
+      <div class="dl-card featured" id="dlWinSetup">
+        <div class="dl-top">
+          <h4>Windows 安装版</h4>
+          <span class="dl-tag" id="tagWinSetup">推荐</span>
+        </div>
+        <p data-t="dl_win_setup">标准安装程序，数据保存在 %LOCALAPPDATA%\Keytrace\，后续覆盖升级自动延续历史统计与样式配置。</p>
+        <a class="btn primary" id="btnWinSetup" href="https://github.com/OpenQGIS/Keytrace/releases/download/v0.3.0/Keytrace-v0.3.0-Windows-x64-setup.exe" data-t="dl_exe">下载 .exe 安装包</a>
+      </div>
+      <div class="dl-card" id="dlWinPort">
+        <div class="dl-top">
+          <h4>Windows 绿色便携版</h4>
+          <span class="dl-tag">Portable</span>
+        </div>
+        <p data-t="dl_win_port">解压即用免安装，数据保存在同级 data/ 目录；换目录升级可在「设置 → 导入合并」一键合并旧数据。</p>
+        <a class="btn" href="https://github.com/OpenQGIS/Keytrace/releases/download/v0.3.0/Keytrace-v0.3.0-Windows-x64-portable.zip" data-t="dl_zip">下载 .zip 便携包</a>
+      </div>
+      <div class="dl-card" id="dlMac">
+        <div class="dl-top">
+          <h4>macOS Universal</h4>
+          <span class="dl-tag" id="tagMac">Apple Silicon / Intel</span>
+        </div>
+        <p data-t="dl_mac">通用安装包，同时支持 M 系列与 Intel 芯片。首次运行请在「系统设置 → 隐私与安全性 → 输入监控」中勾选 Keytrace。</p>
+        <a class="btn" id="btnMac" href="https://github.com/OpenQGIS/Keytrace/releases/download/v0.3.0/Keytrace-v0.3.0-macOS-universal.dmg" data-t="dl_dmg">下载 .dmg 安装包</a>
+      </div>
+    </div>
+    <div class="dl-note" id="dlNote"></div>
+    <footer>
+  <div class="ft-in">
+    <span>Keytrace · 100% Offline Keyboard &amp; Mouse Heatmap</span>
+    <div class="ft-links">
+      <a href="studio.html" data-t="nav_kb">键盘编辑器</a>
+      <a href="mouse-studio.html" data-t="nav_mouse">鼠标编辑器</a>
+      <a href="presets.html" data-t="nav_presets">配列预设库</a>
+      <a href="probe.html" data-t="nav_probe">HID 抓包</a>
+      <a href="https://github.com/OpenQGIS/Keytrace" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/OpenQGIS/Keytrace/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
     </div>
   </div>
-</div>
+</footer>
+  </section>
+</main>
 
-<!-- Group edit-mode banner -->
-<div class="group-banner" id="groupEditBanner">
-  <span><span data-i18n="banner_editing">正在编辑群组</span> <b id="groupBannerName"></b><span data-i18n="banner_hint">（新添加元素将自动加入该组）</span></span>
-  <button type="button" class="dock-btn primary" id="exitGroupBtn" style="height:24px;padding:0 9px;font-size:11.5px" data-i18n="banner_done">完成 (Esc)</button>
-</div>
 
-<div class="toast" id="toast"></div>
-<script src="i18n.js"></script>
-<script src="studio.js"></script>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // Theme handling (shared with studio & presets)
+  const THEME_KEY = "kt.web.theme";
+  const applyTheme = t => {
+    document.documentElement.setAttribute("data-theme", t);
+    localStorage.setItem(THEME_KEY, t);
+    document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  };
+  applyTheme(localStorage.getItem(THEME_KEY) || "auto");
+  document.querySelectorAll("#themeSeg button").forEach(b => b.addEventListener("click", () => applyTheme(b.dataset.theme)));
+
+  // Responsive preview: full-fit scaled live iframe on >=1200x700, non-interactive static preview on smaller screens
+  let lang = (localStorage.getItem("kt.web.lang") || navigator.language || "zh").toLowerCase().startsWith("zh") ? "zh" : "en";
+  const showcase = $("showcase");
+  const scFrame = $("scFrame");
+  const frame = $("appFrame");
+  const staticImg = $("appStatic");
+  const TAB_ORDER = ["heat", "trend", "osd", "settings"];
+  const STATIC_SRCS = [
+    "screenshots/app-heatmap.png",
+    "screenshots/app-trend.png",
+    "screenshots/app-osd.png",
+    "screenshots/app-settings.png"
+  ];
+  let tabIdx = 0;
+  let idleDelay = 5000;
+  let timerId = null;
+  let isStaticMode = false;
+
+  const fitPreview = () => {
+    const small = window.innerWidth < 1200 || window.innerHeight < 700;
+    isStaticMode = small;
+    const availW = Math.max(280, Math.min(window.innerWidth - 64, 1160));
+    const availH = Math.max(200, window.innerHeight - 64);
+    const scale = Math.min(availW / 1160, availH / 720, 1);
+    const w = Math.round(1160 * scale);
+    const h = Math.round(720 * scale);
+    scFrame.style.width = w + "px";
+    scFrame.style.height = h + "px";
+
+    if (small) {
+      frame.style.display = "none";
+      staticImg.style.display = "block";
+      staticImg.src = STATIC_SRCS[tabIdx];
+    } else {
+      staticImg.style.display = "none";
+      frame.style.display = "block";
+      frame.style.transform = `scale(${scale})`;
+      if (!frame.getAttribute("src")) frame.setAttribute("src", "demo/index.html");
+    }
+  };
+
+  const scheduleNext = () => {
+    if (timerId) clearTimeout(timerId);
+    timerId = setTimeout(() => {
+      tabIdx = (tabIdx + 1) % TAB_ORDER.length;
+      if (isStaticMode) {
+        staticImg.src = STATIC_SRCS[tabIdx];
+      } else {
+        try {
+          const doc = frame.contentDocument;
+          const target = doc && doc.querySelector(`.tabs button[data-tab="${TAB_ORDER[tabIdx]}"]`);
+          if (target) target.click();
+        } catch (_) {}
+      }
+      scheduleNext();
+    }, idleDelay);
+  };
+
+  const onUserInteract = () => {
+    idleDelay = 10000;
+    scheduleNext();
+  };
+
+  frame.addEventListener("load", () => {
+    try {
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      const st = doc.createElement("style");
+      st.textContent = ".live.demo{display:none!important}";
+      doc.head.appendChild(st);
+      doc.addEventListener("pointerdown", onUserInteract, { passive: true });
+      doc.addEventListener("keydown", onUserInteract, { passive: true });
+      doc.querySelectorAll(".tabs button[data-tab]").forEach(b => {
+        b.addEventListener("click", () => {
+          const i = TAB_ORDER.indexOf(b.dataset.tab);
+          if (i !== -1) tabIdx = i;
+        });
+      });
+    } catch (_) {}
+  });
+
+  window.addEventListener("resize", fitPreview);
+  fitPreview();
+  scheduleNext();
+
+  // Minimal zh / en i18n
+  const I18N = {
+    zh: {
+      nav_home: "主页", nav_studio: "配列编辑器", nav_kb: "键盘编辑器", nav_mouse: "鼠标编辑器", nav_presets: "配列预设库", nav_probe: "HID 抓包", nav_dl: "下载桌面端",
+      th_auto: "自动", th_light: "浅", th_dark: "深",
+      hero_badge: "Windows · macOS · 开源免费",
+      hero_brand: "Keytrace 键痕",
+      hero_title: "键鼠热力统计与屏幕按键显示",
+      cta_dl: "下载 v0.3.0", cta_studio: "打开配列编辑器", cta_presets: "浏览配列预设库",
+      scroll_cue: "向下滚动体验交互界面 ↓",
+      feat_h: "核心功能", feat_sub: "本地统计按键次数、实时显示屏幕按键，关闭窗口后仅保留原生托盘监听。",
+      f1_t: "键鼠热力与趋势统计", f1_d: "支持 24H / 7 天 / 30 天 / 1 年 / 全部维度，提供键鼠堆叠柱、贡献格、24 小时节律与 Top 10 排行。",
+      f2_t: "屏幕按键浮层（OSD）", f2_d: "透明置顶、鼠标穿透，默认「仅显示快捷键」保护隐私；支持跟随鼠标屏幕、6 停靠位与场景预设。",
+      f3_t: "自定义键盘与鼠标布局", f3_d: "内置 11 款键盘与多款人体工学鼠标；支持分体、斜角旋转、旋钮/滚轮模组及 KLE JSON 导入。",
+      f4_t: "离线运行与低功耗", f4_d: "不开启任何网络或本地端口，仅累计每日次数；关闭主窗口与浮层即销毁 WebView，空闲不占 CPU。",
+      eco_h: "在线配列工具与预设库", eco_sub: "浏览器端即可编辑或挑选布局，复制 JSON 后直接粘贴导入桌面端。",
+      eco1_t: "可视化配列编辑器（Layout Studio）", eco1_d: "支持键盘与鼠标双编辑器：拖拽、框选、步长吸附、斜角旋转、一键录入键码、自定义 SVG 图标与导入 KLE JSON。",
+      eco1_b1: "键盘编辑器", eco1_b2: "鼠标编辑器", eco1_b3: "WebHID 抓包",
+      eco2_t: "在线配列预设库（Preset Library）", eco2_d: "汇集软件内置配列与社区投稿（如 SANWA MK8、Split 65、MX Master 4 等），支持标签筛选、矢量预览与一键载入编辑。",
+      eco2_b1: "浏览键盘预设", eco2_b2: "浏览鼠标预设",
+      dl_h: "下载 Keytrace v0.3.0", dl_sub: "免费开源，数据本地保存在 data/ 目录，支持一键导出备份与跨设备合并。", dl_all: "查看所有版本",
+      dl_rec: "推荐", dl_win_setup: "标准安装程序，数据保存在 %LOCALAPPDATA%\\Keytrace\\，后续覆盖升级自动延续历史统计与样式配置。",
+      dl_win_port: "解压即用免安装，数据保存在同级 data/ 目录；换目录升级可在「设置 → 导入合并」一键合并旧数据。",
+      dl_mac: "通用安装包，同时支持 M 系列与 Intel 芯片。首次运行请在「系统设置 → 隐私与安全性 → 输入监控」中勾选 Keytrace。",
+      dl_exe: "下载 .exe 安装包", dl_zip: "下载 .zip 便携包", dl_dmg: "下载 .dmg 安装包",
+      dl_note: "提示：macOS 覆盖升级后若因 ad-hoc 签名变化导致输入监控失效，可在系统设置中先 <code>-</code> 移除旧项再重新 <code>+</code> 添加，或执行 <code>tccutil reset ListenEvent app.keytrace.desktop</code> 后重启应用。"
+    },
+    en: {
+      nav_home: "Home", nav_studio: "Layout Studio", nav_kb: "Keyboard Studio", nav_mouse: "Mouse Studio", nav_presets: "Preset Library", nav_probe: "HID Probe", nav_dl: "Download",
+      th_auto: "Auto", th_light: "Light", th_dark: "Dark",
+      hero_badge: "Windows · macOS · Open Source",
+      hero_brand: "Keytrace",
+      hero_title: "Keyboard & Mouse Heatmap & On-Screen Key Display",
+      cta_dl: "Download v0.3.0", cta_studio: "Open Layout Studio", cta_presets: "Browse Presets",
+      scroll_cue: "Scroll down to try the live UI ↓",
+      feat_h: "Features", feat_sub: "Local keystroke counting and on-screen key display with minimal background footprint.",
+      f1_t: "Heatmaps & Trends", f1_d: "24H, 7D, 30D, 1Y, and All-time views with stacked bars, contribution grids, 24h rhythm, and Top 10 rankings.",
+      f2_t: "On-Screen Key Display (OSD)", f2_d: "Click-through transparent overlay with shortcut-only privacy mode, cursor-following monitor selection, and 6 dock positions.",
+      f3_t: "Custom Keyboard & Mouse Layouts", f3_d: "11 built-in keyboards and ergonomic mice, plus split/angled layouts, knobs/rollers, and KLE JSON import.",
+      f4_t: "Offline & Low Footprint", f4_d: "No network or local HTTP ports; only daily counts are stored. Closing windows destroys the WebView.",
+      eco_h: "Online Studio & Preset Library", eco_sub: "Edit or pick a layout in your browser, then copy JSON straight into the desktop app.",
+      eco1_t: "Keytrace Layout Studio", eco1_d: "Visual editors for both keyboards and mice: drag, box-select, grid snap, rotation, press-to-bind, custom SVG icons, and KLE import.",
+      eco1_b1: "Keyboard Studio", eco1_b2: "Mouse Studio", eco1_b3: "WebHID Probe",
+      eco2_t: "Online Preset Library", eco2_d: "Explore built-in and community layouts (SANWA MK8, Split 65, MX Master 4, etc.) with tag filtering and instant Studio loading.",
+      eco2_b1: "Keyboard Presets", eco2_b2: "Mouse Presets",
+      dl_h: "Download Keytrace v0.3.0", dl_sub: "Free & open source. Stats stay locally in data/ with one-click backup export and cross-device merge.", dl_all: "All Releases",
+      dl_rec: "Recommended", dl_win_setup: "Standard installer. Data is stored in %LOCALAPPDATA%\\Keytrace\\ so future upgrades preserve your history.",
+      dl_win_port: "Extract and run with zero installation. Data stays in the local data/ folder and can be merged anytime in Settings.",
+      dl_mac: "Universal package for Apple Silicon & Intel. Grant Input Monitoring permission in System Settings on first launch.",
+      dl_exe: "Download .exe Setup", dl_zip: "Download .zip Portable", dl_dmg: "Download .dmg",
+      dl_note: "Tip: On macOS, if Input Monitoring stops working after an ad-hoc upgrade, remove Keytrace with <code>-</code> and re-add with <code>+</code>, or run <code>tccutil reset ListenEvent app.keytrace.desktop</code> and relaunch."
+    }
+  };
+
+  const isMacOS = (() => {
+    const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || "";
+    return /mac/i.test(plat) && !/iphone|ipad|ipod/i.test(navigator.userAgent || "");
+  })();
+
+  const applyPlatformDownload = () => {
+    const grid = $("dlGrid");
+    const winCard = $("dlWinSetup");
+    const portCard = $("dlWinPort");
+    const macCard = $("dlMac");
+    const winBtn = $("btnWinSetup");
+    const macBtn = $("btnMac");
+    const heroBtn = $("heroDlBtn");
+    const recTxt = lang === "zh" ? "推荐" : "Recommended";
+
+    const dlNote = $("dlNote");
+    if (isMacOS) {
+      grid.append(macCard, winCard, portCard);
+      macCard.classList.add("featured");
+      winCard.classList.remove("featured");
+      macBtn.classList.add("primary");
+      winBtn.classList.remove("primary");
+      $("tagMac").textContent = recTxt;
+      $("tagWinSetup").textContent = "Setup";
+      heroBtn.href = macBtn.href;
+      heroBtn.textContent = lang === "zh" ? "下载 macOS 版 (.dmg)" : "Download for macOS (.dmg)";
+      dlNote.innerHTML = lang === "zh"
+        ? "macOS 权限提示：首次运行请在「系统设置 → 隐私与安全性 → 输入监控」中勾选 <b>Keytrace</b>；若覆盖升级后因 ad-hoc 签名变化导致开关失效，请先点 <code>-</code> 移除旧项再重新 <code>+</code> 添加，或执行 <code>tccutil reset ListenEvent app.keytrace.desktop</code> 后重启。"
+        : "macOS Permission: On first launch, enable <b>Keytrace</b> in System Settings → Privacy &amp; Security → Input Monitoring. After an ad-hoc upgrade, remove the old entry with <code>-</code> and re-add with <code>+</code>, or run <code>tccutil reset ListenEvent app.keytrace.desktop</code>.";
+    } else {
+      grid.append(winCard, portCard, macCard);
+      winCard.classList.add("featured");
+      macCard.classList.remove("featured");
+      winBtn.classList.add("primary");
+      macBtn.classList.remove("primary");
+      $("tagWinSetup").textContent = recTxt;
+      $("tagMac").textContent = "Apple Silicon / Intel";
+      heroBtn.href = winBtn.href;
+      heroBtn.textContent = lang === "zh" ? "下载 Windows 版 (.exe)" : "Download for Windows (.exe)";
+      dlNote.innerHTML = lang === "zh"
+        ? "Windows 使用说明：<b>安装版</b>数据保存在 <code>%LOCALAPPDATA%\\Keytrace\\</code>，后续覆盖升级自动延续历史统计；<b>绿色便携版</b>解压即可运行，数据保存在同级 <code>data/</code> 目录，换目录升级可在「设置 → 导入合并」合并旧 <code>stats.json</code>。首次运行如遇 SmartScreen 拦截，点「更多信息 → 仍要运行」即可。"
+        : "Windows Guide: The <b>Setup</b> edition stores data in <code>%LOCALAPPDATA%\\Keytrace\\</code> across upgrades. The <b>Portable</b> zip runs without installation and keeps data in the local <code>data/</code> folder (use Settings → Merge Import to combine old <code>stats.json</code>). If SmartScreen prompts, click More info → Run anyway.";
+    }
+  };
+
+  // Side dot active state sync via IntersectionObserver
+  const dotLinks = Array.from(document.querySelectorAll("#pageDots a"));
+  if ("IntersectionObserver" in window && dotLinks.length) {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (en.isIntersecting) {
+          dotLinks.forEach(a => a.classList.toggle("on", a.dataset.sec === en.target.id));
+          $("siteHeader").classList.toggle("hidden", en.target.id === "p-hero" || en.target.id === "p-demo");
+        }
+      });
+    }, { threshold: 0.45 });
+    document.querySelectorAll(".page-sec").forEach(sec => io.observe(sec));
+  }
+
+  const applyLang = l => {
+    lang = l;
+    localStorage.setItem("kt.web.lang", l === "zh" ? "zh-CN" : "en");
+    document.documentElement.lang = l === "zh" ? "zh-CN" : "en";
+    $("langBtn").textContent = l === "zh" ? "EN" : "中文";
+    const dict = I18N[l];
+    document.querySelectorAll("[data-t]").forEach(el => {
+      const k = el.dataset.t;
+      if (!dict[k]) return;
+      if (k === "dl_note") el.innerHTML = dict[k];
+      else el.textContent = dict[k];
+    });
+    applyPlatformDownload();
+  };
+
+  $("langBtn").addEventListener("click", () => applyLang(lang === "zh" ? "en" : "zh"));
+  applyLang(lang);
+})();
+</script>
 </body>
 </html>

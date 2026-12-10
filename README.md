@@ -3,11 +3,12 @@
 [![Release](https://img.shields.io/github/v/release/OpenQGIS/Keytrace?label=Keytrace&color=4c1)](https://github.com/OpenQGIS/Keytrace/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/OpenQGIS/Keytrace/total?label=downloads&color=brightgreen)](https://github.com/OpenQGIS/Keytrace/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-1f78b4)](#下载与安装)
-[![Layout Studio](https://img.shields.io/badge/Layout%20Studio-在线配列编辑器-80cc28)](https://openqgis.github.io/Keytrace/)
+[![Website](https://img.shields.io/badge/Website-官网主页-4e8a0f)](https://openqgis.github.io/Keytrace/)
+[![Layout Studio](https://img.shields.io/badge/Layout%20Studio-在线配列编辑器-80cc28)](https://openqgis.github.io/Keytrace/studio.html)
 [![Preset Library](https://img.shields.io/badge/Presets-在线配列预设库-5a9e18)](https://openqgis.github.io/Keytrace/presets.html)
 [![Privacy](https://img.shields.io/badge/privacy-100%25%20Offline-007ec6)](#隐私与低功耗设计)
 
-极简、100% 离线、后台零功耗的跨平台键盘热力统计与录屏按键显示工具（Windows / macOS）。
+极简、100% 离线、后台零功耗的跨平台键盘热力统计与屏幕按键显示工具（Windows / macOS）。
 
 ![Keytrace 键鼠热力与 24 小时活跃柱状图](assets/screenshots/app-heatmap.png)
 
@@ -18,7 +19,7 @@
 - **键鼠热力图与多维趋势**：支持 `24H` / 7 天 / 30 天 / 1 年 / 全部时间维度切换，包含键盘 / 鼠标 / 键鼠同色系堆叠柱、多维正方形贡献格（1×24 / 7×24 / 6×30 / 7×53）、柱状/折线趋势（支持按天/周/月/年与自定义日期区间）及 Top 10 高频按键排行。
 - **11 款内置配列 + 任意自定义布局**：内置 61 / 64 / 68 / **MacBook 78** / 82 / 84 / 87 / 98 / 100 / 104 / 108 键，自动适配 Windows / macOS 键帽；支持导入 **Keytrace JSON / KLE JSON**，完整支持分体、斜角旋转（如 ±8° 人体工学键盘）与自定义 SVG / 文字键帽。
 - **托盘快速小窗与动态图标**：左键点击托盘或菜单栏图标弹出毛玻璃小窗，随时查看今日 / 7 天 / 30 天统计、完整 Top 5 按键并一键开关浮层；桌面端与 Windows 托盘图标支持随主题配色实时换色（macOS 菜单栏为纯色自适应模板图标）。
-- **录屏按键显示（OSD 浮层）**：一键开启透明、置顶、鼠标穿透的极简键帽浮层；默认「仅显示快捷键」防录屏泄密，支持切换「全按键」模式；支持顶部/底部 6 个停靠位置、自定义边缘距离与透明度、单按修饰键（`Ctrl ×2`）、`Shift+符号` 合并及「代码录屏 / 演示讲解 / 极简轻量」一键预设，关闭即彻底销毁浮层窗口。
+- **屏幕按键浮层（OSD）**：一键开启透明、置顶、鼠标穿透的极简键帽浮层；默认「仅显示快捷键」保护隐私，支持切换「全按键」模式；支持顶部/底部 6 个停靠位置、自定义边缘距离与透明度、单按修饰键（`Ctrl ×2`）、`Shift+符号` 合并及「代码 / 演示 / 极简」一键预设，关闭即彻底销毁浮层窗口。
 - **实时预览、多语言与数据导入合并**：设置页右侧支持实时预览当前配列今日热力图；支持跟随系统深浅色、多套热力配色、自定义字体、8 语言国际化（i18n）；支持 `data/` 与 `style/` 外置目录分离管理，以及在设置页直接选择旧版 `stats.json` 一键「导入合并」（兼容 v1/v2）。
 
 ### 界面功能一览
@@ -27,9 +28,9 @@
 
 ![Keytrace 趋势统计与 Top 10 按键排行](assets/screenshots/app-trend.png)
 
-#### 录屏按键浮层（宽屏模拟桌面预览 / 一键场景预设）
+#### 屏幕按键浮层（宽屏模拟桌面预览 / 一键场景预设）
 
-![Keytrace 录屏按键浮层设置与实时预览](assets/screenshots/app-osd.png)
+![Keytrace 屏幕按键浮层设置与实时预览](assets/screenshots/app-osd.png)
 
 #### 外观与设置（实时热力预览 / 自定义配列 / 数据导入合并）
 
@@ -43,7 +44,8 @@
 
 | 在线工具 | 访问地址 | 功能说明 |
 | :--- | :--- | :--- |
-| **Keytrace Layout Studio** | [openqgis.github.io/Keytrace](https://openqgis.github.io/Keytrace/) | 浏览器端可视化配列编辑器：拖拽、框选、步长吸附、旋转角度、实时搜索绑定键位、多选批量调整宽高、自定义键帽文字或精简 SVG 图标、导入 KLE / Keytrace JSON、一键复制或导出 `.json` |
+| **Keytrace 官网主页** | [openqgis.github.io/Keytrace](https://openqgis.github.io/Keytrace/) | 软件介绍、界面预览、桌面端下载与在线工具统一导航入口 |
+| **Keytrace Layout Studio** | [openqgis.github.io/Keytrace/studio.html](https://openqgis.github.io/Keytrace/studio.html) | 浏览器端可视化配列编辑器：拖拽、框选、步长吸附、旋转角度、实时搜索绑定键位、多选批量调整宽高、自定义键帽文字或精简 SVG 图标、导入 KLE / Keytrace JSON、一键复制或导出 `.json` |
 | **在线配列预设库** | [openqgis.github.io/Keytrace/presets.html](https://openqgis.github.io/Keytrace/presets.html) | 浏览全部 11 款软件内置配列与社区扩展预设（如山业 SANWA MK8 人体工学 106 键），支持标签分类筛选、折叠搜索、实时矢量预览、灯箱缩放与一键载入编辑 |
 
 ### 1. 可视化配列编辑器（Layout Studio）
@@ -56,7 +58,7 @@
 
 > [!TIP]
 > **如何将网站上的配列导入桌面端？**
-> 1. 在 [配列预设库](https://openqgis.github.io/Keytrace/presets.html) 点击 **「复制 JSON」**（或在 [Layout Studio](https://openqgis.github.io/Keytrace/) 右上角点击一键复制 / **「导出」** 下载 `.json`）。
+> 1. 在 [配列预设库](https://openqgis.github.io/Keytrace/presets.html) 点击 **「复制 JSON」**（或在 [Layout Studio](https://openqgis.github.io/Keytrace/studio.html) 右上角点击一键复制 / **「导出」** 下载 `.json`）。
 > 2. 打开桌面端 Keytrace → 右上角配列下拉菜单底部点击 **「+ 导入配列」**（或「设置 → 导入配列」）。
 > 3. 粘贴保存即可生效，文件自动写入外置 `style/layouts/` 目录，软件升级永不覆盖。也欢迎通过预设库右上角 **「投稿配列」** 分享你的键盘布局。
 
