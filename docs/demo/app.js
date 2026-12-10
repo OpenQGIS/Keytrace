@@ -493,7 +493,7 @@ const state = {
   })(),
   trackMouse: safeGet("kt.trackMouse", "true") === "true",
   autoCheckUpdate: safeGet("kt.autoCheckUpdate", "false") === "true",
-  appVersion: "0.3.0",
+  appVersion: "0.3.1",
   update: {
     phase: "idle", // "idle" | "checking" | "uptodate" | "available" | "error"
     latestVersion: null,
