@@ -422,7 +422,65 @@ impl Store {
         if stats_dirty {
             store.flush_now();
         }
+        store.migrate_legacy_daily_tracks();
         store
+    }
+
+    fn migrate_legacy_daily_tracks(&self) {
+        let dir = self.tracks_dir();
+        let Ok(entries) = fs::read_dir(&dir) else { return; };
+        let mut legacy_paths: Vec<(String, PathBuf)> = Vec::new();
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|s| s.to_str()) != Some("json") {
+                continue;
+            }
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else { continue; };
+            if stem.len() == 10 && stem.as_bytes()[4] == b'-' && stem.as_bytes()[7] == b'-' {
+                legacy_paths.push((stem.to_string(), path));
+            }
+        }
+        if legacy_paths.is_empty() {
+            return;
+        }
+        legacy_paths.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut by_month: BTreeMap<String, Vec<(String, PathBuf, DailyTrackFile)>> = BTreeMap::new();
+        for (day, path) in legacy_paths {
+            if let Some(tf) = fs::read_to_string(&path)
+                .ok()
+                .and_then(|s| serde_json::from_str::<DailyTrackFile>(&s).ok())
+            {
+                let month = day[..7].to_string();
+                by_month.entry(month).or_default().push((day, path, tf));
+            }
+        }
+        for (month, items) in by_month {
+            let mpath = dir.join(format!("{month}.json"));
+            let mut shard = fs::read_to_string(&mpath)
+                .ok()
+                .and_then(|s| serde_json::from_str::<MonthlyTrackShard>(&s).ok())
+                .unwrap_or_else(|| MonthlyTrackShard {
+                    month: month.clone(),
+                    days: BTreeMap::new(),
+                });
+            let mut changed = false;
+            for (day, _path, tf) in &items {
+                if !shard.days.contains_key(day) {
+                    shard.days.insert(day.clone(), tf.clone());
+                    changed = true;
+                }
+            }
+            let ok = if changed {
+                write_json_atomic(&mpath, &shard).is_ok()
+            } else {
+                mpath.exists()
+            };
+            if ok {
+                for (_day, path, _tf) in items {
+                    let _ = fs::remove_file(path);
+                }
+            }
+        }
     }
 
     pub fn data_dir(&self) -> PathBuf {
@@ -1299,6 +1357,10 @@ impl Store {
                     for (day, _) in items {
                         guard.dirty_tracks.insert(day);
                     }
+                } else {
+                    for (day, _) in items {
+                        let _ = fs::remove_file(dir.join(format!("{day}.json")));
+                    }
                 }
             }
         }
@@ -1563,5 +1625,32 @@ mod tests {
 
         let _ = fs::remove_dir_all(s1.stats_path.parent().unwrap().parent().unwrap());
         let _ = fs::remove_dir_all(s2.stats_path.parent().unwrap().parent().unwrap());
+    }
+
+    #[test]
+    fn legacy_daily_track_auto_migrates_and_cleans_up() {
+        let store = temp_store("legacy_mig");
+        let tracks_dir = store.tracks_dir();
+        fs::create_dir_all(&tracks_dir).unwrap();
+        let legacy_path = tracks_dir.join("2026-12-09.json");
+        let legacy = DailyTrackFile {
+            date: "2026-12-09".into(),
+            monitors: vec![TrackMonitor {
+                id: "m1".into(),
+                name: "Primary".into(),
+                width: 1920,
+                height: 1080,
+            }],
+            points: vec![[0, 100, 200, 16]],
+        };
+        write_json_atomic(&legacy_path, &legacy).unwrap();
+        assert!(legacy_path.exists());
+
+        store.migrate_legacy_daily_tracks();
+        assert!(!legacy_path.exists(), "legacy daily file should be removed");
+        assert!(tracks_dir.join("2026-12.json").exists(), "monthly shard should be created");
+        assert_eq!(store.get_daily_tracks("2026-12-09").points.len(), 1);
+
+        let _ = fs::remove_dir_all(store.stats_path.parent().unwrap().parent().unwrap());
     }
 }
