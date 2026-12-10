@@ -1219,8 +1219,10 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
               <div style="display:flex;gap:6px;flex-shrink:0">
                 <button class="btn" id="openDirBtn">打开 data</button>
                 <button class="btn" id="mergeDataBtn" style="display:inline-flex;align-items:center;gap:5px"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"><path d="M6 22L6 9M13.1465 6L18 6L18 13M15.0858 3.7071L12.7929 6L15.0858 8.2929M18.5 15L18.5 22M15 18.5L22 18.5M6 3C7.6569 3 9 4.3431 9 6C9 7.6569 7.6569 9 6 9C4.3431 9 3 7.6569 3 6C3 4.3431 4.3431 3 6 3Z"/></svg><span>导入合并</span></button>
+                <button class="btn" id="mergeDirBtn" title="选择旧版 data/ 目录进行合并">合并目录</button>
                 <button class="btn" id="exportBtn">导出</button>
-                <input type="file" id="mergeDataInput" accept=".json,application/json" style="display:none">
+                <input type="file" id="mergeDataInput" accept=".json,.zip,application/json,application/zip" style="display:none">
+                <input type="file" id="mergeDirInput" webkitdirectory directory multiple style="display:none">
               </div>
             </div>
             <div class="path-box" id="dataPathBox">便携预览模式（未连接后台）</div>

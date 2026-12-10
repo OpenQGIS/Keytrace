@@ -1166,15 +1166,26 @@ function openManualDownload() {
   }
 }
 
-function exportBackupJson(triggerBtn) {
-  const payload = { version: 2, days: state.days };
-  if (state.deviceId) payload.device_id = state.deviceId;
-  if (state.deviceName) payload.device_name = state.deviceName;
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+async function exportBackupJson(triggerBtn) {
+  let blob, filename;
+  if (hasTauri()) {
+    try {
+      const bytes = await invoke("export_backup_zip");
+      blob = new Blob([new Uint8Array(bytes)], { type: "application/zip" });
+      filename = `keytrace-backup-${state.today}.zip`;
+    } catch (_) {}
+  }
+  if (!blob) {
+    const payload = { version: 2, days: state.days };
+    if (state.deviceId) payload.device_id = state.deviceId;
+    if (state.deviceName) payload.device_name = state.deviceName;
+    blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    filename = `keytrace-backup-${state.today}.json`;
+  }
   const a = document.createElement("a");
   const url = URL.createObjectURL(blob);
   a.href = url;
-  a.download = `keytrace-backup-${state.today}.json`;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   if (triggerBtn) {
@@ -1196,24 +1207,39 @@ if ($("mergeDataBtn") && $("mergeDataInput")) {
     el.style.color = isErr ? "#dc2626" : "var(--accent-deep)";
     el.style.display = "block";
   };
+  const finishTauriMerge = async res => {
+    const data = await invoke("get_snapshot");
+    state.days = data.days || {};
+    buildCalendar();
+    state._skipOverviewAnim = true;
+    paintAll();
+    state._skipOverviewAnim = false;
+    const trackTxt = res.merged_track_days ? `，轨迹 ${res.merged_track_days} 天` : "";
+    showMergeMsg(`合并成功：新增 ${res.added_days} 天，累加 ${res.merged_days} 天（+${fmt(res.added_keys)} 键 / +${fmt(res.added_mouse)} 鼠标${trackTxt}）`, false);
+  };
   $("mergeDataBtn").onclick = () => $("mergeDataInput").click();
-  $("mergeDataInput").onchange = e => {
+  $("mergeDataInput").onchange = async e => {
     const f = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!f) return;
+    if (f.name.toLowerCase().endsWith(".zip")) {
+      try {
+        if (!hasTauri()) throw new Error("预览模式不支持解析 .zip，请在桌面端导入");
+        const buf = await f.arrayBuffer();
+        const res = await invoke("merge_backup_zip", { bytes: Array.from(new Uint8Array(buf)) });
+        await finishTauriMerge(res);
+      } catch (err) {
+        showMergeMsg(`合并失败：${err?.message || err}`, true);
+      }
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async () => {
       const content = String(reader.result || "");
       try {
         if (hasTauri()) {
           const res = await invoke("merge_stats_json", { content });
-          const data = await invoke("get_snapshot");
-          state.days = data.days || {};
-          buildCalendar();
-          state._skipOverviewAnim = true;
-          paintAll();
-          state._skipOverviewAnim = false;
-          showMergeMsg(`合并成功：新增 ${res.added_days} 天，累加 ${res.merged_days} 天（+${fmt(res.added_keys)} 键 / +${fmt(res.added_mouse)} 鼠标）`, false);
+          await finishTauriMerge(res);
         } else {
           const parsed = JSON.parse(content);
           const days = parsed && parsed.days;
@@ -1261,6 +1287,32 @@ if ($("mergeDataBtn") && $("mergeDataInput")) {
     };
     reader.readAsText(f);
   };
+  if ($("mergeDirBtn") && $("mergeDirInput")) {
+    $("mergeDirBtn").onclick = () => $("mergeDirInput").click();
+    $("mergeDirInput").onchange = async e => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (!files.length) return;
+      try {
+        if (!hasTauri()) throw new Error("预览模式不支持目录合并，请在桌面端使用");
+        let statsJson = null;
+        const trackJsons = [];
+        for (const f of files) {
+          const rel = (f.webkitRelativePath || f.name).replace(/\\/g, "/");
+          if (!rel.toLowerCase().endsWith(".json")) continue;
+          if (rel.endsWith("/stats.json") || rel === "stats.json") {
+            statsJson = await f.text();
+          } else if (rel.includes("/tracks/") || rel.startsWith("tracks/")) {
+            trackJsons.push(await f.text());
+          }
+        }
+        const res = await invoke("merge_backup_bundle", { statsJson, trackJsons });
+        await finishTauriMerge(res);
+      } catch (err) {
+        showMergeMsg(`目录合并失败：${err?.message || err}`, true);
+      }
+    };
+  }
 }
 
 /* ---------- layout picker & mouse picker & import modal ---------- */

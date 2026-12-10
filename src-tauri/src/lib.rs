@@ -272,6 +272,58 @@ fn merge_stats_json(
 }
 
 #[tauri::command]
+fn export_backup_zip(state: State<'_, Arc<AppState>>) -> Result<Vec<u8>, String> {
+    state.store.export_backup_zip()
+}
+
+#[tauri::command]
+fn merge_backup_zip(
+    bytes: Vec<u8>,
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<MergeStatsResult, String> {
+    let res = state.store.merge_backup_zip(&bytes)?;
+    let _ = app.emit_to("popover", "keytrace://popover-refresh", true);
+    Ok(res)
+}
+
+#[tauri::command]
+fn merge_backup_bundle(
+    stats_json: Option<String>,
+    track_jsons: Vec<String>,
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<MergeStatsResult, String> {
+    let mut res = match stats_json {
+        Some(raw) => match state.store.merge_stats_json(&raw) {
+            Ok(r) => r,
+            Err(_) if !track_jsons.is_empty() => store::MergeStatsResult {
+                added_days: 0,
+                merged_days: 0,
+                added_keys: 0,
+                added_mouse: 0,
+                merged_track_days: 0,
+            },
+            Err(e) => return Err(e),
+        },
+        None => store::MergeStatsResult {
+            added_days: 0,
+            merged_days: 0,
+            added_keys: 0,
+            added_mouse: 0,
+            merged_track_days: 0,
+        },
+    };
+    let track_days = state.store.merge_track_files(&track_jsons);
+    res.merged_track_days = track_days;
+    if res.added_days == 0 && res.merged_days == 0 && res.merged_track_days == 0 {
+        return Err("所选目录中未找到有效的统计或轨迹数据".into());
+    }
+    let _ = app.emit_to("popover", "keytrace://popover-refresh", true);
+    Ok(res)
+}
+
+#[tauri::command]
 fn open_data_folder(state: State<'_, Arc<AppState>>) {
     let dir = state.store.data_dir();
     let _ = std::fs::create_dir_all(&dir);
@@ -1128,6 +1180,9 @@ pub fn run() {
             toggle_osd,
             set_autostart,
             merge_stats_json,
+            export_backup_zip,
+            merge_backup_zip,
+            merge_backup_bundle,
             open_data_folder,
             open_style_folder,
             open_fonts_folder,

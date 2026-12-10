@@ -5,10 +5,13 @@ use std::collections::hash_map::RandomState;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::hash::{BuildHasher, Hasher};
+use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 const FLUSH_DELAY_SECS: u64 = 30;
 
@@ -79,7 +82,7 @@ pub struct TrackMonitor {
     pub height: u32,
 }
 
-/// Stored in data/tracks/YYYY-MM-DD.json (only when track_cursor_path is enabled)
+/// Stored in data/tracks/YYYY-MM.json (monthly shard, backward-compatible with legacy YYYY-MM-DD.json)
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DailyTrackFile {
     pub date: String,
@@ -88,6 +91,13 @@ pub struct DailyTrackFile {
     /// Compact tuples: [monitor_index, u_0_1000, v_0_1000, dt_ms]
     #[serde(default)]
     pub points: Vec<[u16; 4]>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MonthlyTrackShard {
+    pub month: String,
+    #[serde(default)]
+    pub days: BTreeMap<String, DailyTrackFile>,
 }
 
 const MAX_DAILY_TRACK_POINTS: usize = 60_000;
@@ -325,6 +335,7 @@ pub struct MergeStatsResult {
     pub merged_days: usize,
     pub added_keys: u64,
     pub added_mouse: u64,
+    pub merged_track_days: usize,
 }
 
 pub struct AddResult {
@@ -598,6 +609,25 @@ impl Store {
         self.schedule_flush();
     }
 
+    fn load_daily_track_from_disk(tracks_dir: &Path, day: &str) -> Option<DailyTrackFile> {
+        if day.len() >= 7 {
+            let month = &day[..7];
+            let mpath = tracks_dir.join(format!("{month}.json"));
+            if let Some(shard) = fs::read_to_string(&mpath)
+                .ok()
+                .and_then(|s| serde_json::from_str::<MonthlyTrackShard>(&s).ok())
+            {
+                if let Some(tf) = shard.days.get(day) {
+                    return Some(tf.clone());
+                }
+            }
+        }
+        let legacy_path = tracks_dir.join(format!("{day}.json"));
+        fs::read_to_string(&legacy_path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<DailyTrackFile>(&s).ok())
+    }
+
     pub fn append_track_samples(self: &Arc<Self>, samples: &[TrackSample]) {
         if samples.is_empty() {
             return;
@@ -607,15 +637,11 @@ impl Store {
         {
             let mut guard = self.inner.lock().unwrap();
             if !guard.track_files.contains_key(&day) {
-                let path = tracks_dir.join(format!("{day}.json"));
-                let loaded = fs::read_to_string(&path)
-                    .ok()
-                    .and_then(|s| serde_json::from_str::<DailyTrackFile>(&s).ok())
-                    .unwrap_or_else(|| DailyTrackFile {
-                        date: day.clone(),
-                        monitors: Vec::new(),
-                        points: Vec::new(),
-                    });
+                let loaded = Self::load_daily_track_from_disk(&tracks_dir, &day).unwrap_or_else(|| DailyTrackFile {
+                    date: day.clone(),
+                    monitors: Vec::new(),
+                    points: Vec::new(),
+                });
                 guard.track_files.insert(day.clone(), loaded);
             }
             let tf = guard.track_files.get_mut(&day).unwrap();
@@ -658,15 +684,11 @@ impl Store {
             return tf.clone();
         }
         drop(guard);
-        let path = self.tracks_dir().join(format!("{target_day}.json"));
-        fs::read_to_string(&path)
-            .ok()
-            .and_then(|s| serde_json::from_str::<DailyTrackFile>(&s).ok())
-            .unwrap_or_else(|| DailyTrackFile {
-                date: target_day,
-                monitors: Vec::new(),
-                points: Vec::new(),
-            })
+        Self::load_daily_track_from_disk(&self.tracks_dir(), &target_day).unwrap_or_else(|| DailyTrackFile {
+            date: target_day,
+            monitors: Vec::new(),
+            points: Vec::new(),
+        })
     }
 
     pub fn clear_daily_tracks(&self, day: &str) {
@@ -681,8 +703,24 @@ impl Store {
             guard.track_files.remove(&target_day);
             guard.dirty_tracks.remove(&target_day);
         }
-        let path = self.tracks_dir().join(format!("{target_day}.json"));
-        let _ = fs::remove_file(path);
+        let tracks_dir = self.tracks_dir();
+        let _ = fs::remove_file(tracks_dir.join(format!("{target_day}.json")));
+        if target_day.len() >= 7 {
+            let month = &target_day[..7];
+            let mpath = tracks_dir.join(format!("{month}.json"));
+            if let Some(mut shard) = fs::read_to_string(&mpath)
+                .ok()
+                .and_then(|s| serde_json::from_str::<MonthlyTrackShard>(&s).ok())
+            {
+                if shard.days.remove(&target_day).is_some() {
+                    if shard.days.is_empty() {
+                        let _ = fs::remove_file(&mpath);
+                    } else {
+                        let _ = write_json_atomic(&mpath, &shard);
+                    }
+                }
+            }
+        }
     }
 
     pub fn get_device_month_stats(&self, month: &str) -> MonthlyDeviceShard {
@@ -1022,7 +1060,175 @@ impl Store {
             merged_days,
             added_keys,
             added_mouse,
+            merged_track_days: 0,
         })
+    }
+
+    fn merge_daily_track_file(&self, incoming: DailyTrackFile) -> bool {
+        if incoming.date.len() != 10 || incoming.points.is_empty() {
+            return false;
+        }
+        let day = incoming.date.clone();
+        let tracks_dir = self.tracks_dir();
+        let mut guard = self.inner.lock().unwrap();
+        if !guard.track_files.contains_key(&day) {
+            let loaded = Self::load_daily_track_from_disk(&tracks_dir, &day).unwrap_or_else(|| DailyTrackFile {
+                date: day.clone(),
+                monitors: Vec::new(),
+                points: Vec::new(),
+            });
+            guard.track_files.insert(day.clone(), loaded);
+        }
+        let tf = guard.track_files.get_mut(&day).unwrap();
+        if tf.points.len() >= MAX_DAILY_TRACK_POINTS {
+            return false;
+        }
+        let mut mon_remap: Vec<u16> = Vec::with_capacity(incoming.monitors.len());
+        for m in &incoming.monitors {
+            let idx = match tf.monitors.iter().position(|ex| ex.id == m.id) {
+                Some(i) => i,
+                None => {
+                    tf.monitors.push(m.clone());
+                    tf.monitors.len() - 1
+                }
+            };
+            mon_remap.push(idx as u16);
+        }
+        let before = tf.points.len();
+        for pt in incoming.points {
+            if tf.points.len() >= MAX_DAILY_TRACK_POINTS {
+                break;
+            }
+            let mapped_mon = mon_remap.get(pt[0] as usize).copied().unwrap_or(0);
+            tf.points.push([mapped_mon, pt[1].min(1000), pt[2].min(1000), pt[3]]);
+        }
+        if tf.points.len() > before {
+            guard.dirty_tracks.insert(day);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn merge_track_json_str(&self, raw: &str) -> usize {
+        if let Ok(shard) = serde_json::from_str::<MonthlyTrackShard>(raw) {
+            let mut count = 0;
+            for (_day, tf) in shard.days {
+                if self.merge_daily_track_file(tf) {
+                    count += 1;
+                }
+            }
+            return count;
+        }
+        if let Ok(tf) = serde_json::from_str::<DailyTrackFile>(raw) {
+            if self.merge_daily_track_file(tf) {
+                return 1;
+            }
+        }
+        0
+    }
+
+    pub fn merge_track_files(&self, track_jsons: &[String]) -> usize {
+        let mut count = 0;
+        for raw in track_jsons {
+            count += self.merge_track_json_str(raw);
+        }
+        if count > 0 {
+            self.flush_now();
+        }
+        count
+    }
+
+    pub fn export_backup_zip(&self) -> Result<Vec<u8>, String> {
+        self.flush_now();
+        let mut buf = Cursor::new(Vec::new());
+        {
+            let mut zw = ZipWriter::new(&mut buf);
+            let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+
+            let stats_json = {
+                let guard = self.inner.lock().unwrap();
+                let mut st = guard.stats.clone();
+                st.version = 3;
+                serde_json::to_string_pretty(&st).map_err(|e| e.to_string())?
+            };
+            zw.start_file("stats.json", opts).map_err(|e| e.to_string())?;
+            zw.write_all(stats_json.as_bytes()).map_err(|e| e.to_string())?;
+
+            let mut add_dir_jsons = |dir: PathBuf, prefix: &str| -> Result<(), String> {
+                if let Ok(entries) = fs::read_dir(&dir) {
+                    let mut paths: Vec<PathBuf> = entries
+                        .flatten()
+                        .map(|e| e.path())
+                        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("json"))
+                        .collect();
+                    paths.sort();
+                    for p in paths {
+                        if let (Some(name), Ok(data)) = (p.file_name().and_then(|s| s.to_str()), fs::read(&p)) {
+                            zw.start_file(format!("{prefix}/{name}"), opts).map_err(|e| e.to_string())?;
+                            zw.write_all(&data).map_err(|e| e.to_string())?;
+                        }
+                    }
+                }
+                Ok(())
+            };
+            add_dir_jsons(self.tracks_dir(), "tracks")?;
+            add_dir_jsons(self.devices_dir(), "devices")?;
+
+            zw.finish().map_err(|e| e.to_string())?;
+        }
+        Ok(buf.into_inner())
+    }
+
+    pub fn merge_backup_zip(&self, bytes: &[u8]) -> Result<MergeStatsResult, String> {
+        let mut archive = ZipArchive::new(Cursor::new(bytes))
+            .map_err(|_| "无效的 .zip 备份文件".to_string())?;
+        let mut stats_raw: Option<String> = None;
+        let mut track_raws: Vec<String> = Vec::new();
+        for i in 0..archive.len() {
+            let mut file = archive.by_index(i).map_err(|e| e.to_string())?;
+            if file.is_dir() {
+                continue;
+            }
+            let name = file.name().replace('\\', "/");
+            if name == "stats.json" || name.ends_with("/stats.json") {
+                let mut s = String::new();
+                if file.read_to_string(&mut s).is_ok() {
+                    stats_raw = Some(s);
+                }
+            } else if name.contains("tracks/") && name.ends_with(".json") {
+                let mut s = String::new();
+                if file.read_to_string(&mut s).is_ok() {
+                    track_raws.push(s);
+                }
+            }
+        }
+        let mut res = match stats_raw {
+            Some(raw) => match self.merge_stats_json(&raw) {
+                Ok(r) => r,
+                Err(_) if !track_raws.is_empty() => MergeStatsResult {
+                    added_days: 0,
+                    merged_days: 0,
+                    added_keys: 0,
+                    added_mouse: 0,
+                    merged_track_days: 0,
+                },
+                Err(e) => return Err(e),
+            },
+            None => MergeStatsResult {
+                added_days: 0,
+                merged_days: 0,
+                added_keys: 0,
+                added_mouse: 0,
+                merged_track_days: 0,
+            },
+        };
+        let track_days = self.merge_track_files(&track_raws);
+        res.merged_track_days = track_days;
+        if res.added_days == 0 && res.merged_days == 0 && res.merged_track_days == 0 {
+            return Err("压缩包中未找到可合并的统计或轨迹数据".into());
+        }
+        Ok(res)
     }
 
     pub fn flush_now(&self) {
@@ -1071,10 +1277,28 @@ impl Store {
         }
         if !tracks_to_write.is_empty() {
             let dir = self.tracks_dir();
+            let mut by_month: BTreeMap<String, Vec<(String, DailyTrackFile)>> = BTreeMap::new();
             for (day, tf) in tracks_to_write {
-                let path = dir.join(format!("{day}.json"));
-                if write_json_atomic(&path, &tf).is_err() {
-                    self.inner.lock().unwrap().dirty_tracks.insert(day);
+                let month = if day.len() >= 7 { day[..7].to_string() } else { day.clone() };
+                by_month.entry(month).or_default().push((day, tf));
+            }
+            for (month, items) in by_month {
+                let path = dir.join(format!("{month}.json"));
+                let mut shard = fs::read_to_string(&path)
+                    .ok()
+                    .and_then(|s| serde_json::from_str::<MonthlyTrackShard>(&s).ok())
+                    .unwrap_or_else(|| MonthlyTrackShard {
+                        month: month.clone(),
+                        days: BTreeMap::new(),
+                    });
+                for (day, tf) in &items {
+                    shard.days.insert(day.clone(), tf.clone());
+                }
+                if write_json_atomic(&path, &shard).is_err() {
+                    let mut guard = self.inner.lock().unwrap();
+                    for (day, _) in items {
+                        guard.dirty_tracks.insert(day);
+                    }
                 }
             }
         }
@@ -1311,5 +1535,33 @@ mod tests {
         assert_eq!(shard.days[&today]["kb_5678ef01"].keys["65"], 1);
 
         let _ = fs::remove_dir_all(store.stats_path.parent().unwrap().parent().unwrap());
+    }
+
+    #[test]
+    fn monthly_track_shard_and_zip_roundtrip() {
+        let s1 = Arc::new(temp_store("track_zip_src"));
+        s1.append_track_samples(&[TrackSample {
+            monitor_id: "m1".into(),
+            monitor_name: "Primary".into(),
+            width: 1920,
+            height: 1080,
+            u: 500,
+            v: 500,
+            dt_ms: 16,
+        }]);
+        s1.flush_now();
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let month = &today[..7];
+        assert!(s1.tracks_dir().join(format!("{month}.json")).exists());
+        assert_eq!(s1.get_daily_tracks(&today).points.len(), 1);
+
+        let zip_bytes = s1.export_backup_zip().unwrap();
+        let s2 = temp_store("track_zip_dst");
+        let res = s2.merge_backup_zip(&zip_bytes).unwrap();
+        assert_eq!(res.merged_track_days, 1);
+        assert_eq!(s2.get_daily_tracks(&today).points.len(), 1);
+
+        let _ = fs::remove_dir_all(s1.stats_path.parent().unwrap().parent().unwrap());
+        let _ = fs::remove_dir_all(s2.stats_path.parent().unwrap().parent().unwrap());
     }
 }
