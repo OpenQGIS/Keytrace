@@ -539,6 +539,7 @@ function syncTabPill(immediate = false) {
 }
 function switchTab(tab) {
   state.tab = tab;
+  document.querySelector("header")?.classList.toggle("is-trend", tab === "trend");
   document.querySelectorAll("#navTabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   syncTabPill(false);
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + tab));
@@ -646,7 +647,10 @@ function applyI18n() {
     MOUSE_NAMES[id] = t("m_" + id);
   }
   $("langSelect").value = state.lang;
-  if ($("liveText")) $("liveText").textContent = state.live ? t("live_on") : t("live_demo");
+  if ($("liveText")) {
+    $("liveText").textContent = state.live ? t("live_on") : t("live_demo");
+    if ($("live")) $("live").title = $("liveText").textContent;
+  }
 }
 
 function renderFontOptions() {
@@ -2464,8 +2468,6 @@ function renderBarLineSvg(box, data, opts = {}) {
   const W = Math.max(240, Math.round(box.clientWidth || 720));
   const H = Math.max(96, Math.round(box.clientHeight || (opts.compact ? 120 : 190)));
   box._lastSize = { w: W, h: H };
-  const padL = 48, padR = 14, padT = opts.stacked ? 26 : 12, padB = 24;
-  const cw = W - padL - padR, ch = H - padT - padB;
   const vals = data.map(d => d.val);
   const rawMax = Math.max(10, ...vals);
   // Round ceiling to a clean readable number divisible by 4
@@ -2475,6 +2477,12 @@ function renderBarLineSvg(box, data, opts = {}) {
   const max = Math.max(4, Math.ceil((niceNorm * mag) / 4) * 4);
   const nonZero = vals.filter(v => v > 0);
   const avg = nonZero.length ? nonZero.reduce((a, b) => a + b, 0) / nonZero.length : 0;
+  const avgStr = isPrivacyFull() ? "均 •••" : `均 ${shortFmt(Math.round(avg))}`;
+  const avgTextW = [...avgStr].reduce((w, ch) => w + (ch.charCodeAt(0) > 127 ? 9.8 : 5.8), 0);
+  const avgPillW = Math.max(36, Math.ceil(avgTextW + 12));
+  const padL = (avg > 0 && opts.avg) ? Math.max(48, avgPillW + 10) : 48;
+  const padR = 14, padT = opts.stacked ? 26 : 12, padB = 24;
+  const cw = W - padL - padR, ch = H - padT - padB;
   const step = cw / Math.max(1, data.length);
   const barW = Math.max(4, Math.min(28, step * 0.62));
   const yOf = v => padT + ch - (v / max) * ch;
@@ -2544,12 +2552,11 @@ function renderBarLineSvg(box, data, opts = {}) {
     ? `<polygon fill="var(--accent)" opacity="0.12" points="${(padL + step / 2).toFixed(1)},${padT + ch} ${pts.join(" ")} ${(padL + (data.length - 0.5) * step).toFixed(1)},${padT + ch}"/>`
     : "";
   const line = opts.line && pts.length > 1 ? `<polyline class="anim-line" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>` : "";
-  const avgStr = isPrivacyFull() ? "均 •••" : `均 ${shortFmt(Math.round(avg))}`;
-  const avgPillW = Math.max(32, avgStr.length * 6.2 + 10);
+  const avgPillX = Math.max(2, padL - 4 - avgPillW);
   const avgLine = avg > 0 && opts.avg
     ? `<line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="var(--accent)" stroke-dasharray="4 4" opacity="0.58"/>
-       <rect x="${(padL - 4 - avgPillW).toFixed(1)}" y="${(Number(avgY) - 8).toFixed(1)}" width="${avgPillW.toFixed(1)}" height="16" rx="4" fill="var(--card)" stroke="var(--accent)" stroke-width="1"/>
-       <text x="${(padL - 4 - avgPillW / 2).toFixed(1)}" y="${(Number(avgY) + 3.2).toFixed(1)}" text-anchor="middle" fill="var(--accent-deep)" font-size="9.5" font-weight="600">${avgStr}</text>`
+       <rect x="${avgPillX.toFixed(1)}" y="${(Number(avgY) - 8).toFixed(1)}" width="${avgPillW.toFixed(1)}" height="16" rx="4" fill="var(--card)" stroke="var(--accent)" stroke-width="1"/>
+       <text x="${(avgPillX + avgPillW / 2).toFixed(1)}" y="${(Number(avgY) + 3.2).toFixed(1)}" text-anchor="middle" fill="var(--accent-deep)" font-size="9.5" font-weight="600">${avgStr}</text>`
     : "";
   box.innerHTML = `<svg class="${anim ? "svg-anim" : ""}" viewBox="0 0 ${W} ${H}">
     ${gridLines}
@@ -3231,7 +3238,11 @@ function paintAll() {
   paintHeat();
   if (state.tab === "trend") paintTrends();
   if (state.tab === "osd") renderOsdPreview();
-  if (state.tab === "labs") { renderLabsDevices(); renderLabsTracks(); }
+  if (state.tab === "labs") {
+    renderLabsDevices();
+    // Skip expensive full-canvas track redraw on high-frequency key/mouse ticks
+    if (!state._skipOverviewAnim) renderLabsTracks();
+  }
 }
 
 /* ---------- LABS TAB: MULTI-DEVICE & CURSOR TRACKS ---------- */
@@ -3519,11 +3530,16 @@ function syncTrackPalDotsUI(mons, isMultiOverlay, overlayMonRgbs) {
   }
 }
 
-function splitTrackStrokes(pts, rects, onlyMon = -1) {
+function splitTrackStrokes(pts, rects, onlyMon = -1, maxDrawPts = 3500) {
   const strokes = [];
   const dwells = [];
   let cur = [];
   let prevMon = -1;
+  let lastPx = 0, lastPy = 0;
+  // Scale minimum pixel step with raw point count, then cap total vertices
+  const minDistSq = pts.length > 25000 ? 12.25 : pts.length > 10000 ? 6.25 : pts.length > 3000 ? 2.25 : 0;
+  const dwellGrid = new Map();
+  let totalPts = 0;
   for (let i = 0; i < pts.length; i++) {
     const [mi, u, v, dt] = pts[i];
     if (onlyMon >= 0 && mi !== onlyMon) {
@@ -3536,38 +3552,100 @@ function splitTrackStrokes(pts, rects, onlyMon = -1) {
     if (!r) continue;
     const px = r.x + (u / 1000) * r.w;
     const py = r.y + (v / 1000) * r.h;
+    if (dt > 600 && (i > 0 || dt <= 1200)) {
+      const gk = `${Math.round(px * 0.25)},${Math.round(py * 0.25)}`;
+      const prevD = dwellGrid.get(gk);
+      if (!prevD || dt > prevD[2]) dwellGrid.set(gk, [px, py, dt]);
+    }
     if (i === 0 || mi !== prevMon || dt > 1200) {
-      if (cur.length > 1) strokes.push(cur);
-      if (i > 0 && dt > 900) dwells.push([px, py, dt]);
+      if (cur.length > 1) { strokes.push(cur); totalPts += cur.length; }
       cur = [[px, py]];
+      lastPx = px;
+      lastPy = py;
     } else {
-      cur.push([px, py]);
-      if (dt > 600) dwells.push([px, py, dt]);
+      const dx = px - lastPx, dy = py - lastPy;
+      if (minDistSq === 0 || (dx * dx + dy * dy) >= minDistSq) {
+        cur.push([px, py]);
+        lastPx = px;
+        lastPy = py;
+      }
     }
     prevMon = mi;
   }
-  if (cur.length > 1) strokes.push(cur);
+  if (cur.length > 1) { strokes.push(cur); totalPts += cur.length; }
+
+  // Hard cap total rendered vertices via uniform stride across strokes
+  if (totalPts > maxDrawPts && maxDrawPts > 0) {
+    const stride = Math.ceil(totalPts / maxDrawPts);
+    for (let si = 0; si < strokes.length; si++) {
+      const s = strokes[si];
+      if (s.length <= 3) continue;
+      const out = [s[0]];
+      for (let j = stride; j < s.length - 1; j += stride) out.push(s[j]);
+      out.push(s[s.length - 1]);
+      strokes[si] = out;
+    }
+  }
+
+  for (const d of dwellGrid.values()) dwells.push(d);
+  if (dwells.length > 240) {
+    dwells.sort((a, b) => b[2] - a[2]);
+    dwells.length = 240;
+  }
   return { strokes, dwells };
 }
 
 function traceSmoothStrokes(ctx, strokes) {
+  // Batch stroke() calls to avoid WebKit CoreGraphics huge-path slowdown
+  const BATCH = 250;
+  let segs = 0;
   ctx.beginPath();
   for (const s of strokes) {
     if (s.length < 2) continue;
     ctx.moveTo(s[0][0], s[0][1]);
     if (s.length === 2) {
       ctx.lineTo(s[1][0], s[1][1]);
-      continue;
+      segs++;
+    } else {
+      for (let i = 1; i < s.length - 1; i++) {
+        const mx = (s[i][0] + s[i + 1][0]) * 0.5;
+        const my = (s[i][1] + s[i + 1][1]) * 0.5;
+        ctx.quadraticCurveTo(s[i][0], s[i][1], mx, my);
+        if (++segs >= BATCH) {
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(mx, my);
+          segs = 0;
+        }
+      }
+      const last = s[s.length - 1];
+      ctx.lineTo(last[0], last[1]);
+      segs++;
     }
-    for (let i = 1; i < s.length - 1; i++) {
-      const mx = (s[i][0] + s[i + 1][0]) * 0.5;
-      const my = (s[i][1] + s[i + 1][1]) * 0.5;
-      ctx.quadraticCurveTo(s[i][0], s[i][1], mx, my);
+    if (segs >= BATCH) {
+      ctx.stroke();
+      ctx.beginPath();
+      segs = 0;
     }
-    const last = s[s.length - 1];
-    ctx.lineTo(last[0], last[1]);
   }
-  ctx.stroke();
+  if (segs > 0) ctx.stroke();
+}
+
+let _dwellSprite = null;
+function getDwellSprite() {
+  if (_dwellSprite) return _dwellSprite;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const gctx = c.getContext("2d");
+  const g = gctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.55, "rgba(255,255,255,0.32)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  gctx.fillStyle = g;
+  gctx.fillRect(0, 0, 64, 64);
+  _dwellSprite = c;
+  return c;
 }
 
 function renderLabsTracks() {
@@ -3586,27 +3664,34 @@ function renderLabsTracks() {
     meta.innerHTML = `今日采样点：${isPrivacyFull() ? "•••" : fmt(pts.length)} · 屏幕数：${mons.length}<br>每 25ms 且移动 ≥ 8dp 才采样 · 纯本地存储，密码框自动暂停`;
   }
 
-  // Compute speed & active move time from segment distances / dt_ms
-  let totalCm = 0, activeMs = 0, peakCmS = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const [m1, u1, v1, dt] = pts[i];
-    const [m0, u0, v0] = pts[i - 1];
-    if (m1 !== m0 || dt <= 0 || dt > 1200) continue;
-    const mon = mons[m1] || mons[0];
-    const mw = (mon && mon.width) || 1920, mh = (mon && mon.height) || 1080;
-    const dxPx = ((u1 - u0) / 1000) * mw;
-    const dyPx = ((v1 - v0) / 1000) * mh;
-    const distPx = Math.hypot(dxPx, dyPx);
-    const distCm = distPx * 2.54 / 96;
-    if (distCm > 45) continue;
-    totalCm += distCm;
-    activeMs += dt;
-    if (dt >= 18) {
-      const spd = distCm / (dt / 1000);
-      if (spd < 500 && spd > peakCmS) peakCmS = spd;
+  // Compute speed & active move time from segment distances / dt_ms (cached by points signature)
+  const kpiSig = `${data?.date || ""}:${pts.length}:${mons.length}`;
+  let avgCmS = 0, peakCmS = 0, activeMs = 0;
+  if (state._trackKpiCache && state._trackKpiCache.sig === kpiSig) {
+    ({ avgCmS, peakCmS, activeMs } = state._trackKpiCache);
+  } else {
+    let totalCm = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [m1, u1, v1, dt] = pts[i];
+      const [m0, u0, v0] = pts[i - 1];
+      if (m1 !== m0 || dt <= 0 || dt > 1200) continue;
+      const mon = mons[m1] || mons[0];
+      const mw = (mon && mon.width) || 1920, mh = (mon && mon.height) || 1080;
+      const dxPx = ((u1 - u0) / 1000) * mw;
+      const dyPx = ((v1 - v0) / 1000) * mh;
+      const distPx = Math.hypot(dxPx, dyPx);
+      const distCm = distPx * 2.54 / 96;
+      if (distCm > 45) continue;
+      totalCm += distCm;
+      activeMs += dt;
+      if (dt >= 18) {
+        const spd = distCm / (dt / 1000);
+        if (spd < 500 && spd > peakCmS) peakCmS = spd;
+      }
     }
+    avgCmS = activeMs > 0 ? totalCm / (activeMs / 1000) : 0;
+    state._trackKpiCache = { sig: kpiSig, avgCmS, peakCmS, activeMs };
   }
-  const avgCmS = activeMs > 0 ? totalCm / (activeMs / 1000) : 0;
   const funAvg = avgCmS <= 0 ? "静止中"
     : avgCmS < 8 ? "≈ 蜗牛爬"
     : avgCmS < 22 ? "≈ 扫地机"
@@ -3661,7 +3746,9 @@ function renderLabsTracks() {
     requestAnimationFrame(() => renderLabsTracks());
     return;
   }
-  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const isDragging = !!state._trackDrag;
+  const maxDrawPts = isDragging ? 1500 : 3500;
+  const dpr = isDragging ? 1 : Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
   const cw = Math.max(320, rectW);
   const ch = 360;
   canvas.width = Math.round(cw * dpr);
@@ -3789,18 +3876,15 @@ function renderLabsTracks() {
     octx.lineWidth = 0.8;
     traceSmoothStrokes(octx, strokes);
 
-    // Subtle dwell density hotspots (softened to prevent clipping to flat white)
+    // Subtle dwell density hotspots via pre-rendered radial sprite
+    const sprite = getDwellSprite();
+    const baseAlpha = sensCfg.dwellCap * densityScale;
     for (const [dx, dy, dt] of dwells) {
       const rad = Math.min(18, 4 + Math.sqrt(dt / 220) * 2.2);
-      const g = octx.createRadialGradient(dx, dy, 0, dx, dy, rad);
-      g.addColorStop(0, `rgba(255,255,255,${(sensCfg.dwellCap * densityScale).toFixed(3)})`);
-      g.addColorStop(0.55, `rgba(255,255,255,${(sensCfg.dwellCap * 0.32 * densityScale).toFixed(3)})`);
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      octx.fillStyle = g;
-      octx.beginPath();
-      octx.arc(dx, dy, rad, 0, Math.PI * 2);
-      octx.fill();
+      octx.globalAlpha = Math.min(1, baseAlpha);
+      octx.drawImage(sprite, dx - rad, dy - rad, rad * 2, rad * 2);
     }
+    octx.globalAlpha = 1;
     return octx.getImageData(0, 0, off.width, off.height);
   };
 
@@ -3810,16 +3894,18 @@ function renderLabsTracks() {
     off.height = canvas.height;
     const octx = off.getContext("2d");
     const gExp = sensCfg.gamma;
+    const gammaLut = new Uint8Array(256);
+    for (let v = 0; v < 256; v++) {
+      gammaLut[v] = gExp === 1 ? v : Math.min(255, Math.round(Math.pow(v / 255, gExp) * 255));
+    }
 
     if (!isMultiOverlay) {
-      const { strokes, dwells } = splitTrackStrokes(pts, rects);
+      const { strokes, dwells } = splitTrackStrokes(pts, rects, -1, maxDrawPts);
       const img = paintNebulaBuffer(octx, off, strokes, dwells);
       const buf = img.data;
       const lut = buildColormapLut(pal, accentRgb);
       for (let i = 0; i < buf.length; i += 4) {
-        const rawV = buf[i];
-        const mapped = gExp === 1 ? rawV : Math.min(255, Math.round(Math.pow(rawV / 255, gExp) * 255));
-        const idx = mapped * 3;
+        const idx = gammaLut[buf[i]] * 3;
         buf[i]     = lut[idx];
         buf[i + 1] = lut[idx + 1];
         buf[i + 2] = lut[idx + 2];
@@ -3831,8 +3917,14 @@ function renderLabsTracks() {
       ctx.fillStyle = isLightPaper ? "#FAF9F6" : (pal === "ice" ? "#060A12" : "#07070C");
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.globalCompositeOperation = isLightPaper ? "multiply" : "screen";
+      const alphaLut = new Uint8Array(256);
+      const alphaPow = isLightPaper ? 0.72 : 0.52;
+      const alphaMax = isLightPaper ? 230 : 255;
+      for (let m = 1; m < 256; m++) {
+        alphaLut[m] = Math.min(alphaMax, Math.round(Math.pow(m / 255, alphaPow) * alphaMax));
+      }
       for (const mi of activeMonIndices) {
-        const { strokes, dwells } = splitTrackStrokes(pts, rects, mi);
+        const { strokes, dwells } = splitTrackStrokes(pts, rects, mi, maxDrawPts);
         if (!strokes.length && !dwells.length) continue;
         const img = paintNebulaBuffer(octx, off, strokes, dwells);
         const buf = img.data;
@@ -3842,22 +3934,22 @@ function renderLabsTracks() {
           for (let i = 0; i < buf.length; i += 4) {
             const rawV = buf[i];
             if (rawV === 0) { buf[i + 3] = 0; continue; }
-            const mapped = gExp === 1 ? rawV : Math.min(255, Math.round(Math.pow(rawV / 255, gExp) * 255));
+            const mapped = gammaLut[rawV];
             const idx = mapped * 3;
             buf[i]     = lut[idx];
             buf[i + 1] = lut[idx + 1];
             buf[i + 2] = lut[idx + 2];
-            buf[i + 3] = mapped > 0 ? Math.min(255, Math.round(Math.pow(mapped / 255, 0.52) * 255)) : 0;
+            buf[i + 3] = alphaLut[mapped];
           }
         } else {
           for (let i = 0; i < buf.length; i += 4) {
             const rawV = buf[i];
             if (rawV === 0) { buf[i + 3] = 0; continue; }
-            const mapped = gExp === 1 ? rawV : Math.min(255, Math.round(Math.pow(rawV / 255, gExp) * 255));
+            const mapped = gammaLut[rawV];
             buf[i]     = monRgb[0];
             buf[i + 1] = monRgb[1];
             buf[i + 2] = monRgb[2];
-            buf[i + 3] = mapped > 0 ? Math.min(230, Math.round(Math.pow(mapped / 255, 0.72) * 230)) : 0;
+            buf[i + 3] = alphaLut[mapped];
           }
         }
         octx.putImageData(img, 0, 0);
@@ -3920,11 +4012,11 @@ function renderLabsTracks() {
     };
 
     if (!isMultiOverlay) {
-      const { strokes, dwells } = splitTrackStrokes(pts, rects);
+      const { strokes, dwells } = splitTrackStrokes(pts, rects, -1, maxDrawPts);
       drawIoLayer(strokes, dwells, accentRgb, false);
     } else {
       for (const mi of activeMonIndices) {
-        const { strokes, dwells } = splitTrackStrokes(pts, rects, mi);
+        const { strokes, dwells } = splitTrackStrokes(pts, rects, mi, maxDrawPts);
         if (!strokes.length && !dwells.length) continue;
         drawIoLayer(strokes, dwells, overlayMonRgbs[mi], true);
       }
@@ -4021,6 +4113,14 @@ function renderLabsTracks() {
     c.style.cursor = "grabbing";
     renderLabsTracks();
   });
+  let dragRaf = 0;
+  const scheduleDragRender = () => {
+    if (dragRaf) return;
+    dragRaf = requestAnimationFrame(() => {
+      dragRaf = 0;
+      renderLabsTracks();
+    });
+  };
   c.addEventListener("pointermove", e => {
     const [mx, my] = ptOf(e);
     const d = state._trackDrag;
@@ -4045,11 +4145,12 @@ function renderLabsTracks() {
     ny = Math.max(18, Math.min(lay.ch - d.h - 4, ny));
     state.trackMonOffsets = state.trackMonOffsets || {};
     state.trackMonOffsets[d.id] = { dx: (nx - d.defX) / lay.cw, dy: (ny - d.defY) / lay.ch };
-    renderLabsTracks();
+    scheduleDragRender();
   });
   const endDrag = () => {
     if (!state._trackDrag) return;
     state._trackDrag = null;
+    if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
     c.style.cursor = "grab";
     safeSet("kt.trackMonOffsets", JSON.stringify(state.trackMonOffsets || {}));
     renderLabsTracks();
@@ -4064,7 +4165,11 @@ function renderLabsTracks() {
   });
 })();
 
-async function refreshLabsView() {
+let _labsRefreshing = false;
+async function refreshLabsView(fromPoll = false) {
+  if (_labsRefreshing) return;
+  _labsRefreshing = true;
+  try {
   const today = state.today || iso(new Date());
   const targetDay = state.trackDate || today;
   state.trackDate = targetDay;
@@ -4073,6 +4178,7 @@ async function refreshLabsView() {
     $("trackDateInput").max = today;
   }
   const month = targetDay.slice(0, 7);
+  const prevTrackSig = `${state.labsTrackData?.date || ""}:${state.labsTrackData?.points?.length || 0}`;
   if (hasTauri()) {
     try {
       const [snap, shard, tracks] = await Promise.all([
@@ -4151,7 +4257,13 @@ async function refreshLabsView() {
     }
   }
   renderLabsDevices();
-  renderLabsTracks();
+  const nextTrackSig = `${state.labsTrackData?.date || ""}:${state.labsTrackData?.points?.length || 0}`;
+  if (!fromPoll || nextTrackSig !== prevTrackSig) {
+    renderLabsTracks();
+  }
+  } finally {
+    _labsRefreshing = false;
+  }
 }
 
 let labsPollTimer = null;
@@ -4160,8 +4272,11 @@ function startLabsAutoRefresh() {
   if (state.tab !== "labs") return;
   labsPollTimer = setInterval(() => {
     if (state.tab !== "labs") { stopLabsAutoRefresh(); return; }
-    if (state.trackCursorPath) refreshLabsView();
-  }, 2500);
+    if (document.visibilityState !== "visible" || state._trackDrag) return;
+    const today = state.today || iso(new Date());
+    if ((state.trackDate || today) !== today) return;
+    if (state.trackCursorPath) refreshLabsView(true);
+  }, 6000);
 }
 function stopLabsAutoRefresh() {
   if (labsPollTimer) { clearInterval(labsPollTimer); labsPollTimer = null; }
@@ -4291,7 +4406,8 @@ async function loadInitial() {
   state.live = false;
   state.days = demoData();
   $("live").classList.add("demo");
-  $("live").lastChild.textContent = "预览数据";
+  $("liveText").textContent = "预览数据";
+  $("live").title = "预览数据";
   await refreshLabsView();
 }
 

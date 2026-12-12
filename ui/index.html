@@ -78,9 +78,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .kt-dark2{fill:color-mix(in srgb,var(--accent) 54%,#333)}
 .kt-logo{fill:#fff}
 .brand h1{font-size:15px;font-weight:600;letter-spacing:-.02em}
-.live{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;font-weight:500}
-.live i{width:6px;height:6px;border-radius:50%;background:#3D9970}
+.live{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;font-weight:500;flex:none;white-space:nowrap}
+.live i{width:6px;height:6px;border-radius:50%;background:#3D9970;flex:none}
 .live.demo i{background:var(--muted)}
+header.is-trend .live{display:none}
 
 /* primary navigation tabs */
 .tabs{position:relative;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:var(--plate);border:1px solid var(--border-strong);user-select:none;-webkit-user-select:none;touch-action:none}
@@ -1291,7 +1292,7 @@ body.privacy-full .set-mini-mouse .mval{display:none!important}
               <div class="update-left">
                 <svg class="update-icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#kt-icon"/></svg>
                 <div class="update-info">
-                  <div class="update-ver">Keytrace <span id="appVersionText">0.3.1</span></div>
+                  <div class="update-ver">Keytrace <span id="appVersionText">0.3.2</span></div>
                   <div class="update-status" id="updateStatus">点击检查 GitHub 新版本，或直接跳转下载</div>
                   <div class="update-bar hide" id="updateBar"><div class="update-bar-fill" id="updateBarFill"></div></div>
                 </div>
